@@ -1,4 +1,4 @@
-// Camada de entrega iFood usada pelo site, pelo admin e pelo app do entregador.
+// Camada de entrega iFood usada pelo site e pelo admin.
 // Com `node server/index.js` rodando, tudo passa pela API (/api/delivery/*), que fala com o iFood
 // (ou com o simulador do servidor). Sem servidor, cai numa simulação local com o mesmo formato.
 (function () {

@@ -87,7 +87,7 @@
     producao: { subject: 'Seu pedido está sendo feito à mão', wa: '{nome}, seu pedido {pedido} já está sendo preparado. Feito à mão, com calma, do jeito que tem que ser.' },
     pronto: { subject: 'Pedido pronto', wa: '{nome}, seu pedido {pedido} está pronto e embalado. {proximo}' },
     a_caminho: { subject: 'Seu pedido está a caminho', wa: 'Saiu para entrega! Seu pedido {pedido} está indo para {endereco} e chega em cerca de {tempo}. Acompanhe: {link}' },
-    chegando: { subject: 'Estamos chegando', wa: '{nome}, estamos chegando! Faltam {tempo}. Seu código de entrega é {codigo}: é só dizer ao entregador.' },
+    chegando: { subject: 'Estamos chegando', wa: '{nome}, estamos chegando! Faltam {tempo}. Seu código de entrega é {codigo}: é só dizer ao motoboy.' },
     entregue: { subject: 'Obrigada pelo pedido!', wa: 'Entregue! Obrigada, {nome}. Conta pra gente o que achou? Sua avaliação ajuda muito: {link}/avaliar' },
   };
   const VARS = [

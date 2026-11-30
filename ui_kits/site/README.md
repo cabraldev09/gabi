@@ -10,7 +10,7 @@ Rotas
 - Sacola (`CartScreen.jsx`): entrega/retirada, CEP + endereço com cotação do iFood na hora, cupom, dia.
 - Seus dados (`CheckoutScreen.jsx`): nome, WhatsApp, e-mail, endereço, pagamento.
 - Confirmação: Pix copia e cola + prévia da mensagem de WhatsApp e do e-mail enviados.
-- Acompanhar / Meus pedidos (`TrackingScreen.jsx`): linha do tempo, mapa do entregador "a caminho"/"chegando", avaliação, cupom de retorno, pedir de novo.
+- Acompanhar / Meus pedidos (`TrackingScreen.jsx`): linha do tempo, mapa do motoboy "a caminho"/"chegando", avaliação, cupom de retorno, pedir de novo.
 - Como pedir (`InfoScreen.jsx`): como funciona a entrega por motoboy iFood + FAQ.
 
 Dados
@@ -21,4 +21,4 @@ Dados
 
 Movimento: transição entre rotas, revelar ao rolar, cards em cascata, toast "na sacola", pulso no botão de WhatsApp (celular), acordeão no FAQ. Tudo desligado com `prefers-reduced-motion`.
 
-Para produção: envio real de WhatsApp (API oficial do WhatsApp Business ou serviço como Z-API/Twilio) e e-mail (Resend, SendGrid), Pix com webhook de confirmação e rastreio por GPS do celular do entregador precisam de backend.
+Para produção: envio real de WhatsApp (API oficial do WhatsApp Business ou serviço como Z-API/Twilio) e e-mail (Resend, SendGrid), Pix com webhook de confirmação e rastreio do motoboy pelo iFood precisam de backend.

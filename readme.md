@@ -38,7 +38,7 @@ Adições intencionais (não pedidas no briefing): **Icon** (ícones embutidos, 
 ## UI kits
 - `ui_kits/site/index.html`: site de vendas completo (ver `ui_kits/site/README.md`).
 - `ui_kits/admin/index.html`: área da confeitaria (pedidos, produtos, promoções/combos editáveis, cupons, mensagens automáticas editáveis, pagamentos). Compartilha dados com o site.
-- `ui_kits/entregador/index.html`: app do entregador (rota do dia, iniciar entrega, GPS, aviso automático a 1 km, código de entrega, foto).
+- Entrega: motoboy do iFood (Entrega Fácil), pedido pelo admin em "Motoboy iFood". Ver `docs/entregas-ifood.md`. Não há app próprio de entregador.
 - `ui_kits/embalagem/index.html`: kit de embalagem (selos, adesivos, lacres, cake boards, etiqueta, tag) com medidas.
 - `ui_kits/embalagem/grafica.html` + `assets/print/`: arquivos SVG para gráfica (mm, sangria 3 mm, faca CutContour, camadas) e `LEIA-ME.md` com CMYK/Pantone, materiais e tiragens.
 - `docs/pagamentos-efi.md`: integração de Pix e cartão (Efí Bank).

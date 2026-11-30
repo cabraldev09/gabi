@@ -84,7 +84,7 @@ async function api(req, res, url) {
     if (!d) return send(res, 404, { error: 'entrega não encontrada' });
     if (req.method === 'GET' && !m[2]) return send(res, 200, view(d));
     if (req.method === 'POST' && m[2]) {
-      if (view(d).status !== 'REQUESTED') return send(res, 409, { error: 'só dá para cancelar antes de um entregador aceitar' });
+      if (view(d).status !== 'REQUESTED') return send(res, 409, { error: 'só dá para cancelar antes de um motoboy aceitar' });
       await provider.cancel(d.ifoodOrderId); d.status = 'CANCELLED';
       d.events = [{ code: 'CANCELLED', at: new Date().toTimeString().slice(0, 5) }, ...(d.events || [])]; save();
       return send(res, 200, view(d));

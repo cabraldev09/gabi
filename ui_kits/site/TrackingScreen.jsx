@@ -62,7 +62,7 @@ function TrackingScreen({ code, go, reorder }) {
               </div>
             </div>
           ) : null}
-          {onRoute ? <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 18px', borderRadius: 'var(--radius-md)', background: 'var(--surface-card)', border: '1.5px dashed var(--magenta-200)' }}><span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-muted)' }}>Código de entrega</span><b style={{ fontFamily: 'var(--font-sans)', fontWeight: 800, fontSize: 26, letterSpacing: '.18em', color: 'var(--magenta-700)', fontVariantNumeric: 'tabular-nums' }}>{window.FDT_STORE.codeOf(order)}</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Diga ao entregador na hora de receber.</span></div> : null}
+          {onRoute ? <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 18px', borderRadius: 'var(--radius-md)', background: 'var(--surface-card)', border: '1.5px dashed var(--magenta-200)' }}><span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-muted)' }}>Código de entrega</span><b style={{ fontFamily: 'var(--font-sans)', fontWeight: 800, fontSize: 26, letterSpacing: '.18em', color: 'var(--magenta-700)', fontVariantNumeric: 'tabular-nums' }}>{window.FDT_STORE.codeOf(order)}</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Diga ao motoboy na hora de receber.</span></div> : null}
           <StatusTimeline order={order} />
           {window.FDT_DEMO ? <TkButton variant="ghost" icon="arrow-right" onClick={advance} disabled={done}>Simular próximo status (protótipo)</TkButton> : null}
           {done ? (

@@ -22,7 +22,7 @@ Confirme nomes de campos e endpoints na documentação oficial ao credenciar o a
 - `server/index.js`: servidor Node (sem dependências) que serve o site e a API `/api/delivery/*`. Guarda as chaves do iFood só em variáveis de ambiente (`.env.example`), nunca no navegador.
 - `server/ifood.js`: cliente real (OAuth `client_credentials` com cache do token, cotação, pedido, Entrega Segura, cancelamento, webhook com assinatura HMAC). Todos os caminhos ficam no objeto `EP`; nomes de campos ficam nos mapeadores. **Confirme ambos na documentação oficial ao credenciar o app**: foram escritos a partir deste documento, sem acesso a uma conta iFood.
 - `server/mock.js`: simulador com o mesmo contrato (usado quando as variáveis do iFood não existem). Preço sai do CEP; o ciclo da entrega avança com o tempo.
-- `ui_kits/site/ifood.js` (`window.FDT_IFOOD`): usado pelo site, pelo admin e pelo app do entregador. Sem servidor, simula no navegador.
+- `ui_kits/site/ifood.js` (`window.FDT_IFOOD`): usado pelo site e pelo admin. Sem servidor, simula no navegador.
 
 Rodar:
 

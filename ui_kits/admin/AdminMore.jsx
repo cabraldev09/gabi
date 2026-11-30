@@ -87,7 +87,7 @@ function AdminOverview({ store, go }) {
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <PyButton size="sm" icon="plus" onClick={() => go('products')}>Produto</PyButton>
           <PyButton size="sm" variant="secondary" icon="star" onClick={() => go('promos')}>Promoção</PyButton>
-          <PyButton size="sm" variant="secondary" icon="truck" href="../entregador/index.html">Entregas</PyButton>
+          <PyButton size="sm" variant="secondary" icon="truck" onClick={() => go('ifood')}>Entregas</PyButton>
         </div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 14 }}>
