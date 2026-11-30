@@ -126,7 +126,7 @@ function create(db, outbox) {
     return {
       code: r.code, status: r.status, createdAt: o.createdAt, date: o.date, mode: o.mode, address: o.address, cep: o.cep, items: o.items, subtotal: o.subtotal, fee: o.fee, discount: o.discount, coupon: o.coupon, total: o.total, deposit: o.deposit,
       gift: o.gift, notes: o.notes, deliveryCode: ['a_caminho', 'chegando'].includes(r.status) ? o.deliveryCode : undefined, pay: o.pay, payment: { method: (o.payment || {}).method, status: (o.payment || {}).status, brand: (o.payment || {}).brand, last4: (o.payment || {}).last4 },
-      customer: { name: (o.customer || {}).name, whatsapp: phone ? '••••' + phone.slice(-4) : '' },
+      customer: { name: (o.customer || {}).name, whatsapp: phone ? '••••' + phone.slice(-4) : '', email: ((e) => (e ? e.replace(/^(.).*(@.*)$/, '$1•••$2') : ''))((o.customer || {}).email) },
       ifood: d ? { status: d.status, driver: drv ? { name: drv.name, vehicle: drv.vehicle, plate: drv.plate } : null } : undefined, track: track || undefined, review: rev || undefined,
     };
   }

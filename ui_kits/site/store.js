@@ -62,8 +62,11 @@
   const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.products) { const seedExp = { creme: '05/12', mascarpone: '12/12', ovos: '18/12' }; if (s.ingredients) s.ingredients = s.ingredients.map((i) => (i.exp === undefined && seedExp[i.id] ? { ...i, exp: seedExp[i.id] } : i)); } if (s && s.products) return { ingredients: [], recipes: {}, stockAuto: true, stockLog: [], templates: {}, notify: {}, categories: ['Bolos', 'Doces', 'Sobremesas', 'Panetones', 'Brownies', 'Especial de Natal'], ...s }; } catch (e) {} return defaults(); };
   const listeners = new Set();
   let state = load();
-  const save = (next) => { state = typeof next === 'function' ? next(state) : next; localStorage.setItem(KEY, JSON.stringify(state)); listeners.forEach((f) => f(state)); };
-  window.addEventListener('storage', (e) => { if (e.key === KEY) { state = load(); listeners.forEach((f) => f(state)); } });
+  // Modo servidor: o admin NÃO guarda nada no navegador (dados de clientes); o gancho envia o que mudou ao servidor.
+  let persist = true, hook = null;
+  const persistNow = () => { if (persist) { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* cota cheia: segue só na memória */ } } };
+  const save = (next) => { const prev = state; state = typeof next === 'function' ? next(state) : next; persistNow(); listeners.forEach((f) => f(state)); if (hook) hook(prev, state); };
+  window.addEventListener('storage', (e) => { if (persist && e.key === KEY) { state = load(); listeners.forEach((f) => f(state)); } });
 
   const digits = (v) => String(v || '').replace(/\D/g, '');
   const isReturning = (cust) => { if (!cust) return null; const cpf = digits(cust.cpf), wa = digits(cust.whatsapp).slice(-8); if (cpf.length < 11 && wa.length < 8) return null; return state.orders.some((o) => o.status !== 'recebido' && ((cpf.length === 11 && digits(o.customer.cpf) === cpf) || (wa.length === 8 && digits(o.customer.whatsapp).endsWith(wa)))); };
@@ -133,7 +136,10 @@
 
   window.FDT_STORE = {
     capacity, consumption, consumeOrder, productOfItem, conv, unitsFor, rowQty,
-    get: () => state, save, codeOf, isReturning, STATUS, STATUS_RETIRADA, applyCoupon, messages, fill, VARS, DEFAULT_TEMPLATES,
+    get: () => state, save, codeOf,
+    defaults: () => defaults(),
+    attach: (o) => { persist = o.persist !== false; hook = o.hook || null; },
+    replace: (patch) => { state = { ...state, ...patch }; persistNow(); listeners.forEach((f) => f(state)); }, isReturning, STATUS, STATUS_RETIRADA, applyCoupon, messages, fill, VARS, DEFAULT_TEMPLATES,
     statusesFor: (o) => (o.mode === 'Entrega' ? STATUS : STATUS_RETIRADA),
     subscribe: (f) => { listeners.add(f); return () => listeners.delete(f); },
     reset: () => save(defaults()),

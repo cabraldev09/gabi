@@ -108,23 +108,46 @@ function AdminProduction({ store }) {
 
 const ADMIN_PASS_KEY = 'fdt-admin-session';
 function AdminLogin({ onOk }) {
+  const S = window.FDT_SERVER;
   const [u, setU] = React.useState('');
   const [p, setP] = React.useState('');
   const [err, setErr] = React.useState('');
-  const go = (e) => { e.preventDefault(); if (u.trim().toLowerCase() === 'flor' && p === 'tangerina') { sessionStorage.setItem(ADMIN_PASS_KEY, '1'); onOk(); } else setErr('Usuário ou senha incorretos.'); };
+  const [busy, setBusy] = React.useState(false);
+  const [step, setStep] = React.useState(S.server && S.user && S.mustChange ? 'change' : 'login');
+  const [n1, setN1] = React.useState('');
+  const [n2, setN2] = React.useState('');
+  const go = async (e) => {
+    e.preventDefault(); setErr('');
+    if (!S.server) { if (u.trim().toLowerCase() === 'flor' && p === 'tangerina') { sessionStorage.setItem(ADMIN_PASS_KEY, '1'); onOk(); } else setErr('Usuário ou senha incorretos.'); return; }
+    setBusy(true);
+    try { const r = await S.admin.login(u.trim(), p); if (r.mustChange) setStep('change'); else onOk(); }
+    catch (x) { setErr(x.message); } finally { setBusy(false); }
+  };
+  const change = async (e) => {
+    e.preventDefault(); setErr('');
+    if (n1 !== n2) { setErr('As duas senhas novas precisam ser iguais.'); return; }
+    setBusy(true);
+    try { await S.admin.changePassword(p, n1); onOk(); } catch (x) { setErr(x.message); } finally { setBusy(false); }
+  };
   return (
     <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 16, background: 'var(--surface-page)', backgroundImage: 'var(--texture-paper)', fontFamily: 'var(--font-sans)' }}>
-      <form onSubmit={go} className="fdt-pop" style={{ width: 'min(380px, 100%)', background: 'var(--creme-50)', borderRadius: 24, padding: 28, boxShadow: 'var(--shadow-lg)', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <form onSubmit={step === 'login' ? go : change} className="fdt-pop" style={{ width: 'min(380px, 100%)', background: 'var(--creme-50)', borderRadius: 24, padding: 28, boxShadow: 'var(--shadow-lg)', display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, marginBottom: 6 }}><PdLogo variant="wordmark" height={40} /><span style={ad.label}>Área da confeitaria</span></div>
-        <AdField label="Usuário"><input style={ad.input} value={u} onChange={(e) => setU(e.target.value)} autoComplete="username" autoFocus /></AdField>
-        <AdField label="Senha"><input style={ad.input} type="password" value={p} onChange={(e) => setP(e.target.value)} autoComplete="current-password" /></AdField>
+        {step === 'login' ? (<>
+          <AdField label="Usuário"><input style={ad.input} value={u} onChange={(e) => setU(e.target.value)} autoComplete="username" autoFocus /></AdField>
+          <AdField label="Senha"><input style={ad.input} type="password" value={p} onChange={(e) => setP(e.target.value)} autoComplete="current-password" /></AdField>
+        </>) : (<>
+          <span style={{ fontSize: 14 }}><b>Crie a sua senha.</b> A senha padrão só vale para o primeiro acesso.</span>
+          <AdField label="Nova senha (mín. 10 caracteres)"><input style={ad.input} type="password" value={n1} onChange={(e) => setN1(e.target.value)} autoComplete="new-password" autoFocus /></AdField>
+          <AdField label="Repita a nova senha"><input style={ad.input} type="password" value={n2} onChange={(e) => setN2(e.target.value)} autoComplete="new-password" /></AdField>
+        </>)}
         {err ? <span role="alert" style={{ fontSize: 13, fontWeight: 700, color: 'var(--magenta-700)' }}>{err}</span> : null}
-        <PdButton type="submit" fullWidth>Entrar</PdButton>
-        <span style={{ fontSize: 12, color: 'var(--text-muted)', textAlign: 'center' }}>Protótipo: usuário <b>flor</b>, senha <b>tangerina</b></span>
+        <PdButton type="submit" fullWidth disabled={busy}>{busy ? 'Aguarde…' : step === 'login' ? 'Entrar' : 'Salvar senha e entrar'}</PdButton>
+        {!S.server ? <span style={{ fontSize: 12, color: 'var(--text-muted)', textAlign: 'center' }}>Modo sem servidor (protótipo): usuário <b>flor</b>, senha <b>tangerina</b></span> : null}
       </form>
     </div>
   );
 }
-window.adminLogout = () => { sessionStorage.removeItem(ADMIN_PASS_KEY); location.reload(); };
+window.adminLogout = () => { if (window.FDT_SERVER.server) window.FDT_SERVER.admin.logout(); else { sessionStorage.removeItem(ADMIN_PASS_KEY); location.reload(); } };
 
 Object.assign(window, { AdminProduction, AdminLogin, orderCost, ADMIN_PASS_KEY });

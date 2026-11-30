@@ -10,6 +10,7 @@
 <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script>window.FDT_SCOPE = "site"</script>
 <script src="../../_ds_bundle.js"></script>
 <script src="data.js"></script>
 <script src="delivery.js"></script>
@@ -17,7 +18,7 @@
 <script src="store.js"></script>
 <script src="payments.js"></script>
 <script src="agenda.js"></script>
-<script src="sync.js"></script>
+<script src="server.js"></script>
 <script>window.FDT_DEMO = new URLSearchParams(location.search).has("demo")</script>
 <style>
 body{margin:0;overflow-x:clip}
@@ -82,6 +83,7 @@ function App() {
   const [toast, setToast] = React.useState(null);
   const [bump, setBump] = React.useState(0);
   const [mobile, setMobile] = React.useState(window.innerWidth < 720);
+  React.useEffect(() => { if (window.FDT_SERVER.server) window.FDT_SERVER.site.consumeHash().then((r) => { if (r) setRoute({ name: 'tracking', arg: r.code }); }); }, []);
   React.useEffect(() => { const f = () => setMobile(window.innerWidth < 720); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
   React.useEffect(() => { if (!bump) return; const el = document.querySelector('header button[aria-label^="Sacola"]'); if (el) { el.classList.remove('fdt-bump'); void el.offsetWidth; el.classList.add('fdt-bump'); } }, [bump]);
   useReveal(route.name + (route.arg || '') + season);
@@ -121,7 +123,7 @@ function App() {
     </div>
   );
 }
-ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+window.FDT_SERVER.boot.then(() => ReactDOM.createRoot(document.getElementById('root')).render(<App />));
 </script>
 </body>
 </html>

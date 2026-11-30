@@ -11,7 +11,8 @@
   const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const ddmm = (d) => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
   const get = () => { const a = (window.FDT_STORE && window.FDT_STORE.get().agenda) || {}; return { ...DEFAULT, ...a, weekly: { ...DEFAULT.weekly, ...(a.weekly || {}) }, days: a.days || {}, hours: { ...DEFAULT.hours, ...(a.hours || {}) } }; };
-  const taken = (d) => ((window.FDT_STORE && window.FDT_STORE.get().orders) || []).filter((o) => (o.date || '').includes(ddmm(d))).length;
+  // no site (modo servidor) a contagem vem do servidor, sem dado de cliente; no admin e no modo local, dos pedidos
+  const taken = (d) => { const a = (window.FDT_STORE && window.FDT_STORE.get().agenda) || {}; if (a.taken) return a.taken[iso(d)] || 0; return ((window.FDT_STORE && window.FDT_STORE.get().orders) || []).filter((o) => o.dateISO ? o.dateISO === iso(d) : (o.date || '').includes(ddmm(d))).length; };
 
   // Situação de um dia: open (a confeiteira atende), capacity, taken, full (lotou) e available (dá para escolher).
   const state = (d, a = get()) => {

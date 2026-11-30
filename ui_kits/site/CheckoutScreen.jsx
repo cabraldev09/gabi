@@ -16,7 +16,9 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
   const cpfOk = cpfValid(f.cpf);
   const phone = (v) => v.replace(/\D/g, '').slice(0, 11).replace(/^(\d{2})(\d)/, '($1) $2').replace(/(\d{5})(\d{1,4})$/, '$1-$2');
   const valid = f.name.trim().length > 2 && cpfOk && f.whatsapp.replace(/\D/g, '').length >= 10 && /.+@.+\..+/.test(f.email) && ccOk;
-  const recheck = checkout.coupon ? window.FDT_STORE.applyCoupon(checkout.coupon, checkout.subtotal, checkout.fee, { cpf: f.cpf, whatsapp: f.whatsapp }) : null;
+  const srv = !!(window.FDT_SERVER && window.FDT_SERVER.server);
+  const [err, setErr] = React.useState(null);
+  const recheck = checkout.coupon && !srv ? window.FDT_STORE.applyCoupon(checkout.coupon, checkout.subtotal, checkout.fee, { cpf: f.cpf, whatsapp: f.whatsapp }) : null;
   const lost = recheck && !recheck.ok;
   const discount = lost ? 0 : checkout.discount;
   const total = lost ? Math.round((checkout.subtotal + checkout.fee) * 100) / 100 : checkout.total;
@@ -24,7 +26,19 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
   const canSplit = total >= BIG;
   const split = canSplit && f.split;
   const dueNow = split ? Math.round(total * 50) / 100 : total;
-  const place = () => { setPaying(true); setTimeout(placeNow, 1400); };
+  const place = () => { setErr(null); setPaying(true); setTimeout(srv ? placeOnServer : placeNow, 1400); };
+  // modo servidor: o servidor confere preço, taxa, data, estoque e cupom e devolve o pedido pronto
+  const placeOnServer = async () => {
+    try {
+      const order = await window.FDT_SERVER.site.placeOrder({
+        customer: { name: f.name, cpf: f.cpf, whatsapp: f.whatsapp, email: f.email, optin: !!f.optin },
+        items: window.FDT_SERVER.site.items(cart), mode: checkout.mode, date: window.FDT_AGENDA.iso(date),
+        cep: checkout.cep, address: checkout.address, complement: f.complement, quoteToken: checkout.quoteToken || (checkout.delivery && checkout.delivery.quoteToken),
+        coupon: checkout.coupon || '', pay: f.pay, split: !!f.split, installments: f.inst, card: isCard ? { brand: ccBrand, last4: f.cc.replace(/\D/g, '').slice(-4) } : undefined, notes: f.notes,
+      });
+      onPlaced(order);
+    } catch (e) { setPaying(false); setErr({ msg: e.message, back: ['QUOTE', 'DATE', 'COUPON', 'NATAL'].includes(e.code) || e.status === 409 }); }
+  };
   const placeNow = () => {
     const code = window.FDT_STORE.newCode();
     const gift = cart.find((i) => i.gift) ? cart.find((i) => i.gift).gift : null;
@@ -85,6 +99,7 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
           {discount ? <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: 'var(--oliva-700)', fontWeight: 700 }}><span>Cupom {checkout.coupon}</span><span>− {brl(discount)}</span></div> : null}
           <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 20, color: 'var(--text-price)', paddingTop: 10, borderTop: '1px solid var(--border-soft)' }}><span>Total</span><span>{brl(total)}</span></div>
           <span style={{ display: 'flex', gap: 8, fontSize: 14 }}><CkIcon name="calendar" size={18} color="var(--magenta-500)" />{checkout.mode === 'Entrega' ? 'Entrega' : 'Retirada'} em {fmtDay(date)}</span>
+          {err ? <div role="alert" style={{ fontSize: 14, fontWeight: 700, color: 'var(--magenta-700)', background: 'var(--magenta-50)', padding: '10px 12px', borderRadius: 12 }}>{err.msg}{err.back ? <> <button type="button" onClick={() => go('cart')} style={{ border: 'none', background: 'none', padding: 0, color: 'var(--magenta-700)', textDecoration: 'underline', fontWeight: 800, cursor: 'pointer', fontSize: 14 }}>Voltar para a sacola</button></> : null}</div> : null}
           <CkButton size="lg" fullWidth disabled={!valid || paying} onClick={place}>{paying ? (isCard ? 'Processando pagamento…' : 'Gerando Pix…') : isCard ? 'Pagar ' + brl(dueNow) + (split ? ' de sinal' : '') : 'Fazer pedido e pagar com Pix'}</CkButton>
           <span style={{ fontSize: 12.5, color: 'var(--text-muted)', textAlign: 'center' }}>Você recebe a confirmação no WhatsApp e no e-mail na hora.</span>
           <button onClick={() => go('cart')} style={{ border: 'none', background: 'none', color: 'var(--magenta-500)', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>Voltar para a sacola</button>
@@ -119,7 +134,7 @@ function ConfirmationScreen({ order, go }) {
               <code style={{ fontSize: 12, background: 'var(--creme-200)', padding: 10, borderRadius: 8, wordBreak: 'break-all', color: 'var(--text-strong)' }}>00020126580014br.gov.bcb.pix0136flordetangerina-chave-exemplo520400005303986</code>
               <CkButton variant="secondary" icon={copied ? 'check' : null} onClick={() => setCopied(true)}>{copied ? 'Copiado' : 'Copiar código Pix'}</CkButton>
               <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Assim que o pagamento cair, o pedido é confirmado automaticamente.</span>
-              {window.FDT_DEMO ? <button onClick={simulatePix} style={{ alignSelf: 'flex-start', border: 'none', background: 'none', color: 'var(--magenta-500)', fontWeight: 700, fontSize: 13, cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>Simular Pix recebido (protótipo)</button> : null}
+              {window.FDT_DEMO && (!window.FDT_SERVER.server || window.FDT_PAYMENTS_SIMULATED) ? <button onClick={() => (window.FDT_SERVER.server ? window.FDT_SERVER.site.demoPay(order.code).catch((e) => window.FDT_SERVER.toast(e.message, true)) : simulatePix())} style={{ alignSelf: 'flex-start', border: 'none', background: 'none', color: 'var(--magenta-500)', fontWeight: 700, fontSize: 13, cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>Simular Pix recebido (protótipo)</button> : null}
             </div>
           ) : null}
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>

@@ -93,7 +93,7 @@ function IfoodOrder({ o }) {
 
 function AdminIfood({ store }) {
   const [modeLabel, setModeLabel] = React.useState('…');
-  React.useEffect(() => { window.FDT_IFOOD.ready.then(() => setModeLabel(window.FDT_IFOOD.label)); }, []);
+  React.useEffect(() => { window.FDT_SERVER.admin.health().then((h) => setModeLabel(h ? (h.ifood === 'ifood' ? 'iFood (produção)' : 'simulado pelo servidor') : 'simulado no navegador')); }, []);
   const [cep, setCep] = React.useState('');
   const [addr, setAddr] = React.useState('');
   const [cov, setCov] = React.useState(null);

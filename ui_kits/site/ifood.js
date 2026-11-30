@@ -25,19 +25,18 @@
     return out;
   };
 
-  let mode = null; // 'ifood' | 'mock' (servidor) | 'local' (sem servidor)
-  const ready = fetch('/api/health').then((r) => (r.ok ? r.json() : null)).then((j) => { mode = j && j.mode ? j.mode : 'local'; }).catch(() => { mode = 'local'; });
-  const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }).then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || 'erro'), { data: j }); return j; });
+  let mode = null; // 'server' (API do servidor) | 'local' (sem servidor: simulação no navegador)
+  const ready = fetch('/api/health').then((r) => (r.ok ? r.json() : null)).then((j) => { mode = j && j.ok ? 'server' : 'local'; }).catch(() => { mode = 'local'; });
+  const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-FDT': '1' }, body: JSON.stringify(body || {}) }).then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || 'erro'), { data: j }); return j; });
 
   window.FDT_IFOOD = {
     ready,
     get mode() { return mode; },
-    get live() { return mode === 'ifood'; },
-    get label() { return mode === 'ifood' ? 'iFood (produção)' : mode === 'mock' ? 'Simulado pelo servidor' : 'Simulado no navegador'; },
+    get server() { return mode === 'server'; },
     async quote(addr) { await ready; if (mode === 'local') return localQuote(addr); try { return await post('/api/delivery/quote', addr); } catch { return { available: false, reason: 'Não conseguimos cotar a entrega agora. Tente de novo em instantes.' }; } },
     async request(order) {
       await ready;
-      const payload = { orderCode: order.code, quoteId: order.delivery && order.delivery.quoteId, quote: order.delivery && order.delivery.quote, customer: order.customer, address: order.address, cep: order.cep, items: order.items, total: order.total };
+      const payload = { orderCode: order.code, quote: order.delivery && order.delivery.quote };
       if (mode === 'local') { const db = localDb(); db[order.code] = { orderCode: order.code, status: 'REQUESTED', requestedAt: Date.now(), events: [] }; localSave(db); return localView(db[order.code]); }
       return post('/api/delivery/request', payload);
     },

@@ -90,7 +90,7 @@ function adminState() {
   for (const k of orders.STATE_KEYS) { if (k === 'agenda') continue; const v = orders.getState(k, undefined); if (v !== undefined) state[k] = v; }
   state.agenda = orders.getAgenda();
   state.orders = db.prepare('SELECT data FROM orders ORDER BY created_at DESC, code DESC').all().map((r) => JSON.parse(r.data));
-  const rev = orders.revOf(); rev.orders = db.prepare('SELECT COUNT(*) n, COALESCE(MAX(updated_at),\'\') m FROM orders').get();
+  const rev = orders.revOf(); rev.orders = require('crypto').createHash('sha1').update(db.prepare('SELECT group_concat(code || status || updated_at || total_cents) g FROM orders').get().g || '').digest('hex');
   return { state, rev, empty: !orders.getState('products', null) };
 }
 

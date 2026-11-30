@@ -45,7 +45,7 @@ function IntegCard({ id, name, mark, color, desc, fields, value, onSave, docs })
 
 function IfoodConnection() {
   const [m, setM] = React.useState(null);
-  React.useEffect(() => { window.FDT_IFOOD.ready.then(() => setM(window.FDT_IFOOD.mode)); }, []);
+  React.useEffect(() => { window.FDT_SERVER.admin.health().then((h) => setM(h ? h.ifood : 'local')); }, []);
   const live = m === 'ifood';
   const st = live ? ['Conectado · produção', 'var(--oliva-100)', 'var(--oliva-700)'] : m === 'mock' ? ['Modo simulado (servidor)', 'var(--creme-200)', 'var(--text-muted)'] : ['Modo simulado (navegador)', 'var(--creme-200)', 'var(--text-muted)'];
   return (
@@ -73,7 +73,7 @@ function IfoodConnection() {
 
 function WhatsappConnection() {
   const [h, setH] = React.useState(null);
-  React.useEffect(() => { fetch('/api/health').then((r) => r.json()).then(setH).catch(() => setH({ whatsapp: 'offline' })); }, []);
+  React.useEffect(() => { window.FDT_SERVER.admin.health().then((h) => setH(h || { whatsapp: 'offline' })); }, []);
   const live = h && h.whatsapp === 'meta';
   const st = live ? ['Conectado · WhatsApp Cloud API', 'var(--oliva-100)', 'var(--oliva-700)'] : h && h.whatsapp === 'mock' ? ['Modo simulado (servidor)', 'var(--creme-200)', 'var(--text-muted)'] : ['Servidor desligado', 'var(--creme-200)', 'var(--text-muted)'];
   return (
@@ -107,7 +107,7 @@ function AdminSettings({ store }) {
   const dirty = JSON.stringify(s) !== JSON.stringify(shop);
   const saveShop = () => window.confirmSave({ title: 'Salvar dados da loja?', changes: [s.address, 'Atendimento: ' + s.hours], saved: 'Dados da loja salvos' }, () => window.FDT_STORE.save((x) => ({ ...x, shop: s })));
   const [ifLive, setIfLive] = React.useState(false);
-  React.useEffect(() => { window.FDT_IFOOD.ready.then(() => setIfLive(window.FDT_IFOOD.live)); }, []);
+  React.useEffect(() => { window.FDT_SERVER.admin.health().then((h) => setIfLive(!!h && h.ifood === 'ifood')); }, []);
   const connected = Object.entries(integ).filter(([k, x]) => (k === 'ifood' ? ifLive : x.ok)).length;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24, maxWidth: 880 }}>
@@ -135,7 +135,7 @@ function AdminSettings({ store }) {
 
 function IntegStatus({ id, label }) {
   const [live, setLive] = React.useState(false);
-  React.useEffect(() => { if (id === 'ifood') window.FDT_IFOOD.ready.then(() => setLive(window.FDT_IFOOD.live)); }, [id]);
+  React.useEffect(() => { if (id === 'ifood') window.FDT_SERVER.admin.health().then((h) => setLive(!!h && h.ifood === 'ifood')); }, [id]);
   const v = id === 'ifood' ? { ok: live } : loadInteg()[id];
   return (
     <button onClick={() => window.adminGo && window.adminGo('settings')} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 34, padding: '0 14px', borderRadius: 999, border: '1px solid var(--border-soft)', background: 'var(--surface-card)', cursor: 'pointer', fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700, color: v.ok ? 'var(--oliva-700)' : 'var(--text-muted)' }}>

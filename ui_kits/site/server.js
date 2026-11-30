@@ -1,0 +1,146 @@
+// Ligação do site e do admin com o servidor (substitui o antigo sync.js).
+//  · SITE: lê vitrine, agenda e estoque do servidor; cria pedido, aplica cupom e acompanha pedido pela API.
+//    O navegador guarda só o código + token dos pedidos DESTE aparelho (nunca a lista de clientes).
+//  · ADMIN: entra com usuário e senha (cookie HttpOnly); lê tudo do servidor, envia só o que mudou
+//    (com número de versão para não sobrescrever a edição de outra aba) e atualiza sozinho a cada 4 s.
+// Sem servidor (arquivos estáticos), tudo continua funcionando só no navegador, como protótipo.
+(() => {
+  const SCOPE = window.FDT_SCOPE || 'site';
+  const MINE = 'fdt-my-orders';
+  const j = async (url, init = {}) => {
+    const r = await fetch(url, { credentials: 'same-origin', ...init, headers: { 'Content-Type': 'application/json', 'X-FDT': '1', ...(init.headers || {}) } });
+    let body = null; try { body = await r.json(); } catch (e) { /* sem corpo */ }
+    if (!r.ok) throw Object.assign(new Error((body && body.error) || 'Erro ' + r.status), { status: r.status, code: body && body.code, body });
+    return body;
+  };
+  const post = (url, body, method = 'POST') => j(url, { method, body: JSON.stringify(body || {}) });
+  const fromISO = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  const hash = (v) => JSON.stringify(v);
+  const S = { server: false, user: null, mustChange: false, authed: false, listeners: new Set() };
+
+  // aviso discreto no canto da tela (erros de gravação etc.)
+  function toast(msg, bad) {
+    let el = document.getElementById('fdt-server-toast');
+    if (!el) { el = document.createElement('div'); el.id = 'fdt-server-toast'; el.setAttribute('role', 'status'); el.style.cssText = 'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:200;max-width:min(92vw,520px);padding:12px 18px;border-radius:14px;font:700 14px var(--font-sans);color:#fff;box-shadow:0 8px 24px rgba(74,44,24,.3);transition:opacity .3s'; document.body.appendChild(el); }
+    el.textContent = msg; el.style.background = bad ? '#8E1345' : '#4A2C18'; el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => { el.style.opacity = 0; }, 5000);
+  }
+  S.toast = toast;
+
+  // ====================== SITE ======================
+  const mine = () => { try { return JSON.parse(localStorage.getItem(MINE) || '[]'); } catch (e) { return []; } };
+  const saveMine = (l) => { try { localStorage.setItem(MINE, JSON.stringify(l.slice(0, 30))); } catch (e) { /* sem espaço */ } };
+  const remember = (code, token) => { const l = mine().filter((x) => x.code !== code); l.unshift({ code, token }); saveMine(l); };
+
+  function applyPublic(ps) {
+    window.FDT_TODAY = fromISO(ps.today);
+    const m = /^(\d{1,2})\/(\d{1,2})$/.exec((ps.shop && ps.shop.cutoff) || '');
+    if (m) window.FDT_NATAL_DEADLINE = new Date(window.FDT_TODAY.getFullYear(), Number(m[2]) - 1, Number(m[1]), 23, 59);
+    const patch = { products: ps.products, promos: ps.promos, shop: ps.shop || {}, agenda: ps.agenda, stockAuto: false, ingredients: [], recipes: {}, coupons: [], templates: {}, notify: {} };
+    if (ps.categories) patch.categories = ps.categories;
+    window.FDT_STORE.replace(patch);
+    window.FDT_PAYMENTS_SIMULATED = !!ps.paymentsSimulated;
+  }
+  async function refreshMine() {
+    const list = mine(); const got = [];
+    await Promise.all(list.map(async (x) => { try { const r = await j(`/api/orders/${x.code}?t=${encodeURIComponent(x.token)}`); got.push(r.order); } catch (e) { if (e.status === 404) saveMine(mine().filter((y) => y.code !== x.code)); } }));
+    got.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    if (hash(got) !== hash(window.FDT_STORE.get().orders)) window.FDT_STORE.replace({ orders: got });
+  }
+  function mergeOrder(o) { const cur = window.FDT_STORE.get().orders.filter((x) => x.code !== o.code); window.FDT_STORE.replace({ orders: [o, ...cur] }); }
+
+  const site = {
+    // o navegador só diz O QUE (id, tamanho, sabor, quantidade); o preço o servidor calcula
+    items: (cart) => cart.map((i) => (i.id === 'caixa' ? { id: 'caixa', qty: i.qty, giftbox: i.giftbox, gift: i.gift } : { id: i.id, size: i.size, flavor: i.flavor, qty: i.qty })),
+    async placeOrder(payload) { const r = await post('/api/orders', payload); remember(r.order.code, r.token); mergeOrder(r.order); return r.order; },
+    async applyCoupon(payload) { return post('/api/coupons/apply', payload); },
+    async review(code, stars, text) { const t = (mine().find((x) => x.code === code) || {}).token; const r = await post(`/api/orders/${code}/review`, { t, stars, text }); await refreshMine(); return r; },
+    async demoPay(code) { const t = (mine().find((x) => x.code === code) || {}).token; await post(`/api/orders/${code}/demo-pay`, { t }); await refreshMine(); },
+    refreshMine,
+    // abre o link "/pedido/FT-1046?t=..." (vem do WhatsApp/e-mail): confere o token e guarda o pedido neste aparelho
+    async consumeHash() {
+      const m = /^#\/pedido\/(FT-\d+)\?t=([\w-]+)(&avaliar=1)?/.exec(location.hash); if (!m) return null;
+      try { const r = await j(`/api/orders/${m[1]}?t=${encodeURIComponent(m[2])}`); remember(m[1], m[2]); mergeOrder(r.order); history.replaceState(null, '', location.pathname + location.search); return { code: m[1], review: !!m[3] }; }
+      catch (e) { history.replaceState(null, '', location.pathname + location.search); toast('Esse link de pedido não é válido ou expirou.', true); return null; }
+    },
+    forgetAll() { saveMine([]); window.FDT_STORE.replace({ orders: [] }); },
+  };
+  async function siteBoot() {
+    applyPublic(await j('/api/public/state'));
+    window.FDT_STORE.replace({ orders: [] });         // some o pedido-exemplo local: aqui só existem os pedidos deste aparelho
+    window.FDT_STORE.attach({ persist: false });
+    await refreshMine();
+    setInterval(() => { if (document.hidden) return; j('/api/public/state').then(applyPublic).catch(() => {}); }, 60e3);
+    setInterval(() => { if (document.hidden) return; if (window.FDT_STORE.get().orders.some((o) => o.status !== 'entregue')) refreshMine().catch(() => {}); }, 8e3);
+  }
+
+  // ====================== ADMIN ======================
+  const SYNC_KEYS = ['products', 'coupons', 'promos', 'categories', 'templates', 'notify', 'ingredients', 'recipes', 'stockAuto', 'stockLog', 'purchases', 'suppliers', 'shop', 'agenda'];
+  let revs = {}, ordersSig = '', pending = 0, chain = Promise.resolve(), polling = null;
+  const fromServer = (r) => {
+    const base = window.FDT_STORE.defaults(); const patch = {};
+    SYNC_KEYS.forEach((k) => { patch[k] = r.state[k] !== undefined ? r.state[k] : base[k]; });
+    patch.orders = r.state.orders || []; patch.seq = r.state.seq != null ? r.state.seq : base.seq;
+    return patch;
+  };
+  const adminHook = (prev, next) => {
+    const jobs = [];
+    SYNC_KEYS.forEach((k) => { if (next[k] !== undefined && hash(prev[k]) !== hash(next[k])) jobs.push(() => saveKey(k, next[k])); });
+    if (next.orders !== prev.orders) { const was = new Map(prev.orders.map((o) => [o.code, hash(o)])); next.orders.forEach((o) => { if (was.get(o.code) !== hash(o)) jobs.push(() => saveOrder(o)); }); }
+    jobs.forEach((job) => { pending++; chain = chain.then(job).catch(() => {}).finally(() => { pending--; }); });
+  };
+  async function saveKey(k, value) {
+    try { const r = await post(`/api/admin/state/${k}`, { value, rev: revs[k] }, 'PUT'); revs[k] = r.rev; }
+    catch (e) {
+      if (e.status === 409 && e.body) { revs[k] = e.body.rev; window.FDT_STORE.replace({ [k]: e.body.current }); toast('Outra pessoa alterou isto antes de você. Atualizei a tela com a versão mais nova.', true); }
+      else if (e.status === 401) authLost(); else toast('Não foi possível salvar (' + k + '): ' + e.message, true);
+    }
+  }
+  async function saveOrder(o) { try { await post(`/api/admin/orders/${o.code}`, { order: o }, 'PUT'); } catch (e) { if (e.status === 401) authLost(); else toast('Não foi possível salvar o pedido ' + o.code + ': ' + e.message, true); } }
+  function authLost() { S.authed = false; clearInterval(polling); toast('Sua sessão terminou. Entre de novo.', true); setTimeout(() => location.reload(), 1500); }
+
+  async function adminHydrate() {
+    let r = await j('/api/admin/state');
+    if (r.empty) {                                      // banco novo: grava os dados iniciais (sem pedidos; com pedidos de exemplo só se abrir com ?demo)
+      const d = window.FDT_STORE.defaults(); const state = {}; SYNC_KEYS.forEach((k) => { if (d[k] !== undefined) state[k] = d[k]; }); state.seq = d.seq;
+      r = await post('/api/admin/seed', { state, orders: new URLSearchParams(location.search).has('demo') ? d.orders : [] });
+    }
+    window.FDT_STORE.attach({ persist: false, hook: null });
+    window.FDT_STORE.replace(fromServer(r)); revs = { ...r.rev }; ordersSig = hash(r.rev.orders);
+    window.FDT_STORE.attach({ persist: false, hook: adminHook });
+    try { localStorage.removeItem('fdt-store-v6'); } catch (e) { /* ok */ }            // nada de dados de clientes soltos no navegador
+    clearInterval(polling);
+    polling = setInterval(async () => {
+      if (pending || document.hidden || !S.authed) return;
+      try {
+        const n = await j('/api/admin/state'); const patch = {};
+        SYNC_KEYS.forEach((k) => { if (n.rev[k] !== revs[k] && n.state[k] !== undefined) { patch[k] = n.state[k]; revs[k] = n.rev[k]; } });
+        if (hash(n.rev.orders) !== ordersSig) { patch.orders = n.state.orders; ordersSig = hash(n.rev.orders); }
+        if (Object.keys(patch).length) window.FDT_STORE.replace(patch);
+      } catch (e) { if (e.status === 401) authLost(); }
+    }, 4000);
+    S.authed = true;
+  }
+  let healthP = null;
+  const admin = {
+    async login(username, password) { const r = await post('/api/auth/login', { username, password }); S.user = r.user; S.mustChange = r.mustChange; if (!r.mustChange) await adminHydrate(); return r; },
+    async changePassword(current, next) { await post('/api/auth/password', { current, next }); S.mustChange = false; await adminHydrate(); },
+    async logout() { try { await post('/api/auth/logout'); } catch (e) { /* já saiu */ } location.reload(); },
+    health() { if (!healthP) healthP = j('/api/admin/health').catch(() => null); return healthP; },
+    refreshHealth() { healthP = null; return admin.health(); },
+  };
+  async function adminBoot() {
+    const me = await j('/api/auth/me'); S.user = me.user; S.mustChange = me.mustChange;
+    if (me.user && !me.mustChange) await adminHydrate();
+  }
+
+  // ====================== início ======================
+  const boot = (async () => {
+    await window.FDT_IFOOD.ready;
+    if (!window.FDT_IFOOD.server) return { mode: 'local' };
+    S.server = true;
+    try { await (SCOPE === 'admin' ? adminBoot() : siteBoot()); } catch (e) { console.error('servidor:', e); S.server = false; return { mode: 'local', error: e.message }; }
+    return { mode: 'server' };
+  })();
+
+  window.FDT_SERVER = Object.assign(S, { boot, site, admin, scope: SCOPE });
+})();

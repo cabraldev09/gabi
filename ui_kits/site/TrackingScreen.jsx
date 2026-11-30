@@ -22,17 +22,23 @@ function TrackingScreen({ code, go, reorder }) {
   const order = store.orders.find((o) => o.code === code);
   const [q, setQ] = React.useState('');
   const [stars, setStars] = React.useState(0);
-  const [sent, setSent] = React.useState(false);
+  const [sent, setSent] = React.useState(!!(order && order.review));
+  const [text, setText] = React.useState('');
+  const [revErr, setRevErr] = React.useState('');
+  const srv = !!(window.FDT_SERVER && window.FDT_SERVER.server);
   if (!order) {
-    const found = q.replace(/\D/g, '').length >= 8 ? store.orders.filter((o) => o.customer.whatsapp.replace(/\D/g, '').endsWith(q.replace(/\D/g, '').slice(-8))) : [];
+    const found = srv ? store.orders : q.replace(/\D/g, '').length >= 8 ? store.orders.filter((o) => o.customer.whatsapp.replace(/\D/g, '').endsWith(q.replace(/\D/g, '').slice(-8))) : [];
     return (
       <main style={{ maxWidth: 640, margin: '0 auto', padding: '48px var(--gutter) 80px', display: 'flex', flexDirection: 'column', gap: 16 }}>
         <h1 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 42, color: 'var(--text-strong)' }}>Meus pedidos</h1>
+        {srv ? (
+          <p style={{ margin: 0, fontSize: 16 }}>{store.orders.length ? 'Os pedidos feitos neste aparelho ficam aqui.' : 'Você ainda não tem pedidos neste aparelho.'} Para ver um pedido feito em outro aparelho, abra o link que a gente mandou no seu WhatsApp ou e-mail.</p>
+        ) : (<>
         <p style={{ margin: 0, fontSize: 16 }}>Digite o WhatsApp usado no pedido ou o código (ex.: FT-1041).</p>
         <div style={{ display: 'flex', gap: 8 }}>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="(69) 99999-0000 ou FT-1041" style={ctInput} />
           <TkButton onClick={() => { const o = store.orders.find((x) => x.code === q.trim().toUpperCase()); if (o) go('tracking', o.code); }}>Buscar</TkButton>
-        </div>
+        </div></>)}
         {found.map((o) => (
           <button key={o.code} onClick={() => go('tracking', o.code)} style={{ textAlign: 'left', display: 'flex', justifyContent: 'space-between', gap: 12, padding: 16, borderRadius: 'var(--radius-md)', border: '1px solid var(--border-soft)', background: 'var(--surface-card)', cursor: 'pointer', fontFamily: 'var(--font-sans)' }}>
             <span><b style={{ color: 'var(--text-strong)' }}>{o.code}</b> · {o.date}</span><span style={{ color: 'var(--magenta-700)', fontWeight: 700 }}>{window.FDT_STORE.statusesFor(o).find((s) => s.id === o.status).label}</span>
@@ -70,8 +76,9 @@ function TrackingScreen({ code, go, reorder }) {
               <b style={{ fontFamily: 'var(--font-serif)', fontSize: 24, fontWeight: 600, color: 'var(--text-strong)' }}>{sent ? 'Obrigada pela avaliação!' : 'Como foi?'}</b>
               {!sent ? (<>
                 <div style={{ display: 'flex', gap: 6 }}>{[1, 2, 3, 4, 5].map((n) => <button key={n} onClick={() => setStars(n)} aria-label={n + ' estrelas'} style={{ border: 'none', background: 'none', cursor: 'pointer', width: 44, height: 44, display: 'grid', placeItems: 'center', color: n <= stars ? 'var(--tangerina-500)' : 'var(--marrom-300)' }}><TkIcon name="star" size={28} /></button>)}</div>
-                <textarea placeholder="Conta pra gente (opcional)" style={{ ...ctInput, height: 80, padding: 12, resize: 'vertical' }}></textarea>
-                <div><TkButton disabled={!stars} onClick={() => setSent(true)}>Enviar avaliação</TkButton></div>
+                <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, 500))} placeholder="Conta pra gente (opcional)" style={{ ...ctInput, height: 80, padding: 12, resize: 'vertical' }}></textarea>
+                {revErr ? <span role="alert" style={{ fontSize: 13, fontWeight: 700, color: 'var(--magenta-700)' }}>{revErr}</span> : null}
+                <div><TkButton disabled={!stars} onClick={() => (srv ? window.FDT_SERVER.site.review(order.code, stars, text).then(() => setSent(true)).catch((e) => setRevErr(e.message)) : setSent(true))}>Enviar avaliação</TkButton></div>
               </>) : <span style={{ fontSize: 15 }}>Seu cupom <b>VOLTEI10</b> (10% na próxima encomenda) já está no seu WhatsApp.</span>}
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}><TkButton variant="secondary" icon="shopping-bag" onClick={() => reorder(order)}>Pedir de novo</TkButton>{window.FDT_CONFIG.instagram ? <TkButton variant="ghost" icon="brand-instagram">Marcar no Instagram</TkButton> : null}</div>
             </div>

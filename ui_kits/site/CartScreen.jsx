@@ -22,11 +22,12 @@ function CartScreen({ cart, setQty, remove, go, date, setDate, checkout, setChec
   }, [mode, cep, address]);
   const baseFee = mode === 'Entrega' && quote && quote.available ? quote.final : 0;
   const sub = cart.reduce((s, i) => s + i.price * i.qty, 0);
-  const res = cp && cp.ok ? window.FDT_STORE.applyCoupon(cp.coupon.code, sub, baseFee) : null;
+  const srv = !!(window.FDT_SERVER && window.FDT_SERVER.server);
+  const res = cp && cp.ok ? (srv ? { ok: true, discount: cp.discount, coupon: { code: cp.code } } : window.FDT_STORE.applyCoupon(cp.coupon.code, sub, baseFee)) : null;
   const discount = res && res.ok ? res.discount : 0;
   const total = Math.max(0, sub + baseFee - discount);
   const ready = date && (mode !== 'Entrega' || (quote && quote.available && !quoting));
-  const next = () => { setCheckout({ mode, cep, address, delivery: mode === 'Entrega' ? quote : null, coupon: res && res.ok ? res.coupon.code : '', fee: baseFee, discount, subtotal: sub, total }); go('checkout'); };
+  const next = () => { setCheckout({ mode, cep, address, delivery: mode === 'Entrega' ? quote : null, quoteToken: quote && quote.quoteToken, coupon: res && res.ok ? res.coupon.code : '', fee: baseFee, discount, subtotal: sub, total }); go('checkout'); };
   if (!cart.length) return (
     <main style={{ maxWidth: 'var(--container-max)', margin: '0 auto', padding: '40px var(--gutter) 80px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'flex-start' }}>
       <h1 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 44, color: 'var(--text-strong)' }}>Sua sacola</h1>
@@ -76,7 +77,7 @@ function CartScreen({ cart, setQty, remove, go, date, setDate, checkout, setChec
             <span style={ctLabel}>Cupom</span>
             <div style={{ display: 'flex', gap: 8 }}>
               <input value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); setCp(null); }} placeholder="Ex.: BEMVINDA" style={ctInput} />
-              <CtButton variant="secondary" onClick={() => setCp(window.FDT_STORE.applyCoupon(code, sub, baseFee))}>Aplicar</CtButton>
+              <CtButton variant="secondary" onClick={() => (srv ? window.FDT_SERVER.site.applyCoupon({ coupon: code, items: window.FDT_SERVER.site.items(cart), mode, cep, address, quoteToken: quote && quote.quoteToken }).then((r) => setCp(r.ok ? r : { ok: false, msg: r.msg })).catch((e) => setCp({ ok: false, msg: e.message })) : setCp(window.FDT_STORE.applyCoupon(code, sub, baseFee)))}>Aplicar</CtButton>
             </div>
             {cp ? <span style={{ fontSize: 13, fontWeight: 700, color: cp.ok ? 'var(--oliva-700)' : 'var(--magenta-700)' }}>{cp.msg}{cp.ok && cp.pendingFirst ? ' Válido na primeira compra: confirmamos com seu CPF no próximo passo.' : ''}</span> : null}
           </div>
