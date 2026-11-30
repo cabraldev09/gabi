@@ -47,7 +47,6 @@ function TrackingScreen({ code, go, reorder }) {
   const onRoute = order.status === 'a_caminho' || order.status === 'chegando';
   const done = order.status === 'entregue';
   const advance = () => idx < steps.length - 1 && window.FDT_STORE.save((s) => ({ ...s, orders: s.orders.map((o) => o.code === code ? { ...o, status: steps[idx + 1].id } : o) }));
-  const msg = window.FDT_STORE.messages(order, order.status);
   return (
     <main style={{ maxWidth: 'var(--container-max)', margin: '0 auto', padding: '40px var(--gutter) 80px', boxSizing: 'border-box' }}>
       <span style={{ fontFamily: 'var(--font-serif)', fontWeight: 700, fontSize: 12, letterSpacing: 'var(--tracking-eyebrow)', color: 'var(--text-gold)' }}>PEDIDO {order.code}</span>
@@ -65,7 +64,7 @@ function TrackingScreen({ code, go, reorder }) {
           ) : null}
           {onRoute ? <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 18px', borderRadius: 'var(--radius-md)', background: 'var(--surface-card)', border: '1.5px dashed var(--magenta-200)' }}><span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-muted)' }}>Código de entrega</span><b style={{ fontFamily: 'var(--font-sans)', fontWeight: 800, fontSize: 26, letterSpacing: '.18em', color: 'var(--magenta-700)', fontVariantNumeric: 'tabular-nums' }}>{window.FDT_STORE.codeOf(order)}</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Diga ao entregador na hora de receber.</span></div> : null}
           <StatusTimeline order={order} />
-          <TkButton variant="ghost" icon="arrow-right" onClick={advance} disabled={done}>Simular próximo status (protótipo)</TkButton>
+          {window.FDT_DEMO ? <TkButton variant="ghost" icon="arrow-right" onClick={advance} disabled={done}>Simular próximo status (protótipo)</TkButton> : null}
           {done ? (
             <div style={{ background: 'var(--surface-brand-soft)', border: '1px solid var(--magenta-100)', borderRadius: 'var(--radius-lg)', padding: 22, display: 'flex', flexDirection: 'column', gap: 12 }}>
               <b style={{ fontFamily: 'var(--font-serif)', fontSize: 24, fontWeight: 600, color: 'var(--text-strong)' }}>{sent ? 'Obrigada pela avaliação!' : 'Como foi?'}</b>
@@ -78,12 +77,19 @@ function TrackingScreen({ code, go, reorder }) {
             </div>
           ) : null}
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <span style={ctLabel}>Última mensagem enviada</span>
-          {msg.channels.wa ? <WhatsAppPreview text={msg.wa} /> : null}
-          {msg.channels.email ? <EmailPreview subject={msg.subject} body={msg.email} to={order.customer.email} /> : null}
+        <aside style={{ display: 'flex', flexDirection: 'column', gap: 14, background: 'var(--surface-card)', border: '1px solid var(--border-soft)', borderRadius: 'var(--radius-lg)', padding: 22 }}>
+          <span style={ctLabel}>Resumo do pedido</span>
+          {order.items.map((it, i) => (
+            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 15 }}>
+              <span>{it.qty}× {it.name}{it.size ? ' · ' + it.size : ''}{it.flavor ? ' · ' + it.flavor : ''}</span>
+              <b style={{ color: 'var(--text-strong)', whiteSpace: 'nowrap' }}>{window.FDT_brl(it.price * it.qty)}</b>
+            </div>
+          ))}
+          {order.fee ? <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15 }}><span>Entrega{order.bairro ? ' · ' + order.bairro : ''}</span><b style={{ color: 'var(--text-strong)' }}>{window.FDT_brl(order.fee)}</b></div> : null}
+          <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 12, borderTop: '1px solid var(--border-soft)', fontSize: 17 }}><b style={{ color: 'var(--text-strong)' }}>Total</b><b style={{ color: 'var(--text-price)' }}>{window.FDT_brl(order.total)}</b></div>
+          <div style={{ fontSize: 14, color: 'var(--text-muted)', lineHeight: 1.5 }}>{order.mode === 'Entrega' ? 'Entrega' : 'Retirada no ateliê'} em {order.date}{order.mode === 'Entrega' && order.address ? ' · ' + order.address : ''}</div>
           {window.FDT_WA ? <TkButton variant="whatsapp" href={'https://wa.me/' + window.FDT_WA}>Falar com a gente</TkButton> : null}
-        </div>
+        </aside>
       </div>
     </main>
   );

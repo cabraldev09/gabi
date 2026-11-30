@@ -95,7 +95,6 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
 }
 
 function ConfirmationScreen({ order, go }) {
-  const m = window.FDT_STORE.messages(order, order.status);
   const store = window.useFdtStore();
   const live = store.orders.find((o) => o.code === order.code) || order;
   const paid = live.status !== 'recebido';
@@ -104,7 +103,7 @@ function ConfirmationScreen({ order, go }) {
   return (
     <main style={{ maxWidth: 'var(--container-max)', margin: '0 auto', padding: '40px var(--gutter) 80px', boxSizing: 'border-box' }}>
       <CheckoutSteps step={3} />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 40, alignItems: 'start' }}>
+      <div style={{ display: 'grid', maxWidth: 640, margin: '0 auto' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'flex-start' }}>
           <CkLogo variant="selo-mini" height={84} />
           <h1 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 42, color: 'var(--text-strong)' }}>Pedido {order.code} recebido!</h1>
@@ -120,18 +119,13 @@ function ConfirmationScreen({ order, go }) {
               <code style={{ fontSize: 12, background: 'var(--creme-200)', padding: 10, borderRadius: 8, wordBreak: 'break-all', color: 'var(--text-strong)' }}>00020126580014br.gov.bcb.pix0136flordetangerina-chave-exemplo520400005303986</code>
               <CkButton variant="secondary" icon={copied ? 'check' : null} onClick={() => setCopied(true)}>{copied ? 'Copiado' : 'Copiar código Pix'}</CkButton>
               <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Assim que o pagamento cair, o pedido é confirmado automaticamente.</span>
-              <button onClick={simulatePix} style={{ alignSelf: 'flex-start', border: 'none', background: 'none', color: 'var(--magenta-500)', fontWeight: 700, fontSize: 13, cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>Simular Pix recebido (protótipo)</button>
+              {window.FDT_DEMO ? <button onClick={simulatePix} style={{ alignSelf: 'flex-start', border: 'none', background: 'none', color: 'var(--magenta-500)', fontWeight: 700, fontSize: 13, cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>Simular Pix recebido (protótipo)</button> : null}
             </div>
           ) : null}
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <CkButton icon="package" onClick={() => go('tracking', order.code)}>Acompanhar pedido</CkButton>
             <CkButton variant="ghost" onClick={() => go('home')}>Voltar ao início</CkButton>
           </div>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <span style={ctLabel}>O que você recebeu agora</span>
-          {m.channels.wa ? <WhatsAppPreview text={m.wa} /> : null}
-          {m.channels.email ? <EmailPreview subject={m.subject} body={m.email} to={order.customer.email} /> : null}
         </div>
       </div>
     </main>
