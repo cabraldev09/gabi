@@ -156,6 +156,26 @@ test('a mensagem de WhatsApp leva o link com o token e a fila registra WhatsApp 
   const mail = box.items.find((m) => m.channel === 'email'); assert.match(JSON.parse(mail.template_params).html, /Parar de receber/);
 });
 
+test('avaliações na vitrine: só com aceite da cliente E aprovação da loja, só o primeiro nome', async () => {
+  const mk = async (phone, name, show) => {
+    const r = await call('POST', '/api/orders', { customer: customer({ whatsapp: phone, name }), items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(8), pay: 'Pix' }, { auth: false });
+    const code = r.json.order.code, t = r.json.token;
+    const full = (await call('GET', '/api/admin/state')).json.state.orders.find((o) => o.code === code);
+    await call('PUT', `/api/admin/orders/${code}`, { order: { ...full, status: 'entregue' } });
+    await call('POST', `/api/orders/${code}/review`, { t, stars: 5, text: 'Amei, o brownie estava maravilhoso!', show }, { auth: false });
+    return code;
+  };
+  const sim = await mk('(69) 94444-1111', 'Fernanda Lima Souza', true), nao = await mk('(69) 94444-2222', 'Gabriela Prado', false);
+  assert.equal((await call('GET', '/api/public/reviews', undefined, { auth: false })).json.items.some((x) => x.name === 'Fernanda'), false, 'sem aprovação não aparece');
+  assert.equal((await call('PUT', `/api/admin/reviews/${sim}`, { approved: true })).status, 200);
+  await call('PUT', `/api/admin/reviews/${nao}`, { approved: true });
+  const pub = (await call('GET', '/api/public/reviews', undefined, { auth: false })).json.items;
+  assert.ok(pub.some((x) => x.name === 'Fernanda'), 'aceitou + aprovada: aparece só com o primeiro nome');
+  assert.equal(pub.some((x) => x.name === 'Gabriela'), false, 'aprovada pela loja mas a cliente não aceitou: nunca aparece');
+  assert.equal(JSON.stringify(pub).includes('Souza'), false);
+  assert.equal((await call('PUT', `/api/admin/reviews/${sim}`, { approved: true }, { auth: false })).status, 401);
+});
+
 test('descadastro de e-mail: link assinado funciona, adulterado não', async () => {
   const c = app.db.prepare('SELECT id FROM customers LIMIT 1').get().id;
   const url = app.outbox.unsubscribeUrl(c).replace(/^https?:\/\/[^/]+/, '');

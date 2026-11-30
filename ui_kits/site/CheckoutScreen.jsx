@@ -89,7 +89,7 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
             </div>
           ) : <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>O QR Code e o Pix copia e cola aparecem na próxima tela. Aprovação automática.</span>}
           {field('notes', 'Observações (opcional)', { placeholder: 'Ex.: sem castanhas, portão azul' })}
-          <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14 }}><input type="checkbox" checked={f.optin} onChange={set('optin')} style={{ width: 20, height: 20, accentColor: 'var(--magenta-500)' }} />Quero receber o andamento do pedido no WhatsApp e no e-mail</label>
+          <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14 }}><input type="checkbox" checked={f.optin} onChange={set('optin')} style={{ width: 20, height: 20, accentColor: 'var(--magenta-500)' }} />Quero receber o andamento do pedido no WhatsApp e no e-mail. Posso parar quando quiser (é só responder PARAR)</label>
         </div>
         <aside style={{ background: 'var(--surface-card)', border: '1px solid var(--border-soft)', borderRadius: 'var(--radius-lg)', padding: 24, display: 'flex', flexDirection: 'column', gap: 12, boxShadow: 'var(--shadow-sm)' }}>
           <span style={ctLabel}>Resumo</span>

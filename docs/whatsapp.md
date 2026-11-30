@@ -1,6 +1,6 @@
 # Automação de WhatsApp
 
-A cada mudança de etapa do pedido, o **servidor** (não o navegador) monta a mensagem e a envia pelo WhatsApp, mesmo com o admin fechado.
+A cada mudança de etapa do pedido, o **servidor** (não o navegador) monta a mensagem e a envia pelo **WhatsApp e por e-mail**, mesmo com o admin fechado. Quem escreve de volta é atendido pelo **agente de IA** (`docs/agente-ia.md`).
 
 ```
 site/admin (navegador) ──/api/sync──▶ servidor ──▶ banco (SQLite)
@@ -18,13 +18,15 @@ iFood (webhook) ─────────────────▶ orders.js
 
 | Regra | Como funciona |
 |---|---|
-| **Consentimento** | Só envia a quem marcou "Quero receber o andamento…" no checkout. Sem marcar: a mensagem fica como *Não enviada* (motivo visível na aba Envios). |
+| **Consentimento** | Só envia a quem marcou "Quero receber o andamento…" no checkout (vale para WhatsApp e e-mail). Sem marcar: a mensagem fica como *Não enviada* (motivo visível na aba Envios). |
 | **PARAR** | Se a cliente responder `PARAR`, `SAIR` ou `STOP`, nunca mais recebe. Só um pedido novo, com o aceite marcado de novo, reativa. |
 | **Uma vez só** | Chave `pedido\|etapa\|canal` é única: reenviar a mesma etapa, "voltar etapa" ou sincronizar de novo não duplica. |
 | **Telefone** | Normaliza para o padrão internacional (`55` + DDD + número). Inválido: não envia. |
 | **Tentativas** | Erro temporário (rede, 429, 5xx): tenta de novo após 1 min, 5 min e 30 min; a 4ª falha é definitiva. Erro 4xx (número inválido etc.) falha na hora. Botão **Reenviar** na aba Envios. |
 | **Status** | `Na fila → Enviada → Entregue → Lida` (ou `Falhou`). Nunca volta atrás. |
 | **Canal desligado** | Desligar o WhatsApp de uma etapa em *Mensagens* impede a geração da mensagem. |
+| **Link do pedido** | A mensagem leva `/pedido/FT-1046?t=<token>`: abre o acompanhamento direto. O token é aleatório e impede adivinhar pedidos pelo código. |
+| **E-mail** | Mesmo texto da etapa, sem emoji, com botão "Acompanhar pedido" e link de descadastro assinado. Provedor: Resend (`RESEND_API_KEY` + `EMAIL_FROM`); sem isso, simulado. |
 | **Carga inicial** | Ao abrir o admin/site, os pedidos existentes são gravados **sem** mandar mensagem. |
 
 ## Etapas que geram mensagem

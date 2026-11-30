@@ -42,6 +42,9 @@ Adições intencionais (não pedidas no briefing): **Icon** (ícones embutidos, 
 - `ui_kits/embalagem/index.html`: kit de embalagem (selos, adesivos, lacres, cake boards, etiqueta, tag) com medidas.
 - `ui_kits/embalagem/grafica.html` + `assets/print/`: arquivos SVG para gráfica (mm, sangria 3 mm, faca CutContour, camadas) e `LEIA-ME.md` com CMYK/Pantone, materiais e tiragens.
 - `docs/pagamentos-efi.md`: integração de Pix e cartão (Efí Bank).
+- `docs/lancamento.md`: **checklist antes de colocar no ar** (HTTPS, login, pagamento real, backup, LGPD).
+- `docs/agente-ia.md`: atendente de IA no WhatsApp (como funciona, como ajustar, custo, limites).
+- Qualidade: `npm test` (servidor, segurança, WhatsApp, agente) e `node scripts/layout-audit.js` (sobreposição/estouro em 5 larguras de tela).
 - `docs/banco-de-dados.md`: banco SQLite (tabelas, migrações, como os dados chegam).
 - `docs/whatsapp.md`: automação de WhatsApp (regras, fila, modelos da Meta, como conectar).
 - Agenda: no admin, aba **Agenda** (dias que atende, limite de pedidos por dia, períodos fechados); o site respeita.
