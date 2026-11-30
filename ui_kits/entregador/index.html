@@ -108,8 +108,8 @@ function Delivery({ o, back, toast }) {
   const start = () => { setOrder(o.code, { status: 'a_caminho', track: { km: km0, eta: Math.round(km0 * 2.6 + 3), progress: 0, startedAt: Date.now() } }); toast('Cliente avisada: pedido saiu para entrega'); };
   const finish = () => { setOrder(o.code, { status: 'entregue', deliveredAt: Date.now() }); toast('Entrega confirmada. Pedido de avaliação enviado à cliente'); back(); };
   const okCode = code === S.codeOf(o);
-  const maps = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent((o.address || '') + ', ' + (o.cep || '') + ', Porto Velho - RO');
-  const waze = 'https://waze.com/ul?q=' + encodeURIComponent((o.address || '') + ', ' + (o.cep || '') + ', Porto Velho');
+  const maps = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent([o.address, o.cep, 'Porto Velho - RO'].filter(Boolean).join(', '));
+  const waze = 'https://waze.com/ul?q=' + encodeURIComponent([o.address, o.cep, 'Porto Velho'].filter(Boolean).join(', '));
   const msg = S.messages(o, o.status);
   return (
     <div className="dr-in" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
