@@ -1,14 +1,7 @@
 const { QuantityStepper: GbQty, OptionChips: GbChips, Button: GbButton, GiftTag: GbTag, ProductPhoto: GbPhoto, Icon: GbIcon } = window.FlorDeTangerinaDesignSystem_d2b2d4;
 
-const GB_ITEMS = [
-  { id: 'brownie', name: 'Brownie de cacau 70%', price: 9 },
-  { id: 'brownie-tang', name: 'Brownie de tangerina', price: 10 },
-  { id: 'brigadeiro', name: 'Brigadeiro (2 un)', price: 7 },
-  { id: 'camafeu', name: 'Camafeu de nozes (2 un)', price: 9 },
-  { id: 'minipanetone', name: 'Mini panetone 100 g', price: 18 },
-  { id: 'cookie', name: 'Cookie de laranja e chocolate branco', price: 8 },
-];
-const GB_BOXES = { 'Pequena · 4': { slots: 4, price: 12 }, 'Média · 6': { slots: 6, price: 16 }, 'Grande · 9': { slots: 9, price: 22 } };
+const GB_ITEMS = window.FDT_GIFTBOX.items;
+const GB_BOXES = window.FDT_GIFTBOX.boxes;
 
 function GbStep({ n, title, children }) {
   return (
@@ -33,12 +26,12 @@ function GiftBoxScreen({ go, addToCart, season }) {
   const [card, setCard] = React.useState(true);
   const slots = GB_BOXES[box].slots;
   const used = Object.values(qty).reduce((s, n) => s + n, 0);
-  const cardPrice = gift && card ? 4 : 0;
+  const cardPrice = gift && card ? window.FDT_GIFTBOX.cardPrice : 0;
   const total = GB_BOXES[box].price + cardPrice + GB_ITEMS.reduce((s, it) => s + (qty[it.id] || 0) * it.price, 0);
   const setItem = (id, n) => setQty((q) => ({ ...q, [id]: n }));
   const add = () => {
     const contents = GB_ITEMS.filter((i) => qty[i.id]).map((i) => qty[i.id] + '× ' + i.name.split(' (')[0]).join(', ');
-    addToCart({ id: 'caixa', name: gift ? 'Caixa de presente' : 'Caixa de doces', size: box, flavor: contents, price: total, qty: 1, gift: gift ? { to, from, msg: card ? msg : '' } : null });
+    addToCart({ id: 'caixa', name: gift ? 'Caixa de presente' : 'Caixa de doces', size: box, flavor: contents, price: total, qty: 1, gift: gift ? { to, from, msg: card ? msg : '' } : null, giftbox: { box, qty: Object.fromEntries(Object.entries(qty).filter(([, n]) => n > 0)), card: !!(gift && card), gift } });
     go('cart');
   };
   return (

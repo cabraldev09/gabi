@@ -3,7 +3,12 @@
   "private": true,
   "scripts": {
     "start": "node server/index.js",
-    "test": "node --test server/test/automation.test.js"
+    "test": "node --test \"server/test/*.test.js\""
   },
-  "engines": { "node": ">=22.13" }
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0"
+  }
 }

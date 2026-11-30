@@ -1,28 +1,37 @@
-// Fila de envio de WhatsApp (outbox).
-//  - enqueue: grava a mensagem (ou "skipped" com o motivo) — idempotente pela dedupe_key
+// Fila de envio (outbox) para WhatsApp e e-mail.
+//  - enqueue: grava a mensagem (ou "skipped" com o motivo); idempotente pela dedupe_key pedido|etapa|canal
 //  - tick: envia as vencidas; erro temporário -> tenta de novo com espera crescente; permanente -> failed
 //  - status do provedor (entregue/lido/falhou) atualiza a linha e guarda o histórico
-const BACKOFF_MS = [60e3, 5 * 60e3, 30 * 60e3]; // depois da 1ª, 2ª e 3ª falha; a 4ª é definitiva
+const crypto = require('crypto');
+const BACKOFF_MS = [60e3, 5 * 60e3, 30 * 60e3];   // depois da 1ª, 2ª e 3ª falha; a 4ª é definitiva
 const MAX_ATTEMPTS = BACKOFF_MS.length + 1;
 const RANK = { pending: 0, sending: 1, sent: 2, delivered: 3, read: 4 };
 
-function create(db, provider) {
+function create(db, providers, { secret = 'dev', publicUrl = 'http://127.0.0.1:8080' } = {}) {
   const now = () => Date.now();
   const iso = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   const event = (id, state, detail) => db.prepare('INSERT INTO message_events(outbox_id, state, detail) VALUES (?,?,?)').run(id, state, detail || null);
+  const mac = (id) => crypto.createHmac('sha256', secret).update('unsub:' + id).digest('base64url');
+  const unsubscribeUrl = (customerId) => `${publicUrl}/api/unsubscribe?c=${customerId}&s=${mac(customerId)}`;
+  const unsubscribeOk = (customerId, sig) => { const a = Buffer.from(mac(customerId)), b = Buffer.from(String(sig || '')); return a.length === b.length && crypto.timingSafeEqual(a, b); };
 
-  function enqueue({ orderCode, customerId, statusKey, to, body, templateName, templateParams, skip }) {
-    const dedupe = `${orderCode}|${statusKey}|whatsapp`;
-    const r = db.prepare(`INSERT OR IGNORE INTO message_outbox(order_code, customer_id, channel, status_key, to_phone, body, template_name, template_params, state, skip_reason, next_attempt_at, dedupe_key)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(orderCode, customerId, 'whatsapp', statusKey, to, body, templateName || null, JSON.stringify(templateParams || []), skip ? 'skipped' : 'pending', skip || null, 0, dedupe);
+  function enqueue({ channel = 'whatsapp', orderCode, customerId, statusKey, to, body, templateName, templateParams, skip }) {
+    const dedupe = `${orderCode}|${statusKey}|${channel}`;
+    const r = db.prepare(`INSERT OR IGNORE INTO message_outbox(order_code, customer_id, channel, status_key, to_address, body, template_name, template_params, state, skip_reason, next_attempt_at, dedupe_key)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(orderCode, customerId, channel, statusKey, to, body, templateName || null, JSON.stringify(templateParams || []), skip ? 'skipped' : 'pending', skip || null, 0, dedupe);
     if (r.changes) event(Number(r.lastInsertRowid), skip ? 'skipped' : 'pending', skip);
-    return r.changes ? Number(r.lastInsertRowid) : null; // null = já existia (não repete)
+    return r.changes ? Number(r.lastInsertRowid) : null;   // null = já existia (não repete)
   }
 
   async function sendOne(row) {
     db.prepare("UPDATE message_outbox SET state='sending', attempts=attempts+1 WHERE id=?").run(row.id);
     try {
-      const out = await provider.send({ to: row.to_phone, body: row.body, templateName: row.template_name, templateParams: JSON.parse(row.template_params || '[]') }, (pid, st) => onProviderStatus(pid, st));
+      const prov = providers[row.channel];
+      if (!prov) throw Object.assign(new Error('canal ' + row.channel + ' sem provedor'), { permanent: true });
+      const params = JSON.parse(row.template_params || '[]');
+      const out = row.channel === 'email'
+        ? await prov.send({ to: row.to_address, subject: params.subject, html: params.html, text: row.body })
+        : await prov.send({ to: row.to_address, body: row.body, templateName: row.template_name, templateParams: params }, (pid, st) => onProviderStatus(pid, st));
       db.prepare("UPDATE message_outbox SET state='sent', provider_message_id=?, sent_at=?, error=NULL WHERE id=? AND state='sending'").run(out.id, iso(), row.id);
       event(row.id, 'sent', out.id);
     } catch (e) {
@@ -37,10 +46,9 @@ function create(db, provider) {
   async function tick(limit = 10) {
     if (busy) return 0; busy = true;
     try {
-      // "sending" preso (servidor caiu no meio): volta para a fila depois de 2 min
-      db.prepare("UPDATE message_outbox SET state='pending' WHERE state='sending' AND next_attempt_at < ?").run(now() - 120e3);
+      db.prepare("UPDATE message_outbox SET state='pending' WHERE state='sending' AND next_attempt_at < ?").run(now() - 120e3);   // preso (servidor caiu): volta à fila
       const rows = db.prepare("SELECT * FROM message_outbox WHERE state='pending' AND next_attempt_at <= ? ORDER BY id LIMIT ?").all(now(), limit);
-      for (const row of rows) { await sendOne(row); await new Promise((r) => setTimeout(r, 120)); } // ~8 msg/s no máximo
+      for (const row of rows) { await sendOne(row); await new Promise((r) => setTimeout(r, 120)); }   // ~8 msg/s no máximo
       return rows.length;
     } finally { busy = false; }
   }
@@ -49,7 +57,7 @@ function create(db, provider) {
   function onProviderStatus(providerId, state, detail) {
     const row = db.prepare('SELECT id, state FROM message_outbox WHERE provider_message_id = ?').get(providerId);
     if (!row) return false;
-    if (state === 'failed') { db.prepare("UPDATE message_outbox SET state='failed', error=? WHERE id=?").run(detail || 'falhou no WhatsApp', row.id); event(row.id, 'failed', detail); return true; }
+    if (state === 'failed') { db.prepare("UPDATE message_outbox SET state='failed', error=? WHERE id=?").run(String(detail || 'falhou no WhatsApp').slice(0, 300), row.id); event(row.id, 'failed', detail); return true; }
     if (!(state in RANK) || (RANK[state] <= (RANK[row.state] ?? -1))) return false;
     const col = state === 'delivered' ? 'delivered_at' : state === 'read' ? 'read_at' : null;
     db.prepare(`UPDATE message_outbox SET state=?${col ? `, ${col}=?` : ''} WHERE id=?`).run(...(col ? [state, iso(), row.id] : [state, row.id]));
@@ -57,11 +65,14 @@ function create(db, provider) {
     return true;
   }
 
-  const retry = (id) => db.prepare("UPDATE message_outbox SET state='pending', attempts=0, error=NULL, next_attempt_at=0 WHERE id=? AND state IN ('failed','skipped')").run(id).changes > 0;
-  const list = ({ state, limit = 100 } = {}) => db.prepare(`SELECT o.*, c.name AS customer_name FROM message_outbox o LEFT JOIN customers c ON c.id=o.customer_id ${state ? 'WHERE o.state = ?' : ''} ORDER BY o.id DESC LIMIT ?`).all(...(state ? [state, limit] : [limit]));
+  const retry = (id) => db.prepare("UPDATE message_outbox SET state='pending', attempts=0, error=NULL, next_attempt_at=0 WHERE id=? AND state='failed'").run(id).changes > 0;
+  const list = ({ state, channel, limit = 100 } = {}) => {
+    const w = [], a = []; if (state) { w.push('o.state = ?'); a.push(state); } if (channel) { w.push('o.channel = ?'); a.push(channel); }
+    return db.prepare(`SELECT o.*, c.name AS customer_name FROM message_outbox o LEFT JOIN customers c ON c.id=o.customer_id ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY o.id DESC LIMIT ?`).all(...a, Math.min(500, limit));
+  };
   const stats = () => Object.fromEntries(db.prepare('SELECT state, COUNT(*) n FROM message_outbox GROUP BY state').all().map((r) => [r.state, r.n]));
 
-  return { enqueue, tick, onProviderStatus, retry, list, stats, MAX_ATTEMPTS };
+  return { enqueue, tick, onProviderStatus, retry, list, stats, unsubscribeUrl, unsubscribeOk, MAX_ATTEMPTS };
 }
 
 module.exports = { create };

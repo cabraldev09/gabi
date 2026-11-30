@@ -16,8 +16,14 @@ function open(file) {
     try { db.exec(fs.readFileSync(path.join(dir, f), 'utf8')); db.prepare('INSERT INTO migrations(name) VALUES (?)').run(f); db.exec('COMMIT'); console.log('migração aplicada:', f); }
     catch (e) { db.exec('ROLLBACK'); throw new Error('migração ' + f + ' falhou: ' + e.message); }
   }
-  // transação simples: tx(() => {...}) desfaz tudo se lançar erro
-  db.tx = (fn) => { db.exec('BEGIN'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } };
+  // transação (aninhável: a de dentro vira SAVEPOINT); se lançar erro, desfaz só o que ela fez
+  let depth = 0;
+  db.tx = (fn) => {
+    const sp = 'sp' + depth;
+    db.exec(depth === 0 ? 'BEGIN' : 'SAVEPOINT ' + sp); depth++;
+    try { const r = fn(); depth--; db.exec(depth === 0 ? 'COMMIT' : 'RELEASE ' + sp); return r; }
+    catch (e) { depth--; if (depth === 0) db.exec('ROLLBACK'); else { db.exec('ROLLBACK TO ' + sp); db.exec('RELEASE ' + sp); } throw e; }
+  };
   return db;
 }
 

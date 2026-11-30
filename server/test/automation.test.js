@@ -9,7 +9,7 @@ function setup(sendImpl) {
   const db = open(':memory:');
   const sent = [];
   const provider = { name: 'fake', async send(m) { sent.push(m); return sendImpl ? sendImpl(m, sent.length) : { id: 'wamid.' + sent.length }; } };
-  const outbox = outboxMod.create(db, provider);
+  const outbox = outboxMod.create(db, { whatsapp: provider, email: { name: 'fake-mail', async send() { return { id: 'mail.1' }; } } });
   return { db, sent, outbox, orders: ordersMod.create(db, outbox) };
 }
 const order = (over = {}) => ({
@@ -34,10 +34,10 @@ test('pedido novo com consentimento gera uma mensagem; o telefone vira E.164 (55
 test('sem consentimento ou com telefone inválido: não envia, e registra o motivo', async () => {
   const a = setup(); a.orders.syncOrder(order({ customer: { ...order().customer, optin: false } })); await a.outbox.tick();
   assert.equal(a.sent.length, 0);
-  assert.equal(a.outbox.list()[0].skip_reason, 'sem consentimento da cliente');
+  assert.equal(a.outbox.list({ channel: 'whatsapp' })[0].skip_reason, 'sem consentimento da cliente');
   const b = setup(); b.orders.syncOrder(order({ customer: { ...order().customer, whatsapp: '123' } })); await b.outbox.tick();
   assert.equal(b.sent.length, 0);
-  assert.equal(b.outbox.list()[0].skip_reason, 'telefone inválido');
+  assert.equal(b.outbox.list({ channel: 'whatsapp' })[0].skip_reason, 'telefone inválido');
 });
 
 test('não repete: sincronizar o mesmo pedido/etapa de novo não gera outra mensagem', async () => {
@@ -52,7 +52,7 @@ test('cada mudança de etapa gera uma mensagem; "voltar etapa" e avançar de nov
   orders.syncOrder(order());
   for (const s of ['confirmado', 'producao', 'confirmado', 'producao']) orders.syncOrder(order({ status: s }));
   await outbox.tick(20);
-  assert.deepEqual(outbox.list().map((m) => m.status_key).reverse(), ['recebido', 'confirmado', 'producao']);
+  assert.deepEqual(outbox.list({ channel: 'whatsapp' }).map((m) => m.status_key).reverse(), ['recebido', 'confirmado', 'producao']);
   assert.equal(sent.length, 3);
 });
 
@@ -78,7 +78,7 @@ test('erro temporário: tenta de novo com espera; erro permanente falha na hora'
   let n = 0;
   const { orders, outbox, db } = setup(() => { n++; throw Object.assign(new Error('timeout'), { permanent: false }); });
   orders.syncOrder(order()); await outbox.tick();
-  let row = outbox.list()[0];
+  let row = outbox.list({ channel: 'whatsapp' })[0];
   assert.equal(row.state, 'pending'); assert.equal(row.attempts, 1); assert.ok(row.next_attempt_at > Date.now());
   await outbox.tick(); assert.equal(n, 1, 'ainda não venceu a espera');
   db.prepare('UPDATE message_outbox SET next_attempt_at = 0').run();
@@ -86,16 +86,16 @@ test('erro temporário: tenta de novo com espera; erro permanente falha na hora'
 
   const p = setup(() => { throw Object.assign(new Error('número inválido'), { permanent: true }); });
   p.orders.syncOrder(order()); await p.outbox.tick();
-  assert.equal(p.outbox.list()[0].state, 'failed');
-  assert.ok(p.outbox.retry(p.outbox.list()[0].id));
+  assert.equal(p.outbox.list({ channel: 'whatsapp' })[0].state, 'failed');
+  assert.ok(p.outbox.retry(p.outbox.list({ channel: 'whatsapp' })[0].id));
 });
 
 test('após 4 falhas temporárias a mensagem fica como falha definitiva', async () => {
   const { orders, outbox, db } = setup(() => { throw new Error('fora do ar'); });
   orders.syncOrder(order());
   for (let i = 0; i < 4; i++) { db.prepare('UPDATE message_outbox SET next_attempt_at = 0').run(); await outbox.tick(); }
-  assert.equal(outbox.list()[0].state, 'failed');
-  assert.equal(outbox.list()[0].attempts, 4);
+  assert.equal(outbox.list({ channel: 'whatsapp' })[0].state, 'failed');
+  assert.equal(outbox.list({ channel: 'whatsapp' })[0].attempts, 4);
 });
 
 test('status do provedor só avança: sent -> delivered -> read, e lido nunca volta a entregue', async () => {
@@ -104,8 +104,8 @@ test('status do provedor só avança: sent -> delivered -> read, e lido nunca vo
   assert.ok(outbox.onProviderStatus('wamid.1', 'delivered'));
   assert.ok(outbox.onProviderStatus('wamid.1', 'read'));
   assert.equal(outbox.onProviderStatus('wamid.1', 'delivered'), false);
-  assert.equal(outbox.list()[0].state, 'read');
-  assert.ok(outbox.list()[0].read_at);
+  assert.equal(outbox.list({ channel: 'whatsapp' })[0].state, 'read');
+  assert.ok(outbox.list({ channel: 'whatsapp' })[0].read_at);
 });
 
 test('evento do iFood leva o pedido adiante e manda a mensagem; o navegador não desfaz a etapa', async () => {
@@ -134,7 +134,7 @@ test('quem responde PARAR deixa de receber', async () => {
   db.prepare("UPDATE customers SET opted_out_at='2026-12-01T00:00:00Z', optin_whatsapp=0").run();
   orders.syncOrder(order({ status: 'confirmado' })); await outbox.tick();
   assert.equal(sent.length, 1);
-  assert.equal(outbox.list()[0].skip_reason, 'cliente pediu para parar');
+  assert.equal(outbox.list({ channel: 'whatsapp' })[0].skip_reason, 'cliente pediu para parar');
 });
 
 test('agenda: salva e devolve regra semanal, exceções e capacidade', () => {

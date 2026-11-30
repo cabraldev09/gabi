@@ -2,7 +2,7 @@
 // Os textos reais vêm da tabela message_templates (o admin sincroniza o que a confeiteira edita);
 // FALLBACK só vale enquanto o admin ainda não enviou nada.
 const ATELIE = process.env.ATELIE_NAME || 'Condomínio Total Ville 2';
-const PUBLIC_URL = process.env.PUBLIC_URL || 'flordetangerina.com.br';
+const PUBLIC_URL = (process.env.PUBLIC_URL || 'http://127.0.0.1:8080').replace(/\/$/, '');
 
 const FALLBACK = {
   recebido: { subject: 'Recebemos seu pedido {pedido}', wa: 'Oi, {nome}! Recebemos seu pedido {pedido}.\n{itens}\nTotal: {total}\n{modo}: {data}\n\nAssim que o pagamento for confirmado, ele entra na nossa agenda. Acompanhe aqui: {link}' },
@@ -36,7 +36,7 @@ function vars(o, status) {
     nome: first(o.customer && o.customer.name), pedido: o.code, total: brl(o.total), data: o.date || '',
     endereco: o.address || 'o seu endereço', modo: o.mode === 'Entrega' ? 'Entrega' : 'Retirada',
     itens: (o.items || []).map((i) => `• ${i.qty}× ${i.name}${i.size ? ' ' + i.size : ''}`).join('\n'),
-    tempo: status === 'chegando' ? 'poucos minutos' : eta ? eta + ' min' : 'uns minutos', codigo: o.deliveryCode || '', link: `${PUBLIC_URL}/pedido/${o.code}`,
+    tempo: status === 'chegando' ? 'poucos minutos' : eta ? eta + ' min' : 'uns minutos', codigo: o.deliveryCode || '', link: `${PUBLIC_URL}/pedido/${o.code}${o.trackToken ? '?t=' + o.trackToken : ''}`,
     atelie: ATELIE, proximo: o.mode === 'Entrega' ? 'Logo sai para entrega.' : `Pode retirar no ateliê (${ATELIE}).`,
   };
 }
@@ -55,4 +55,22 @@ function render(order, status, tpl) {
   };
 }
 
-module.exports = { FALLBACK, META, render, vars, fill };
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const noEmoji = (s) => String(s).replace(/\s?[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '');
+
+// E-mail: mesmo texto da etapa, sem emoji, com botão de acompanhar e link para descadastrar.
+function renderEmail(order, status, tpl, { unsubscribe } = {}) {
+  const t = tpl || FALLBACK[status] || FALLBACK.recebido;
+  const v = vars(order, status);
+  const text = noEmoji(fill(t.wa_body || t.wa, v));
+  const subject = noEmoji(fill(t.subject || FALLBACK[status].subject, v)).replace(/\s+/g, ' ').trim();
+  const paras = text.split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+  const html = `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#FBF1E2;font-family:Arial,Helvetica,sans-serif;color:#7A4A2A"><div style="max-width:520px;margin:0 auto;padding:24px 16px">
+<div style="background:#C2185B;color:#FFFAF2;text-align:center;padding:18px;border-radius:14px 14px 0 0;font-size:22px;font-style:italic">Flor de Tangerina</div>
+<div style="background:#FFFAF2;padding:24px;border:1px solid #EAD3B2;border-top:0;border-radius:0 0 14px 14px;font-size:16px;line-height:1.55">${paras}
+<p style="margin:20px 0 0"><a href="${esc(v.link.startsWith('http') ? v.link : 'https://' + v.link)}" style="background:#C2185B;color:#fff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:bold;display:inline-block">Acompanhar pedido</a></p></div>
+<p style="font-size:12px;color:#9A7A5E;text-align:center;margin:16px 0 0">Feito à mão em Porto Velho · Você recebe este e-mail porque fez um pedido e aceitou receber o andamento.${unsubscribe ? ` <a href="${esc(unsubscribe)}" style="color:#9A7A5E">Parar de receber</a>` : ''}</p></div></body></html>`;
+  return { subject, text, html };
+}
+
+module.exports = { FALLBACK, META, render, renderEmail, vars, fill, noEmoji };

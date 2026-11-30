@@ -11,3 +11,17 @@ window.FDT_PRODUCTS = [
   { id: 'chocotone', cat: 'Panetones', name: 'Chocotone Trufado', description: 'Massa de cacau recheada com trufa de chocolate ao leite.', badges: [{ variant: 'natal' }], sizes: [{ label: '700 g', price: 109 }], flavors: [], soldOut: true },
   { id: 'tarte-natal', cat: 'Especial de Natal', name: 'Tarte de Natal com Especiarias', description: 'Frutas secas, canela, cravo e laranja sobre massa de amêndoas.', badges: [{ variant: 'natal' }, { variant: 'prazo', date: '20/12' }], sizes: [{ label: '22 cm', price: 159, serves: 'serve 12' }], flavors: [] },
 ];
+
+// "Monte sua caixa": preços usados pelo site e conferidos pelo servidor na hora do pedido.
+window.FDT_GIFTBOX = {
+  items: [
+    { id: 'brownie', name: 'Brownie de cacau 70%', price: 9 },
+    { id: 'brownie-tang', name: 'Brownie de tangerina', price: 10 },
+    { id: 'brigadeiro', name: 'Brigadeiro (2 un)', price: 7 },
+    { id: 'camafeu', name: 'Camafeu de nozes (2 un)', price: 9 },
+    { id: 'minipanetone', name: 'Mini panetone 100 g', price: 18 },
+    { id: 'cookie', name: 'Cookie de laranja e chocolate branco', price: 8 },
+  ],
+  boxes: { 'Pequena · 4': { slots: 4, price: 12 }, 'Média · 6': { slots: 6, price: 16 }, 'Grande · 9': { slots: 9, price: 22 } },
+  cardPrice: 4,
+};

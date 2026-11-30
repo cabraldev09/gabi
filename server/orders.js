@@ -1,115 +1,160 @@
-// Pedidos, clientes, modelos de mensagem, agenda e catálogo no banco.
-// O site/admin guardam o estado no navegador e o enviam para cá (ver ui_kits/site/sync.js);
-// aqui ele vira dado de verdade e as mudanças de etapa disparam as mensagens de WhatsApp.
-const { render } = require('./messages');
+// Pedidos, clientes, modelos de mensagem, agenda e estado do admin no banco.
+const { render, renderEmail } = require('./messages');
+const { token: newToken, safeEq, httpError } = require('./http');
 
 const PIPELINE = ['recebido', 'confirmado', 'producao', 'pronto', 'a_caminho', 'chegando', 'entregue'];
 const FROM_DELIVERY = { DISPATCHED: 'a_caminho', ARRIVED_AT_DESTINATION: 'chegando', CONCLUDED: 'entregue' };
 const idx = (s) => PIPELINE.indexOf(s);
+const iso = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+const cents = (n) => (n == null || Number.isNaN(Number(n)) ? null : Math.round(Number(n) * 100));
+const digits = (v) => String(v || '').replace(/\D/g, '');
 
 function normPhone(raw) {
-  let d = String(raw || '').replace(/\D/g, '');
-  if (d.length === 10 || d.length === 11) d = '55' + d;               // DDD + número
-  const valid = /^55\d{2}9?\d{8}$/.test(d);                            // celular ou fixo do Brasil
-  return { digits: d, valid };
+  let d = digits(raw);
+  if (d.length === 10 || d.length === 11) d = '55' + d;
+  return { digits: d, valid: /^55\d{2}9?\d{8}$/.test(d) };
 }
-const iso = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
-const money = (n) => (n == null || Number.isNaN(Number(n)) ? null : Number(n));
+
+// chaves do estado do admin que o servidor guarda (o resto é recusado)
+const STATE_KEYS = ['products', 'coupons', 'promos', 'categories', 'templates', 'notify', 'ingredients', 'recipes', 'stockAuto', 'stockLog', 'purchases', 'suppliers', 'shop', 'seq', 'agenda', 'integrations', 'agent'];
 
 function create(db, outbox) {
   const q = (sql) => db.prepare(sql);
 
+  // ---------- estado do admin (JSON por chave, com versão) ----------
+  const getState = (key, dflt) => { const r = q('SELECT value FROM app_state WHERE key = ?').get(key); return r ? JSON.parse(r.value) : dflt; };
+  const revOf = () => Object.fromEntries(q("SELECT key, rev FROM app_state WHERE key NOT LIKE '\\_%' ESCAPE '\\'").all().map((r) => [r.key, r.rev]));
+  function putState(key, value, baseRev) {
+    if (!STATE_KEYS.includes(key)) throw httpError(400, 'Chave de estado desconhecida: ' + key);
+    return db.tx(() => {
+      const cur = q('SELECT rev FROM app_state WHERE key = ?').get(key);
+      if (cur && baseRev != null && baseRev !== cur.rev) throw httpError(409, 'Outra pessoa alterou isto antes de você.', { current: getState(key), rev: cur.rev });
+      const rev = (cur ? cur.rev : 0) + 1;
+      q(`INSERT INTO app_state(key, value, rev) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, rev=excluded.rev, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now')`).run(key, JSON.stringify(value), rev);
+      if (key === 'agenda') saveAgenda(value);
+      if (key === 'templates' || key === 'notify') saveTemplates({ templates: getState('templates', {}), notify: getState('notify', {}) });
+      return rev;
+    });
+  }
+
+  // ---------- clientes ----------
   function upsertCustomer(c, orderCode, createdAt) {
     const ph = normPhone(c.whatsapp);
     const phone = ph.valid ? ph.digits : 'invalid-' + orderCode;
     const optin = c.optin === true || c.optin === 1 ? 1 : 0;
-    const ex = q('SELECT id, optin_whatsapp, opted_out_at FROM customers WHERE phone = ?').get(phone);
+    const cpf = digits(c.cpf) || null, email = String(c.email || '').trim().toLowerCase() || null;
+    const ex = q('SELECT * FROM customers WHERE phone = ?').get(phone);
     if (!ex) {
-      const r = q('INSERT INTO customers(phone, name, cpf, email, optin_whatsapp, optin_at) VALUES (?,?,?,?,?,?)').run(phone, c.name || '', c.cpf || null, c.email || null, optin, optin ? iso() : null);
-      return { id: Number(r.lastInsertRowid), phoneValid: ph.valid, optin: !!optin, optedOut: false, phone };
+      const r = q('INSERT INTO customers(phone, name, cpf, email, optin_whatsapp, optin_email, optin_at) VALUES (?,?,?,?,?,?,?)').run(phone, c.name || '', cpf, email, optin, optin ? 1 : 0, optin ? iso() : null);
+      return { id: Number(r.lastInsertRowid), phone, phoneValid: ph.valid, email, wa: !!optin, mail: !!optin && !!email, waOut: false, mailOut: false };
     }
-    // quem respondeu PARAR só volta a receber se pedir de novo e marcar o aceite de novo
-    const reOpt = ex.opted_out_at && optin && String(createdAt || '') > ex.opted_out_at; // só um pedido NOVO (depois do PARAR) reativa
-    q('UPDATE customers SET name=?, cpf=COALESCE(?,cpf), email=COALESCE(?,email), optin_whatsapp=?, optin_at=COALESCE(optin_at,?), opted_out_at=? WHERE id=?')
-      .run(c.name || '', c.cpf || null, c.email || null, reOpt ? 1 : (ex.opted_out_at ? 0 : optin), optin ? iso() : null, reOpt ? null : ex.opted_out_at, ex.id);
-    const cur = q('SELECT optin_whatsapp, opted_out_at FROM customers WHERE id=?').get(ex.id);
-    return { id: ex.id, phoneValid: ph.valid, optin: !!cur.optin_whatsapp, optedOut: !!cur.opted_out_at, phone };
+    // PARAR só é desfeito por um pedido NOVO (depois do PARAR) com o aceite marcado de novo
+    const newer = (at) => at && optin && String(createdAt || '') > at;
+    const waRe = ex.opted_out_at && newer(ex.opted_out_at), mailRe = ex.email_opted_out_at && newer(ex.email_opted_out_at);
+    q('UPDATE customers SET name=?, cpf=COALESCE(?,cpf), email=COALESCE(?,email), optin_whatsapp=?, optin_email=?, optin_at=COALESCE(optin_at,?), opted_out_at=?, email_opted_out_at=? WHERE id=?')
+      .run(c.name || '', cpf, email, waRe ? 1 : (ex.opted_out_at ? 0 : optin), mailRe ? 1 : (ex.email_opted_out_at ? 0 : optin), optin ? iso() : null, waRe ? null : ex.opted_out_at, mailRe ? null : ex.email_opted_out_at, ex.id);
+    const cur = q('SELECT * FROM customers WHERE id = ?').get(ex.id);
+    return { id: ex.id, phone, phoneValid: ph.valid, email: cur.email, wa: !!cur.optin_whatsapp, mail: !!cur.optin_email && !!cur.email, waOut: !!cur.opted_out_at, mailOut: !!cur.email_opted_out_at };
   }
 
-  function queueStatusMessage(order, cust, status) {
+  // ---------- mensagens ----------
+  function queueStatusMessages(order, cust, status, trackToken) {
+    const o = { ...order, trackToken };
     const tpl = q("SELECT * FROM message_templates WHERE status = ? AND mode = '*'").get(status);
-    if (tpl && !tpl.wa_enabled) return null;                                   // canal desligado no admin: não gera linha
-    const m = render(order, status, tpl);
-    let skip = null;
-    if (!cust.phoneValid) skip = 'telefone inválido';
-    else if (cust.optedOut) skip = 'cliente pediu para parar';
-    else if (!cust.optin) skip = 'sem consentimento da cliente';
-    return outbox.enqueue({ orderCode: order.code, customerId: cust.id, statusKey: status, to: cust.phone, body: m.body, templateName: m.templateName, templateParams: m.templateParams, skip });
+    const out = [];
+    if (!tpl || tpl.wa_enabled) {
+      const m = render(o, status, tpl);
+      const skip = !cust.phoneValid ? 'telefone inválido' : cust.waOut ? 'cliente pediu para parar' : !cust.wa ? 'sem consentimento da cliente' : null;
+      out.push(outbox.enqueue({ channel: 'whatsapp', orderCode: order.code, customerId: cust.id, statusKey: status, to: cust.phone, body: m.body, templateName: m.templateName, templateParams: m.templateParams, skip }));
+    }
+    if (!tpl || tpl.email_enabled) {
+      const m = renderEmail(o, status, tpl, { unsubscribe: outbox.unsubscribeUrl && outbox.unsubscribeUrl(cust.id) });
+      const skip = !cust.email ? 'cliente sem e-mail' : cust.mailOut ? 'cliente descadastrou o e-mail' : !cust.mail ? 'sem consentimento da cliente' : null;
+      out.push(outbox.enqueue({ channel: 'email', orderCode: order.code, customerId: cust.id, statusKey: status, to: cust.email || '-', body: m.text, templateParams: { subject: m.subject, html: m.html }, skip }));
+    }
+    return out.filter(Boolean);
   }
 
-  // Grava o pedido. `baseline` = carga inicial: grava o que ainda não existe, sem mandar mensagem.
-  function syncOrder(o, { baseline = false, source = 'site' } = {}) {
-    if (!o || !o.code || !o.customer) throw Object.assign(new Error('pedido inválido'), { status: 400 });
+  // Grava o pedido. `baseline` = carga inicial: só o que ainda não existe, sem mensagem.
+  function syncOrder(o, { baseline = false, source = 'site', trackToken } = {}) {
+    if (!o || !/^FT-\d+$/.test(String(o.code)) || !o.customer) throw httpError(400, 'Pedido inválido.');
     return db.tx(() => {
-      const prev = q('SELECT status FROM orders WHERE code = ?').get(o.code);
+      const prev = q('SELECT status, track_token FROM orders WHERE code = ?').get(o.code);
       if (baseline && prev) return { code: o.code, status: prev.status, changed: false };
       const cust = upsertCustomer(o.customer, o.code, o.createdAt);
       let status = PIPELINE.includes(o.status) ? o.status : 'recebido';
-      // a entrega do iFood é mais nova do que o navegador: não deixa a tela "desfazer" uma etapa que já andou
+      // o iFood é mais novo que a tela do admin: não deixa uma tela velha "desfazer" uma etapa que já andou
       if (prev && idx(prev.status) > idx(status) && q("SELECT 1 FROM order_status_log WHERE order_code=? AND source='ifood' AND status=?").get(o.code, prev.status)) status = prev.status;
-      const coupon = o.coupon && q('SELECT 1 FROM coupons WHERE code = ?').get(o.coupon) ? o.coupon : null;
+      const tok = (prev && prev.track_token) || trackToken || newToken(16);
       const p = o.payment || {};
-      const row = [cust.id, o.mode, status, o.date || null, o.address || null, o.cep || null, o.notes || null, money(o.subtotal), money(o.fee) || 0, money(o.discount) || 0, money(o.total) || 0, money(o.deposit), coupon, p.method || null, p.status || null, money(p.fee), o.gift && o.gift.to || null, o.gift && o.gift.msg || null, o.deliveryCode || null, JSON.stringify(o), o.createdAt || iso()];
-      if (!prev) q(`INSERT INTO orders(customer_id, mode, status, date_label, address, cep, notes, subtotal, fee, discount, total, deposit, coupon, pay_method, pay_status, pay_fee, gift_to, gift_msg, delivery_code, data, created_at, code) VALUES (${'?,'.repeat(21)}?)`).run(...row, o.code);
-      else q("UPDATE orders SET customer_id=?, mode=?, status=?, date_label=?, address=?, cep=?, notes=?, subtotal=?, fee=?, discount=?, total=?, deposit=?, coupon=?, pay_method=?, pay_status=?, pay_fee=?, gift_to=?, gift_msg=?, delivery_code=?, data=?, created_at=?, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE code=?").run(...row, o.code);
+      const data = { ...o, status }; delete data.trackToken;
+      const row = [cust.id, o.mode, status, o.date || null, o.dateISO || null, o.address || null, o.cep || null, o.notes || null, cents(o.subtotal), cents(o.fee) || 0, cents(o.discount) || 0, cents(o.total) || 0, cents(o.deposit), o.coupon || null, p.method || null, p.status || null, cents(p.fee), (o.gift && o.gift.to) || null, (o.gift && o.gift.msg) || null, o.deliveryCode || null, JSON.stringify(data), o.createdAt || iso(), tok];
+      if (!prev) q(`INSERT INTO orders(customer_id, mode, status, date_label, delivery_date, address, cep, notes, subtotal_cents, fee_cents, discount_cents, total_cents, deposit_cents, coupon, pay_method, pay_status, pay_fee_cents, gift_to, gift_msg, delivery_code, data, created_at, track_token, code) VALUES (${'?,'.repeat(23)}?)`).run(...row, o.code);
+      else q("UPDATE orders SET customer_id=?, mode=?, status=?, date_label=?, delivery_date=COALESCE(?, delivery_date), address=?, cep=?, notes=?, subtotal_cents=?, fee_cents=?, discount_cents=?, total_cents=?, deposit_cents=?, coupon=?, pay_method=?, pay_status=?, pay_fee_cents=?, gift_to=?, gift_msg=?, delivery_code=?, data=?, created_at=?, track_token=?, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE code=?").run(...row, o.code);
       q('DELETE FROM order_items WHERE order_code = ?').run(o.code);
-      for (const it of o.items || []) q('INSERT INTO order_items(order_code, product_id, name, size, flavor, qty, price) VALUES (?,?,?,?,?,?,?)').run(o.code, it.id || null, it.name, it.size || null, it.flavor || null, it.qty, it.price);
+      for (const it of o.items || []) q('INSERT INTO order_items(order_code, product_id, name, size, flavor, qty, price_cents) VALUES (?,?,?,?,?,?,?)').run(o.code, it.id || null, it.name, it.size || null, it.flavor || null, it.qty, cents(it.price) || 0);
       const changed = !prev || prev.status !== status;
       if (changed) q('INSERT INTO order_status_log(order_code, status, source) VALUES (?,?,?)').run(o.code, status, source);
-      let queued = null;
-      if (changed && !baseline) queued = queueStatusMessage({ ...o, status }, cust, status);
-      return { code: o.code, status, changed, queued };
+      const queued = changed && !baseline ? queueStatusMessages({ ...o, status }, cust, status, tok) : [];
+      return { code: o.code, status, changed, queued, trackToken: tok };
     });
   }
 
-  // Evento do iFood: leva o pedido para a etapa correspondente (e manda a mensagem), mesmo com o admin fechado.
+  // Evento do iFood: leva o pedido para a etapa correspondente (e manda mensagem), mesmo com o admin fechado.
   function applyDelivery(code, deliveryStatus) {
     const next = FROM_DELIVERY[deliveryStatus];
     if (!next) return null;
     const row = q('SELECT data, status FROM orders WHERE code = ?').get(code);
     if (!row || idx(row.status) >= idx(next)) return row ? row.status : null;
-    const o = JSON.parse(row.data);
-    syncOrder({ ...o, status: next }, { source: 'ifood' });
+    syncOrder({ ...JSON.parse(row.data), status: next }, { source: 'ifood' });
     return next;
   }
 
+  // ---------- acompanhamento pelo cliente (token) ----------
+  function orderByToken(code, tok) {
+    const r = q('SELECT code, data, status, track_token FROM orders WHERE code = ?').get(String(code));
+    if (!r || !r.track_token || !safeEq(r.track_token, String(tok || ''))) return null;   // mesmo erro para "não existe" e "token errado"
+    return r;
+  }
+  function publicOrder(r) {
+    const o = JSON.parse(r.data); const d = q('SELECT status, driver, quote FROM deliveries WHERE order_code = ?').get(r.code);
+    const rev = q('SELECT stars, text FROM reviews WHERE order_code = ?').get(r.code);
+    const phone = digits(o.customer && o.customer.whatsapp);
+    const km = d && d.quote ? JSON.parse(d.quote).km : (o.delivery && o.delivery.km);
+    const drv = d && d.driver ? JSON.parse(d.driver) : null;
+    const track = d && d.status === 'DISPATCHED' ? { km: km || 3, eta: 8, progress: .1 } : d && d.status === 'ARRIVED_AT_DESTINATION' ? { km: .2, eta: 1, progress: .96 } : null;
+    return {
+      code: r.code, status: r.status, createdAt: o.createdAt, date: o.date, mode: o.mode, address: o.address, cep: o.cep, items: o.items, subtotal: o.subtotal, fee: o.fee, discount: o.discount, coupon: o.coupon, total: o.total, deposit: o.deposit,
+      gift: o.gift, notes: o.notes, deliveryCode: ['a_caminho', 'chegando'].includes(r.status) ? o.deliveryCode : undefined, pay: o.pay, payment: { method: (o.payment || {}).method, status: (o.payment || {}).status, brand: (o.payment || {}).brand, last4: (o.payment || {}).last4 },
+      customer: { name: (o.customer || {}).name, whatsapp: phone ? '••••' + phone.slice(-4) : '' },
+      ifood: d ? { status: d.status, driver: drv ? { name: drv.name, vehicle: drv.vehicle, plate: drv.plate } : null } : undefined, track: track || undefined, review: rev || undefined,
+    };
+  }
+  function addReview(code, tok, stars, text) {
+    const r = orderByToken(code, tok); if (!r) throw httpError(404, 'Pedido não encontrado.');
+    if (r.status !== 'entregue') throw httpError(409, 'Você poderá avaliar depois da entrega.');
+    if (!Number.isInteger(stars) || stars < 1 || stars > 5) throw httpError(400, 'Escolha de 1 a 5 estrelas.');
+    const t = String(text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 500);
+    if (q('SELECT 1 FROM reviews WHERE order_code = ?').get(code)) throw httpError(409, 'Este pedido já foi avaliado.');
+    q('INSERT INTO reviews(order_code, stars, text) VALUES (?,?,?)').run(code, stars, t || null);
+    return { stars, text: t };
+  }
+  const returning = ({ cpf, phone }) => { const c = digits(cpf), p = normPhone(phone).digits; if (c.length < 11 && p.length < 12) return null; return !!q("SELECT 1 FROM orders o JOIN customers u ON u.id = o.customer_id WHERE o.status <> 'recebido' AND ((? <> '' AND u.cpf = ?) OR (? <> '' AND u.phone = ?)) LIMIT 1").get(c.length === 11 ? c : '', c, p, p); };
+
+  // ---------- modelos ----------
   function saveTemplates({ templates = {}, notify = {} }) {
     return db.tx(() => {
       for (const st of PIPELINE) {
         const t = templates[st]; if (!t) continue;
-        const on = (notify[st] && notify[st].wa === false) ? 0 : 1;
-        q(`INSERT INTO message_templates(status, mode, wa_body, subject, wa_enabled) VALUES (?, '*', ?, ?, ?)
-           ON CONFLICT(status, mode) DO UPDATE SET wa_body=excluded.wa_body, subject=excluded.subject, wa_enabled=excluded.wa_enabled, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now')`).run(st, t.wa, t.subject || null, on);
+        const n = notify[st] || {};
+        q(`INSERT INTO message_templates(status, mode, wa_body, subject, wa_enabled, email_enabled) VALUES (?, '*', ?, ?, ?, ?)
+           ON CONFLICT(status, mode) DO UPDATE SET wa_body=excluded.wa_body, subject=excluded.subject, wa_enabled=excluded.wa_enabled, email_enabled=excluded.email_enabled, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now')`)
+          .run(st, String(t.wa || ''), t.subject || null, n.wa === false ? 0 : 1, n.email === false ? 0 : 1);
       }
     });
   }
 
-  function saveCatalog({ products = [], coupons = [] }) {
-    return db.tx(() => {
-      for (const p of products) q(`INSERT INTO products(id, category, name, description, active, sold_out, data) VALUES (?,?,?,?,?,?,?)
-        ON CONFLICT(id) DO UPDATE SET category=excluded.category, name=excluded.name, description=excluded.description, active=excluded.active, sold_out=excluded.sold_out, data=excluded.data, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now')`)
-        .run(p.id, p.cat, p.name, p.description || null, p.active === false ? 0 : 1, p.soldOut ? 1 : 0, JSON.stringify(p));
-      for (const c of coupons) q(`INSERT INTO coupons(code, type, value, min_order, first_only, active, note) VALUES (?,?,?,?,?,?,?)
-        ON CONFLICT(code) DO UPDATE SET type=excluded.type, value=excluded.value, min_order=excluded.min_order, first_only=excluded.first_only, active=excluded.active, note=excluded.note`)
-        .run(c.code, c.type, c.value || 0, c.min || 0, c.firstOnly ? 1 : 0, c.active === false ? 0 : 1, c.note || null);
-    });
-  }
-
-  function saveState(rest) {
-    return db.tx(() => { for (const [k, v] of Object.entries(rest || {})) q(`INSERT INTO app_state(key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now')`).run(k, JSON.stringify(v)); });
-  }
-
-  // ---- agenda ----
+  // ---------- agenda ----------
   function getAgenda() {
     const weekly = Object.fromEntries(q('SELECT weekday, open, capacity FROM agenda_weekly').all().map((r) => [r.weekday, { open: !!r.open, capacity: r.capacity }]));
     const days = Object.fromEntries(q('SELECT date, open, capacity, note FROM agenda_days ORDER BY date').all().map((r) => [r.date, { open: !!r.open, capacity: r.capacity, note: r.note || '' }]));
@@ -119,14 +164,15 @@ function create(db, outbox) {
   function saveAgenda(a) {
     return db.tx(() => {
       for (const [wd, v] of Object.entries(a.weekly || {})) q('INSERT INTO agenda_weekly(weekday, open, capacity) VALUES (?,?,?) ON CONFLICT(weekday) DO UPDATE SET open=excluded.open, capacity=excluded.capacity').run(Number(wd), v.open ? 1 : 0, v.capacity ?? null);
-      q('DELETE FROM agenda_days').run();                       // o admin manda o conjunto completo de exceções
-      for (const [d, v] of Object.entries(a.days || {})) { if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue; q('INSERT INTO agenda_days(date, open, capacity, note) VALUES (?,?,?,?)').run(d, v.open ? 1 : 0, v.capacity ?? null, v.note || null); }
-      if (a.defaultCapacity != null) q("INSERT INTO agenda_settings(key, value) VALUES ('default_capacity', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(String(a.defaultCapacity));
-      if (a.hours) { q("INSERT INTO agenda_settings(key, value) VALUES ('hours_open', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(a.hours.open); q("INSERT INTO agenda_settings(key, value) VALUES ('hours_close', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(a.hours.close); }
+      if (a.days) { q('DELETE FROM agenda_days').run(); for (const [d, v] of Object.entries(a.days)) { if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue; q('INSERT INTO agenda_days(date, open, capacity, note) VALUES (?,?,?,?)').run(d, v.open ? 1 : 0, v.capacity ?? null, v.note ? String(v.note).slice(0, 60) : null); } }
+      if (a.defaultCapacity != null) q("INSERT INTO agenda_settings(key, value) VALUES ('default_capacity', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(String(Math.max(0, Math.min(500, Number(a.defaultCapacity) | 0))));
+      if (a.hours) { q("INSERT INTO agenda_settings(key, value) VALUES ('hours_open', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(String(a.hours.open).slice(0, 5)); q("INSERT INTO agenda_settings(key, value) VALUES ('hours_close', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(String(a.hours.close).slice(0, 5)); }
     });
   }
+  // pedidos por dia de entrega (para o site fechar dias lotados) — sem dado de cliente
+  const takenByDate = (fromISO) => Object.fromEntries(q("SELECT delivery_date d, COUNT(*) n FROM orders WHERE delivery_date >= ? AND delivery_date IS NOT NULL GROUP BY delivery_date").all(fromISO).map((r) => [r.d, r.n]));
 
-  return { syncOrder, applyDelivery, saveTemplates, saveCatalog, saveState, getAgenda, saveAgenda, normPhone, PIPELINE };
+  return { syncOrder, applyDelivery, getState, putState, revOf, saveTemplates, getAgenda, saveAgenda, takenByDate, orderByToken, publicOrder, addReview, returning, normPhone, PIPELINE, STATE_KEYS };
 }
 
-module.exports = { create, normPhone, PIPELINE };
+module.exports = { create, normPhone, PIPELINE, STATE_KEYS };

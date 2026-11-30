@@ -1,0 +1,95 @@
+// Criação de pedido (público). Tudo que vale dinheiro é calculado AQUI: preço, taxa de entrega, cupom, estoque, data.
+const { cents, reais, clean, priceItems, applyCoupon, dayState, todayISO, addDays, dayLabel, shared } = require('./catalog');
+const { httpError } = require('./http');
+const crypto = require('crypto');
+
+const cpfValid = (v) => { const n = String(v).replace(/\D/g, ''); if (n.length !== 11 || /^(\d)\1+$/.test(n)) return false; const dv = (len) => { let s = 0; for (let i = 0; i < len; i++) s += +n[i] * (len + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; }; return dv(9) === +n[9] && dv(10) === +n[10]; };
+const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+
+function create({ db, orders, quote, simulated, now = () => Date.now() }) {
+  function nextCode() {
+    const maxRow = db.prepare("SELECT MAX(CAST(SUBSTR(code, 4) AS INTEGER)) m FROM orders").get().m || 1000;
+    const seq = Math.max(Number(orders.getState('seq', 0)) || 0, maxRow + 1);
+    orders.putState('seq', seq + 1);
+    return 'FT-' + seq;
+  }
+
+  function createOrder(b) {
+    b = b || {};
+    const c = b.customer || {};
+    const name = clean(c.name, 80), email = String(c.email || '').trim().toLowerCase().slice(0, 254), cpf = String(c.cpf || '').replace(/\D/g, '');
+    if (name.length < 3) throw httpError(400, 'Informe seu nome completo.');
+    if (!cpfValid(cpf)) throw httpError(400, 'CPF inválido. Confira os números.');
+    if (!orders.normPhone(c.whatsapp).valid) throw httpError(400, 'WhatsApp inválido. Use DDD + número.');
+    if (!EMAIL.test(email)) throw httpError(400, 'E-mail inválido.');
+    const mode = b.mode === 'Entrega' ? 'Entrega' : b.mode === 'Retirada no ateliê' ? 'Retirada no ateliê' : null;
+    if (!mode) throw httpError(400, 'Escolha entrega ou retirada.');
+    const pay = b.pay === 'Cartão de crédito' ? 'Cartão de crédito' : 'Pix';
+
+    return db.tx(() => {
+      const state = { products: orders.getState('products', []), recipes: orders.getState('recipes', {}), ingredients: orders.getState('ingredients', []), stockAuto: orders.getState('stockAuto', true) };
+      const items = priceItems(b.items, state);
+
+      // data: precisa estar aberta, com vaga e respeitar o prazo de produção do item mais demorado
+      const today = todayISO(now());
+      const date = String(b.date || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) throw httpError(400, 'Escolha o dia da entrega ou retirada.');
+      const lead = Math.max(...items.map((i) => i.lead));
+      if (date < addDays(today, lead)) throw httpError(409, `Esse dia não dá tempo: precisamos de ${lead} dias de antecedência.`, { code: 'DATE' });
+      if (date > addDays(today, 120)) throw httpError(400, 'Data distante demais.');
+      const agenda = orders.getAgenda();
+      const taken = orders.takenByDate(date)[date] || 0;
+      const ds = dayState(agenda, date, taken);
+      if (!ds.open) throw httpError(409, ds.note ? `Não atendemos neste dia (${ds.note}).` : 'Não atendemos neste dia.', { code: 'DATE' });
+      if (ds.full) throw httpError(409, 'Esse dia lotou. Escolha outro, por favor.', { code: 'DATE' });
+      const shop = orders.getState('shop', {});
+      if (items.some((i) => i.natal) && shop.cutoff) { const [d, m] = String(shop.cutoff).split('/').map(Number); if (d && m && today > `${today.slice(0, 4)}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`) throw httpError(409, `As encomendas de Natal fecharam em ${shop.cutoff}.`, { code: 'NATAL' }); }
+
+      // taxa de entrega: só vale o preço que o iFood cotou (selo assinado), para este CEP e endereço
+      const address = clean(b.address, 200), cep = String(b.cep || '').replace(/\D/g, '').slice(0, 8);
+      let feeCents = 0, delivery = null;
+      if (mode === 'Entrega') {
+        if (address.length < 5 || cep.length !== 8) throw httpError(400, 'Informe CEP e endereço da entrega.');
+        const qv = quote.verify(b.quoteToken, { cep, address });
+        if (!qv) throw httpError(409, 'A cotação da entrega expirou. Confirme o endereço de novo.', { code: 'QUOTE' });
+        feeCents = qv.finalCents; delivery = { provider: 'iFood', quoteId: qv.quoteId, km: qv.eta ? qv.km : qv.km, eta: qv.eta, quote: { final: reais(qv.finalCents), eta: qv.eta, km: qv.km } };
+      }
+
+      const subtotalCents = items.reduce((s, i) => s + i.priceCents * i.qty, 0);
+      let discountCents = 0, coupon = '';
+      if (b.coupon) {
+        const coupons = orders.getState('coupons', []);
+        const r = applyCoupon(b.coupon, { subtotalCents, feeCents, returning: orders.returning({ cpf, phone: c.whatsapp }), coupons, today });
+        if (!r.ok) throw httpError(409, r.msg, { code: 'COUPON' });
+        discountCents = Math.min(r.discountCents, subtotalCents + feeCents); coupon = r.coupon.code;
+        orders.putState('coupons', coupons.map((x) => (x.code === coupon ? { ...x, used: (x.used || 0) + 1 } : x)));
+      }
+      const totalCents = Math.max(0, subtotalCents + feeCents - discountCents);
+      const split = !!b.split && totalCents >= 30000;
+      const depositCents = split ? Math.round(totalCents / 2) : null;
+
+      // pagamento: enquanto o gateway real (Efí) não estiver ligado, só o modo simulado aprova cartão
+      const inst = pay === 'Cartão de crédito' ? Math.min(12, Math.max(1, Number(b.installments) | 0 || 1)) : 1;
+      const isCard = pay === 'Cartão de crédito';
+      let payFee = 0; try { payFee = shared.FDT_PAY.fee(reais(totalCents), isCard ? 'card' : 'pix', inst); } catch { /* sem taxa */ }
+      const approved = simulated && isCard;
+      const code = nextCode();
+      const order = {
+        code, createdAt: new Date(now()).toISOString().slice(0, 16),
+        customer: { name, cpf: c.cpf ? String(c.cpf).slice(0, 14) : '', whatsapp: String(c.whatsapp).slice(0, 20), email, optin: c.optin === true },
+        items: items.map(({ id, name: n, size, flavor, price, qty }) => ({ id, name: n, size, flavor, price, qty })),
+        mode, cep: mode === 'Entrega' ? cep : '', address: mode === 'Entrega' ? address + (clean(b.complement, 80) ? ' · ' + clean(b.complement, 80) : '') : '',
+        delivery, subtotal: reais(subtotalCents), fee: reais(feeCents), discount: reais(discountCents), coupon, total: reais(totalCents), deposit: depositCents == null ? null : reais(depositCents),
+        date: dayLabel(date), dateISO: date, pay,
+        payment: { gateway: simulated ? 'simulado' : 'efi', method: isCard ? 'CREDIT_CARD' : 'PIX', installments: inst, brand: isCard ? clean(b.card && b.card.brand, 20) : '', last4: isCard ? String((b.card && b.card.last4) || '').replace(/\D/g, '').slice(-4) : '', fee: payFee, status: approved ? 'CONFIRMED' : 'PENDING' },
+        notes: clean(b.notes, 300), status: approved ? 'confirmado' : 'recebido',
+        gift: (items.find((i) => i.gift) || {}).gift || null, deliveryCode: String(crypto.randomInt(1000, 10000)),
+      };
+      const r = orders.syncOrder(order, { source: 'site' });
+      return { order, trackToken: r.trackToken };
+    });
+  }
+  return { createOrder, cpfValid };
+}
+
+module.exports = { create, cpfValid };
