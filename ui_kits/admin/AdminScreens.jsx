@@ -70,10 +70,10 @@ function AdminOrders({ store }) {
         </div>
         {o ? (
           <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><div><b style={{ fontSize: 20, color: 'var(--text-strong)' }}>{o.code}</b><div style={{ fontSize: 14 }}>{o.customer.name}{o.customer.cpf ? ' · CPF ' + o.customer.cpf : ''} · {o.customer.whatsapp} · {o.customer.email}</div></div><b style={{ fontSize: 20, color: 'var(--text-price)' }}>{window.FDT_brl(o.total)}</b></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><div><b style={{ fontSize: 20, color: 'var(--text-strong)' }}>{o.code}</b><div style={{ fontSize: 14 }}>{o.customer.name}{o.customer.cpf ? ' · CPF ' + o.customer.cpf : ''} · {o.customer.whatsapp} · {o.customer.email}</div></div><b style={{ fontSize: 20, color: 'var(--text-price)', whiteSpace: 'nowrap' }}>{window.FDT_brl(o.total)}</b></div>
             <div style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}>
               {o.items.map((i, k) => <span key={k}>{i.qty}× {i.name}{i.size ? ' · ' + i.size : ''}{i.flavor ? ' · ' + i.flavor : ''}</span>)}
-              <span style={{ color: 'var(--text-muted)' }}>{o.mode}{o.bairro ? ' · ' + o.bairro : ''}{o.address ? ' · ' + o.address : ''} · {o.date}{o.coupon ? ' · cupom ' + o.coupon : ''}</span>
+              <span style={{ color: 'var(--text-muted)' }}>{o.mode}{o.address ? ' · ' + o.address : ''}{o.mode === 'Entrega' && o.fee ? ' · entrega ' + window.FDT_brl(o.fee) : ''}{o.ifood ? ' · iFood: ' + ({ REQUESTED: 'solicitado', ASSIGN_DRIVER: 'motoboy a caminho do ateliê', ARRIVED_AT_ORIGIN: 'motoboy no ateliê', DISPATCHED: 'a caminho da cliente', ARRIVED_AT_DESTINATION: 'chegando', CONCLUDED: 'entregue', CANCELLED: 'cancelado' }[o.ifood.status] || o.ifood.status) : ''} · {o.date}{o.coupon ? ' · cupom ' + o.coupon : ''}</span>
               {o.gift ? <span style={{ color: 'var(--magenta-700)', fontWeight: 700 }}>Presente para {o.gift.to || '—'}{o.gift.msg ? ': “' + o.gift.msg + '”' : ' (sem cartão)'}</span> : null}
             </div>
             <StatusTimeline order={o} />

@@ -117,7 +117,7 @@ function AdminOverview({ store, go }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 16, alignItems: 'start' }}>
         <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 4 }}>
           <b style={{ color: 'var(--text-strong)', marginBottom: 6 }}>Próximas entregas e retiradas</b>
-          {orders.filter((o) => !['entregue', 'recebido'].includes(o.status)).slice(0, 5).map((o) => <div key={o.code} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '10px 0', borderTop: '1px solid var(--border-soft)', fontSize: 14, flexWrap: 'wrap' }}><span><b>{o.date}</b> · {o.customer.name} · {o.mode === 'Entrega' ? o.bairro : 'Retirada'}</span><span style={{ color: 'var(--magenta-700)', fontWeight: 700 }}>{S.statusesFor(o).find((s) => s.id === o.status).label}</span></div>)}
+          {orders.filter((o) => !['entregue', 'recebido'].includes(o.status)).slice(0, 5).map((o) => <div key={o.code} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '10px 0', borderTop: '1px solid var(--border-soft)', fontSize: 14, flexWrap: 'wrap' }}><span><b>{o.date}</b> · {o.customer.name} · {o.mode === 'Entrega' ? window.FDT_WHERE(o) : 'Retirada'}</span><span style={{ color: 'var(--magenta-700)', fontWeight: 700 }}>{S.statusesFor(o).find((s) => s.id === o.status).label}</span></div>)}
         </div>
         <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <b style={{ color: 'var(--text-strong)', marginBottom: 4 }}>Mais vendidos</b>
