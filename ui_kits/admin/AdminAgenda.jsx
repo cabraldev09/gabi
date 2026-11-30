@@ -54,7 +54,7 @@ function AdminAgenda({ store }) {
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 16, alignItems: 'start' }}>
         <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 12, gridColumn: '1 / -1' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
             <AgButton size="sm" variant="secondary" icon="chevron-left" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>Mês anterior</AgButton>
             <b style={{ fontFamily: 'var(--font-serif)', fontSize: 24, fontWeight: 500, color: 'var(--text-strong)' }}>{AG_MONTHS[month.getMonth()]} {month.getFullYear()}</b>
             <AgButton size="sm" variant="secondary" iconRight="chevron-right" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>Próximo</AgButton>
