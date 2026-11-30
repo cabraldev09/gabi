@@ -1,0 +1,53 @@
+/* Cores — Flor de Tangerina. Contraste medido sobre Creme #FBF1E2 (ver guidelines/contraste.html) */
+:root{
+/* Magenta — principal */
+--magenta-50:#FCEEF3;--magenta-100:#F8DCE6;--magenta-200:#F0B5CA;--magenta-500:#C2185B;--magenta-700:#A3134C;--magenta-800:#8A1040;
+/* Tangerina — destaque decorativo (nunca texto) */
+--tangerina-100:#FDE6CF;--tangerina-300:#F8B670;--tangerina-500:#F28C28;--tangerina-800:#9A4A0B;
+/* Creme — fundos */
+--creme-50:#FFFAF2;--creme-100:#FBF1E2;--creme-200:#F4E4CC;--creme-300:#EAD3B2;
+/* Verde-oliva — folhas, apoio */
+--oliva-100:#E8EBD9;--oliva-500:#5B6B2E;--oliva-700:#4A5725;
+/* Dourado — filetes e selos (500 decorativo; 800 para texto) */
+--dourado-100:#F5EBD3;--dourado-500:#C9A24A;--dourado-800:#7A5C17;
+/* Marrom — texto */
+--marrom-300:#C9AE96;--marrom-500:#7A4A2A;--marrom-900:#4A2C18;
+/* Hibisco — acento ilustrativo pontual */
+--hibisco-500:#E2445C;
+/* Miolo da flor */
+--miolo-500:#F5B83D;
+/* Funcionais */
+--whatsapp-700:#1E7A4C;--whatsapp-800:#17623D;
+--branco:#FFFFFF;
+
+/* Semânticos */
+--surface-page:var(--creme-100);
+--surface-card:var(--creme-50);
+--surface-sunken:var(--creme-200);
+--surface-brand:var(--magenta-500);
+--surface-brand-soft:var(--magenta-50);
+--surface-leaf:var(--oliva-500);
+--text-strong:var(--marrom-900);
+--text-body:var(--marrom-500);
+--text-muted:#8A6248;
+--text-brand:var(--magenta-500);
+--text-on-brand:var(--branco);
+--text-price:var(--marrom-900);
+--text-leaf:var(--oliva-500);
+--text-gold:var(--dourado-800);
+--text-tangerina:var(--tangerina-800);
+--border-soft:var(--creme-300);
+--border-strong:var(--marrom-300);
+--border-decor:var(--dourado-500);
+--border-brand:var(--magenta-500);
+--focus-ring:var(--magenta-700);
+--action-primary:var(--magenta-500);
+--action-primary-hover:var(--magenta-700);
+--action-primary-press:var(--magenta-800);
+--action-whatsapp:var(--whatsapp-700);
+--action-whatsapp-hover:var(--whatsapp-800);
+--state-soldout:#8A7A6E;
+--decor-fruit:var(--tangerina-500);
+--decor-leaf:var(--oliva-500);
+--decor-gold:var(--dourado-500);
+}

@@ -1,0 +1,70 @@
+<!-- @dsCard group="Admin" viewport="1280x820" name="Admin — Pedidos" subtitle="Painel da confeitaria: pedidos, produtos, promoções e cupons" -->
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin — Flor de Tangerina</title>
+<link rel="icon" href="../../assets/favicon.svg">
+<link rel="stylesheet" href="../../styles.css">
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="../../_ds_bundle.js"></script>
+<script src="../site/data.js"></script>
+<script src="../site/delivery.js"></script>
+<script src="../site/store.js"></script>
+<script src="../site/payments.js"></script>
+<style>body{margin:0}@keyframes fdtPage{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes fdtPop{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}.fdt-page{animation:fdtPage .35s cubic-bezier(.22,.8,.32,1) both}.fdt-pop{animation:fdtPop .3s cubic-bezier(.22,.8,.32,1) both}@keyframes cfFade{from{opacity:0}to{opacity:1}}@keyframes cfPop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}@media print{body *{visibility:hidden}#pd-sheet,#pd-sheet *{visibility:visible}#pd-sheet{position:fixed;inset:0;box-shadow:none}.no-print{display:none!important}}@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" src="../site/Notifications.jsx"></script>
+<script type="text/babel" src="../site/PromoCombo.jsx"></script>
+<script type="text/babel" src="AdminScreens.jsx"></script>
+<script type="text/babel" src="AdminProducts.jsx"></script>
+<script type="text/babel" src="AdminMore.jsx"></script>
+<script type="text/babel" src="AdminPromos.jsx"></script>
+<script type="text/babel" src="AdminPurchase.jsx"></script>
+<script type="text/babel" src="AdminStock.jsx"></script>
+<script type="text/babel" src="AdminIfood.jsx"></script>
+<script type="text/babel" src="AdminProduction.jsx"></script>
+<script type="text/babel" src="AdminSettings.jsx"></script>
+<script type="text/babel">
+const { Logo: AppLogo, Icon: AppIcon, Button: AppButton } = window.FlorDeTangerinaDesignSystem_d2b2d4;
+const NAV = [['overview', 'Visão geral', 'store'], ['orders', 'Pedidos', 'package'], ['production', 'Produção', 'calendar'], ['products', 'Produtos', 'shopping-bag'], ['stock', 'Estoque', 'package'], ['ifood', 'Motoboy iFood', 'truck'], ['promos', 'Promoções e cupons', 'star'], ['messages', 'Mensagens', 'mail'], ['payments', 'Pagamentos', 'store']];
+NAV.push(['settings', 'Configurações', 'info']);
+function Admin() {
+  const [authed, setAuthed] = React.useState(() => sessionStorage.getItem('fdt-admin-session') === '1');
+  const store = useFdtStore();
+  window.FDT_PRODUCTS = store.products;
+  const [tab, setTab] = React.useState('overview');
+  window.adminGo = setTab;
+  const open = store.orders.filter((o) => o.status !== 'entregue').length;
+  let view = tab === 'overview' ? <AdminOverview store={store} go={setTab} /> : tab === 'products' ? <AdminProducts store={store} /> : tab === 'stock' ? <AdminStock store={store} /> : tab === 'production' ? <AdminProduction store={store} /> : tab === 'settings' ? <AdminSettings store={store} /> : tab === 'ifood' ? <AdminIfood store={store} /> : tab === 'promos' ? <AdminPromos store={store} /> : tab === 'payments' ? <AdminPayments store={store} /> : tab === 'messages' ? <AdminMessages store={store} /> : <AdminOrders store={store} />;
+  if (!authed) return <AdminLogin onOk={() => setAuthed(true)} />;
+  return (
+    <div style={{ minHeight: '100vh', display: 'grid', gridTemplateColumns: 'minmax(200px, 240px) minmax(0, 1fr)', background: 'var(--surface-page)', fontFamily: 'var(--font-sans)', color: 'var(--text-body)' }}>
+      <aside style={{ background: 'var(--surface-card)', borderRight: '1px solid var(--border-soft)', padding: '24px 14px', display: 'flex', flexDirection: 'column', gap: 6, position: 'sticky', top: 0, height: '100vh', boxSizing: 'border-box' }}>
+        <div style={{ padding: '0 10px 18px', display: 'flex', flexDirection: 'column', gap: 4 }}><AppLogo variant="logotipo" height={26} /><span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '.06em' }}>ÁREA DA CONFEITARIA</span></div>
+        {NAV.map(([id, label, ic]) => (
+          <button key={id} onClick={() => setTab(id)} style={{ display: 'flex', alignItems: 'center', gap: 10, height: 44, padding: '0 12px', borderRadius: 12, border: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'var(--font-sans)', fontSize: 15, fontWeight: tab === id ? 800 : 600, background: tab === id ? 'var(--magenta-50)' : 'transparent', color: tab === id ? 'var(--magenta-800)' : 'var(--text-body)', transition: 'background var(--dur-base)' }}>
+            <AppIcon name={ic} size={18} />{label}{id === 'orders' && open ? <span style={{ marginLeft: 'auto', minWidth: 22, height: 22, borderRadius: 999, background: 'var(--magenta-500)', color: '#fff', fontSize: 12, fontWeight: 800, display: 'grid', placeItems: 'center' }}>{open}</span> : null}
+          </button>
+        ))}
+        <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <AppButton variant="secondary" size="sm" href="../site/index.html">Ver o site</AppButton>
+          <AppButton variant="secondary" size="sm" icon="truck" href="../entregador/index.html">App do entregador</AppButton>
+          <button onClick={() => window.adminLogout()} style={{ border: 'none', background: 'none', color: 'var(--magenta-700)', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>Sair</button>
+          <button onClick={() => window.FDT_STORE.reset()} style={{ border: 'none', background: 'none', color: 'var(--text-muted)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline' }}>Restaurar dados de exemplo</button>
+        </div>
+      </aside>
+      <AdminConfirmHost />
+      <main key={tab} className="fdt-page" style={{ padding: '32px clamp(16px, 3vw, 40px) 64px', minWidth: 0 }}>{view}</main>
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<Admin />);
+</script>
+</body>
+</html>

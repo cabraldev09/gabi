@@ -1,0 +1,92 @@
+{
+ "selo-floral-50mm": {
+  "w": 50,
+  "h": 50,
+  "title": "Selo floral",
+  "spec": "Adesivo redondo Ø 50 mm"
+ },
+ "selo-tipografico-40mm": {
+  "w": 40,
+  "h": 40,
+  "title": "Selo tipografico",
+  "spec": "Adesivo redondo Ø 40 mm"
+ },
+ "selo-natal-50mm": {
+  "w": 50,
+  "h": 50,
+  "title": "Selo natal",
+  "spec": "Adesivo redondo Ø 50 mm"
+ },
+ "selo-mini-25mm": {
+  "w": 25,
+  "h": 25,
+  "title": "Selo mini",
+  "spec": "Adesivo redondo Ø 25 mm"
+ },
+ "lacre-caixa-85x25mm": {
+  "w": 85,
+  "h": 25,
+  "title": "Lacre de caixa",
+  "spec": "Adesivo 85 × 25 mm, cantos Ø 25 mm"
+ },
+ "lacre-caixa-natal-85x25mm": {
+  "w": 85,
+  "h": 25,
+  "title": "Lacre de caixa Natal",
+  "spec": "Adesivo 85 × 25 mm, cantos Ø 25 mm"
+ },
+ "lacre-seguranca-120x22mm": {
+  "w": 120,
+  "h": 22,
+  "title": "Lacre de segurança",
+  "spec": "Adesivo 120 × 22 mm, vinil destrutível recomendado"
+ },
+ "etiqueta-sabor-60x40mm": {
+  "w": 60,
+  "h": 40,
+  "title": "Etiqueta de sabor",
+  "spec": "Adesivo oval 60 × 40 mm, papel/vinil que aceite caneta"
+ },
+ "mantenha-refrigerado-50mm": {
+  "w": 50,
+  "h": 50,
+  "title": "Mantenha refrigerado",
+  "spec": "Adesivo redondo Ø 50 mm"
+ },
+ "obrigada-45mm": {
+  "w": 45,
+  "h": 45,
+  "title": "Obrigada",
+  "spec": "Adesivo redondo Ø 45 mm"
+ },
+ "simbolo-20mm": {
+  "w": 20,
+  "h": 20,
+  "title": "Símbolo",
+  "spec": "Adesivo redondo Ø 20 mm"
+ },
+ "cake-board-redondo-250mm": {
+  "w": 250,
+  "h": 250,
+  "title": "Cake board redondo",
+  "spec": "Ø 25 cm · bolo até 20 cm · papelão laminado"
+ },
+ "cake-board-quadrado-300mm": {
+  "w": 300,
+  "h": 300,
+  "title": "Cake board quadrado",
+  "spec": "30 × 30 cm · bolo até 24 cm · papelão laminado"
+ },
+ "tag-presente-50x80mm": {
+  "w": 50,
+  "h": 80,
+  "title": "Tag de presente",
+  "spec": "50 × 80 mm · papel 300 g · furo Ø 5 mm"
+ },
+ "etiqueta-produto-70x90mm": {
+  "w": 70,
+  "h": 90,
+  "title": "Etiqueta de produto",
+  "spec": "Adesivo 70 × 90 mm, topo em arco"
+ }
+}

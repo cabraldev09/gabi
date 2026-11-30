@@ -1,0 +1,125 @@
+const { Button: PdButton, Icon: PdIcon, Logo: PdLogo } = window.FlorDeTangerinaDesignSystem_d2b2d4;
+
+// Custo real do pedido: insumos (receitas) + motoboy iFood + taxa do pagamento.
+function orderCost(o, store) {
+  const S = window.FDT_STORE, P = window.FDT_PAY;
+  const use = S.consumption([o], store);
+  const ing = Object.entries(use).reduce((s, [id, q]) => { const i = store.ingredients.find((x) => x.id === id); return s + (i ? q * (i.cost || 0) : 0); }, 0);
+  const linked = o.items.every((it) => { const p = S.productOfItem(it, store); return p && (store.recipes || {})[p.id]; });
+  const moto = o.ifood && o.ifood.quote && o.ifood.status !== 'CANCELLED' ? o.ifood.quote.final : 0;
+  const pay = o.payment ? P.fee(o.total, o.payment.method === 'PIX' ? 'pix' : 'card', o.payment.installments || 1) : P.fee(o.total, 'pix', 1);
+  const cost = ing + moto + pay;
+  return { ing, moto, pay, cost, profit: o.total - cost, margin: o.total ? (o.total - cost) / o.total : 0, linked };
+}
+window.FDT_orderCost = orderCost;
+
+const pdNum = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+const PD_WEEK = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const pdDate = (s) => { const [d, m] = String(s || '').split('/').map(Number); return d && m ? new Date(2026, m - 1, d) : null; };
+const pdKey = (d) => String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+
+function ProductionSheet({ o, store, onClose }) {
+  const S = window.FDT_STORE;
+  const use = S.consumption([o], store);
+  return (
+    <div role="dialog" aria-modal="true" onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 70, background: 'rgba(74,44,24,.32)', display: 'grid', placeItems: 'center', padding: 16, overflow: 'auto' }}>
+      <div id="pd-sheet" onClick={(e) => e.stopPropagation()} style={{ width: 'min(620px, 100%)', background: '#fff', borderRadius: 16, padding: 28, display: 'flex', flexDirection: 'column', gap: 16, boxShadow: 'var(--shadow-lg)', fontFamily: 'var(--font-sans)', color: 'var(--text-body)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, borderBottom: '2px solid var(--text-strong)', paddingBottom: 12 }}>
+          <div><span style={ad.label}>Ficha de produção</span><b style={{ display: 'block', fontSize: 28, color: 'var(--text-strong)' }}>{o.code}</b><span style={{ fontSize: 14 }}>{o.customer.name} · {o.mode === 'Entrega' ? 'Entrega ' + o.bairro : 'Retirada'} · <b>{o.date}</b></span></div>
+          <PdLogo variant="symbol" height={44} />
+        </div>
+        <div><span style={ad.label}>Itens</span>{o.items.map((i, k) => <div key={k} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '8px 0', borderBottom: '1px dashed var(--border-soft)', fontSize: 15 }}><span style={{ width: 18, height: 18, border: '2px solid var(--text-strong)', borderRadius: 4, flex: 'none', marginTop: 2 }}></span><span><b>{i.qty}× {i.name}</b>{i.size ? ' · ' + i.size : ''}{i.flavor ? ' · ' + i.flavor : ''}</span></div>)}</div>
+        {Object.keys(use).length ? <div><span style={ad.label}>Separar do estoque</span><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '4px 16px', marginTop: 6 }}>{Object.entries(use).map(([id, q]) => { const i = store.ingredients.find((x) => x.id === id); if (!i) return null; const g = i.unit === 'kg' ? [q * 1000, 'g'] : i.unit === 'L' ? [q * 1000, 'ml'] : [q, i.unit]; return <span key={id} style={{ fontSize: 14 }}>{i.name}: <b>{pdNum(g[0])} {g[1]}</b></span>; })}</div></div> : null}
+        {o.gift ? <div style={{ padding: 12, borderRadius: 10, border: '1.5px dashed var(--magenta-200)' }}><span style={ad.label}>Tag de presente</span><div style={{ fontSize: 14 }}>Para <b>{o.gift.to}</b> · De <b>{o.gift.from}</b></div>{o.gift.msg ? <div style={{ fontFamily: 'var(--font-script)', fontSize: 22, color: 'var(--magenta-700)' }}>{o.gift.msg}</div> : null}</div> : null}
+        {o.notes ? <div><span style={ad.label}>Observações</span><div style={{ fontSize: 15, fontWeight: 700 }}>{o.notes}</div></div> : null}
+        <div style={{ display: 'flex', gap: 10 }} className="no-print"><PdButton icon="check" onClick={() => window.print()}>Imprimir</PdButton><PdButton variant="ghost" onClick={onClose}>Fechar</PdButton></div>
+      </div>
+    </div>
+  );
+}
+
+function AdminProduction({ store }) {
+  const S = window.FDT_STORE;
+  const today = window.FDT_TODAY;
+  const [start, setStart] = React.useState(() => { const d = new Date(today); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; });
+  const [sel, setSel] = React.useState(pdKey(today));
+  const [sheet, setSheet] = React.useState(null);
+  const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
+  const open = store.orders.filter((o) => o.status !== 'entregue');
+  const byDay = (k) => open.filter((o) => o.date === k || (o.date || '').includes(k));
+  const dayOrders = byDay(sel);
+  const totals = {};
+  dayOrders.forEach((o) => o.items.forEach((i) => { const k = i.name + (i.size ? ' · ' + i.size : ''); totals[k] = (totals[k] || 0) + (i.qty || 1); }));
+  const use = S.consumption(dayOrders, store);
+  const short = Object.entries(use).map(([id, q]) => ({ i: store.ingredients.find((x) => x.id === id), q })).filter((x) => x.i && x.q > x.i.qty);
+  const dayRev = dayOrders.reduce((s, o) => s + o.total, 0);
+  const dayProfit = dayOrders.reduce((s, o) => s + orderCost(o, store).profit, 0);
+  const shift = (n) => setStart((d) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; });
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
+        <div><h1 style={ad.h1}>Produção</h1><span style={{ fontSize: 14, color: 'var(--text-muted)' }}>O que fazer em cada dia, com insumos e custo.</span></div>
+        <div style={{ display: 'flex', gap: 6 }}><PdButton size="sm" variant="secondary" onClick={() => shift(-7)}>← Semana</PdButton><PdButton size="sm" variant="secondary" onClick={() => shift(7)}>Semana →</PdButton></div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0,1fr))', gap: 6 }}>
+        {days.map((d) => { const k = pdKey(d); const n = byDay(k).length; const on = k === sel; const closed = d.getDay() === 0 || d.getDay() === 1; const isToday = k === pdKey(today); return (
+          <button key={k} onClick={() => setSel(k)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4, minHeight: 74, padding: 10, borderRadius: 14, cursor: 'pointer', fontFamily: 'var(--font-sans)', textAlign: 'left', border: on ? '1.5px solid var(--magenta-500)' : '1px solid var(--border-soft)', background: on ? 'var(--magenta-50)' : closed ? 'transparent' : 'var(--surface-card)', opacity: closed ? .55 : 1 }}>
+            <span style={{ fontSize: 11.5, fontWeight: 800, color: isToday ? 'var(--magenta-700)' : 'var(--text-muted)' }}>{PD_WEEK[d.getDay()]}{isToday ? ' · hoje' : ''}</span>
+            <b style={{ fontSize: 18, color: 'var(--text-strong)' }}>{d.getDate()}</b>
+            {n ? <span style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>{Array.from({ length: Math.min(n, 6) }).map((_, j) => <span key={j} style={{ width: 7, height: 7, borderRadius: 999, background: 'var(--magenta-500)' }}></span>)}</span> : closed ? <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>fechado</span> : null}
+          </button>
+        ); })}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 16, alignItems: 'start' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}><b style={{ fontSize: 18, color: 'var(--text-strong)', whiteSpace: 'nowrap' }}>{sel} · {dayOrders.length} pedido(s)</b>{dayOrders.length ? <span style={{ fontSize: 14, whiteSpace: 'nowrap' }}>{window.FDT_brl(dayRev)} · lucro <b style={{ color: 'var(--oliva-700)' }}>{window.FDT_brl(dayProfit)}</b></span> : null}</div>
+          {dayOrders.length ? dayOrders.map((o) => { const c = orderCost(o, store); return (
+            <div key={o.code} style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}><div><b style={{ color: 'var(--text-strong)' }}>{o.code} · {o.customer.name}</b><div style={{ fontSize: 13, color: 'var(--text-muted)' }}>{o.mode === 'Entrega' ? 'Entrega · ' + o.bairro : 'Retirada'} · {S.statusesFor(o).find((s) => s.id === o.status).label}</div></div><PdButton size="sm" variant="secondary" icon="package" onClick={() => setSheet(o)}>Ficha</PdButton></div>
+              <div style={{ fontSize: 14 }}>{o.items.map((i) => i.qty + '× ' + i.name + (i.size ? ' ' + i.size : '')).join(' · ')}</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0,1fr))', gap: 6, padding: 10, borderRadius: 12, background: 'var(--surface-page)', fontSize: 12.5 }}>
+                {[['Venda', o.total], ['Insumos', -c.ing], ['Motoboy', -c.moto], ['Taxa', -c.pay], ['Lucro', c.profit]].map(([l, v], j) => <div key={l}><span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>{l}</span><b style={{ display: 'block', fontSize: 13.5, color: j === 4 ? (v >= 0 ? 'var(--oliva-700)' : 'var(--magenta-700)') : 'var(--text-strong)', fontVariantNumeric: 'tabular-nums' }}>{window.FDT_brl(Math.abs(v))}</b></div>)}
+              </div>
+              {!c.linked ? <span style={{ fontSize: 12.5, color: 'var(--tangerina-800)', fontWeight: 700 }}>Algum item sem receita: o custo de insumos está incompleto.</span> : null}
+            </div>
+          ); }) : <div style={{ ...ad.card, fontSize: 14, color: 'var(--text-muted)' }}>Nada agendado para este dia.</div>}
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, position: 'sticky', top: 20 }}>
+          <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <b style={{ color: 'var(--text-strong)' }}>Fazer no dia</b>
+            {Object.keys(totals).length ? Object.entries(totals).map(([k, n]) => <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 14, padding: '6px 0', borderTop: '1px solid var(--border-soft)' }}><span>{k}</span><b>{n}×</b></div>) : <span style={{ fontSize: 13.5, color: 'var(--text-muted)' }}>—</span>}
+          </div>
+          <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <b style={{ color: 'var(--text-strong)' }}>Insumos do dia</b>
+            {short.length ? <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--magenta-800)', background: 'var(--magenta-50)', padding: '8px 10px', borderRadius: 10 }}>Falta: {short.map((x) => x.i.name).join(', ')}</div> : Object.keys(use).length ? <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--oliva-700)' }}>Estoque cobre o dia todo.</span> : null}
+            {Object.entries(use).map(([id, q]) => { const i = store.ingredients.find((x) => x.id === id); if (!i) return null; const g = i.unit === 'kg' ? [q * 1000, 'g'] : i.unit === 'L' ? [q * 1000, 'ml'] : [q, i.unit]; return <div key={id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, padding: '4px 0' }}><span>{i.name}</span><b style={{ color: q > i.qty ? 'var(--magenta-700)' : 'var(--text-strong)' }}>{pdNum(g[0])} {g[1]}</b></div>; })}
+          </div>
+        </div>
+      </div>
+      {sheet ? <ProductionSheet o={sheet} store={store} onClose={() => setSheet(null)} /> : null}
+    </div>
+  );
+}
+
+const ADMIN_PASS_KEY = 'fdt-admin-session';
+function AdminLogin({ onOk }) {
+  const [u, setU] = React.useState('');
+  const [p, setP] = React.useState('');
+  const [err, setErr] = React.useState('');
+  const go = (e) => { e.preventDefault(); if (u.trim().toLowerCase() === 'flor' && p === 'tangerina') { sessionStorage.setItem(ADMIN_PASS_KEY, '1'); onOk(); } else setErr('Usuário ou senha incorretos.'); };
+  return (
+    <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 16, background: 'var(--surface-page)', backgroundImage: 'var(--texture-paper)', fontFamily: 'var(--font-sans)' }}>
+      <form onSubmit={go} className="fdt-pop" style={{ width: 'min(380px, 100%)', background: 'var(--creme-50)', borderRadius: 24, padding: 28, boxShadow: 'var(--shadow-lg)', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, marginBottom: 6 }}><PdLogo variant="wordmark" height={40} /><span style={ad.label}>Área da confeitaria</span></div>
+        <AdField label="Usuário"><input style={ad.input} value={u} onChange={(e) => setU(e.target.value)} autoComplete="username" autoFocus /></AdField>
+        <AdField label="Senha"><input style={ad.input} type="password" value={p} onChange={(e) => setP(e.target.value)} autoComplete="current-password" /></AdField>
+        {err ? <span role="alert" style={{ fontSize: 13, fontWeight: 700, color: 'var(--magenta-700)' }}>{err}</span> : null}
+        <PdButton type="submit" fullWidth>Entrar</PdButton>
+        <span style={{ fontSize: 12, color: 'var(--text-muted)', textAlign: 'center' }}>Protótipo: usuário <b>flor</b>, senha <b>tangerina</b></span>
+      </form>
+    </div>
+  );
+}
+window.adminLogout = () => { sessionStorage.removeItem(ADMIN_PASS_KEY); location.reload(); };
+
+Object.assign(window, { AdminProduction, AdminLogin, orderCost, ADMIN_PASS_KEY });

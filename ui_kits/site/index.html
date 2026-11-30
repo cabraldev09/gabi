@@ -1,0 +1,123 @@
+<!-- @dsCard group="Site de vendas" viewport="1280x900" name="Site — Início" subtitle="Início, cardápio, produto, caixa, sacola, checkout, confirmação, rastreio" -->
+<!doctype html>
+<html lang="pt-BR" data-season="natal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flor de Tangerina — Confeitaria Artesanal</title>
+<link rel="icon" href="../../assets/favicon.svg">
+<link rel="stylesheet" href="../../styles.css">
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="../../_ds_bundle.js"></script>
+<script src="data.js"></script>
+<script src="delivery.js"></script>
+<script src="store.js"></script>
+<script src="payments.js"></script>
+<style>
+body{margin:0;overflow-x:clip}
+@keyframes fdtPage{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes fdtUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes fdtPop{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+@keyframes fdtBump{0%{transform:scale(1)}40%{transform:scale(1.08)}100%{transform:scale(1)}}
+@keyframes fdtToast{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes fdtPulse{0%{box-shadow:0 0 0 0 rgba(30,122,76,.22)}100%{box-shadow:0 0 0 10px rgba(30,122,76,0)}}
+.fdt-page{animation:fdtPage .6s cubic-bezier(.16,1,.3,1) both}
+.fdt-stagger{animation:fdtUp .8s cubic-bezier(.16,1,.3,1) both}
+.fdt-pop{animation:fdtPop .5s cubic-bezier(.16,1,.3,1) both}
+.fdt-reveal{opacity:0;transform:translateY(12px);transition:opacity 1s cubic-bezier(.16,1,.3,1),transform 1s cubic-bezier(.16,1,.3,1)}
+.fdt-reveal.is-in{opacity:1;transform:none}
+.fdt-bump{animation:fdtBump .5s cubic-bezier(.16,1,.3,1)}
+.fdt-press:active{transform:scale(.98)}
+.fdt-wa{animation:fdtPulse 3.2s ease-out infinite}
+img,button,a{transition:transform .35s cubic-bezier(.16,1,.3,1),background .3s ease,color .3s ease,box-shadow .35s ease}
+body{background-color:var(--surface-page);background-image:var(--texture-paper)}
+.fdt-marquee-wrap{overflow:hidden;padding:6px 0}.fdt-marquee{overflow:hidden;background:var(--magenta-500);color:var(--creme-50);padding:11px 0;margin:0;border-top:1px dashed rgba(255,250,242,.35);border-bottom:1px dashed rgba(255,250,242,.35)}
+.fdt-marquee-track{display:flex;width:100%;justify-content:center;font-family:var(--font-serif);font-style:italic;font-size:21px;white-space:nowrap}
+.fdt-marquee-track span{padding:0 8px}.fdt-marquee-track span:nth-child(2){display:none}
+.fdt-stagger{border-radius:24px}
+.fdt-footer-edge{height:14px;background:radial-gradient(circle at 10px 14px,var(--magenta-500) 9.5px,transparent 10px) 0 0/20px 14px repeat-x;margin-top:24px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.fdt-reveal{opacity:1;transform:none}.fdt-scribble path{stroke-dashoffset:0}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" src="Notifications.jsx"></script>
+<script type="text/babel" src="OrderDateBar.jsx"></script>
+<script type="text/babel" src="NatalSection.jsx"></script>
+<script type="text/babel" src="PromoCombo.jsx"></script>
+<script type="text/babel" src="HomeScreen.jsx"></script>
+<script type="text/babel" src="CatalogScreen.jsx"></script>
+<script type="text/babel" src="ProductScreen.jsx"></script>
+<script type="text/babel" src="GiftBoxScreen.jsx"></script>
+<script type="text/babel" src="CartScreen.jsx"></script>
+<script type="text/babel" src="CheckoutScreen.jsx"></script>
+<script type="text/babel" src="TrackingScreen.jsx"></script>
+<script type="text/babel" src="InfoScreen.jsx"></script>
+<script type="text/babel">
+const { Header: AppHeader, Footer: AppFooter, Icon: WaIcon } = window.FlorDeTangerinaDesignSystem_d2b2d4;
+function useReveal(dep) {
+  React.useEffect(() => {
+    const els = document.querySelectorAll('.fdt-reveal:not(.is-in)');
+    if (!('IntersectionObserver' in window)) { els.forEach((e) => e.classList.add('is-in')); return; }
+    const io = new IntersectionObserver((ents) => ents.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('is-in'); io.unobserve(en.target); } }), { threshold: .12 });
+    els.forEach((e) => io.observe(e));
+    return () => io.disconnect();
+  }, [dep]);
+}
+function App() {
+  const store = useFdtStore();
+  window.FDT_PRODUCTS = store.products.filter((p) => p.active !== false).map((p) => { const c = window.FDT_STORE.capacity(p.id, store); return store.stockAuto && c.linked && c.max === 0 ? { ...p, soldOut: true } : p; });
+  const [route, setRoute] = React.useState({ name: 'home' });
+  const [season, setSeason] = React.useState(document.documentElement.dataset.season || 'base');
+  const [cart, setCart] = React.useState([]);
+  const [date, setDate] = React.useState(null);
+  const [checkout, setCheckout] = React.useState({});
+  const [placed, setPlaced] = React.useState(null);
+  const [toast, setToast] = React.useState(null);
+  const [bump, setBump] = React.useState(0);
+  const [mobile, setMobile] = React.useState(window.innerWidth < 720);
+  React.useEffect(() => { const f = () => setMobile(window.innerWidth < 720); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
+  React.useEffect(() => { if (!bump) return; const el = document.querySelector('header button[aria-label^="Sacola"]'); if (el) { el.classList.remove('fdt-bump'); void el.offsetWidth; el.classList.add('fdt-bump'); } }, [bump]);
+  useReveal(route.name + (route.arg || '') + season);
+  const daysLeft = Math.max(0, Math.floor((window.FDT_NATAL_DEADLINE - window.FDT_TODAY) / 86400000));
+  const go = (name, arg) => { setRoute({ name, arg }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const addToCart = (it) => { setCart((c) => [...c, { qty: 1, ...it }]); setBump((b) => b + 1); setToast(it.name); clearTimeout(window.__fdtT); window.__fdtT = setTimeout(() => setToast(null), 2600); };
+  const reorder = (o) => { setCart(o.items.map((i) => ({ ...i }))); go('cart'); };
+  const toggleSeason = () => { const s = season === 'natal' ? 'base' : 'natal'; document.documentElement.dataset.season = s; setSeason(s); };
+  const count = cart.reduce((s, i) => s + i.qty, 0);
+  let screen;
+  if (route.name === 'catalog') screen = <CatalogScreen category={route.arg || 'Bolos'} setCategory={(c) => go('catalog', c)} go={go} addToCart={addToCart} date={date} setDate={setDate} />;
+  else if (route.name === 'gift') screen = <GiftBoxScreen go={go} addToCart={addToCart} season={season} />;
+  else if (route.name === 'product') screen = <ProductScreen id={route.arg} go={go} addToCart={addToCart} />;
+  else if (route.name === 'cart') screen = <CartScreen cart={cart} setQty={(i, q) => setCart((c) => c.map((x, j) => j === i ? { ...x, qty: q } : x))} remove={(i) => setCart((c) => c.filter((_, j) => j !== i))} go={go} date={date} setDate={setDate} checkout={checkout} setCheckout={setCheckout} />;
+  else if (route.name === 'checkout') screen = cart.length && date ? <CheckoutScreen cart={cart} date={date} checkout={checkout} go={go} onPlaced={(o) => { setPlaced(o); setCart([]); go('confirmed'); }} /> : <CartScreen cart={cart} setQty={() => {}} remove={() => {}} go={go} date={date} setDate={setDate} checkout={checkout} setCheckout={setCheckout} />;
+  else if (route.name === 'confirmed' && placed) screen = <ConfirmationScreen order={placed} go={go} />;
+  else if (route.name === 'tracking') screen = <TrackingScreen code={route.arg} go={go} reorder={reorder} />;
+  else if (route.name === 'info') screen = <InfoScreen go={go} />;
+  else screen = <HomeScreen go={go} addToCart={addToCart} season={season} />;
+  const btnChip = { height: 24, padding: '0 10px', borderRadius: 999, border: '1px solid currentColor', background: 'transparent', color: 'inherit', fontFamily: 'var(--font-sans)', fontWeight: 700, fontSize: 12, cursor: 'pointer' };
+  return (
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--surface-page)' }}>
+      <AppHeader nav={store.categories} active={route.name === 'catalog' ? route.arg : undefined} cartCount={count} cartTotal={count ? window.FDT_brl(cart.reduce((s, i) => s + i.price * i.qty, 0)) : undefined} onAccount={() => go('tracking')} onCart={() => go('cart')} onLogo={() => go('home')} onOrder={() => go('catalog', 'Bolos')} onNavigate={(n) => go('catalog', n)}
+        announcementAction={<button onClick={toggleSeason} style={btnChip}>{season === 'natal' ? 'Ver identidade base' : 'Ver camada de Natal'}</button>}
+        announcement={season === 'natal' ? (daysLeft > 0 ? `Faltam ${daysLeft} dias para encerrar as encomendas de Natal (20/12)` : 'Encomendas de Natal encerradas') : 'Encomendas com 48 h de antecedência · entregamos em toda Porto Velho'} />
+      <div key={route.name + (route.arg || '')} className="fdt-page" style={{ flex: 1, paddingBottom: mobile ? 76 : 0 }}>{screen}</div>
+      <div className="fdt-footer-edge" aria-hidden="true"></div>
+      <AppFooter whatsapp={window.FDT_CONFIG.whatsapp} instagram={window.FDT_CONFIG.instagram} deliveryArea="Entrega em toda Porto Velho · taxa por distância" pickup={'Retirada grátis no ' + window.FDT_ATELIE.nome + ', ' + window.FDT_ATELIE.endereco}
+        links={[{ label: 'Meus pedidos', onClick: () => go('tracking') }, { label: 'Monte sua caixa', onClick: () => go('gift') }, { label: 'Como pedir e entregas', onClick: () => go('info') }, { label: 'Área da confeitaria', onClick: () => { location.href = '../admin/index.html'; } }]} />
+      {toast ? (
+        <div role="status" style={{ position: 'fixed', left: '50%', bottom: mobile ? 88 : 24, transform: 'translateX(-50%)', zIndex: 60, display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px 12px 18px', borderRadius: 999, background: 'var(--marrom-900)', color: '#fff', boxShadow: 'var(--shadow-lg)', animation: 'fdtToast .35s cubic-bezier(.22,.8,.32,1) both', fontFamily: 'var(--font-sans)', fontSize: 14, maxWidth: 'calc(100vw - 32px)' }}>
+          <WaIcon name="check" size={18} color="var(--tangerina-300)" strokeWidth={2.4} /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{toast} na sacola</span>
+          <button onClick={() => { setToast(null); go('cart'); }} style={{ height: 32, padding: '0 14px', borderRadius: 999, border: 'none', background: 'var(--magenta-500)', color: '#fff', fontWeight: 800, cursor: 'pointer', fontFamily: 'var(--font-sans)' }}>Ver sacola</button>
+        </div>
+      ) : null}
+      {mobile && window.FDT_WA ? <a href={'https://wa.me/' + window.FDT_WA} target="_blank" aria-label="Pedir pelo WhatsApp" className="fdt-wa" style={{ position: 'fixed', right: 16, bottom: 16, zIndex: 50, width: 56, height: 56, borderRadius: 999, background: 'var(--action-whatsapp)', color: '#fff', display: 'grid', placeItems: 'center', boxShadow: 'var(--shadow-lg)' }}><WaIcon name="brand-whatsapp" size={28} /></a> : null}
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
