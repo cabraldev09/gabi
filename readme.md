@@ -148,5 +148,5 @@ Ativa com `data-season="natal"` no `<html>`. Troca **só**: faixa de aviso, bann
 ## Pendências
 - Fotos reais dos produtos.
 - Aquarela pintada à mão para o selo floral e a embalagem.
-- WhatsApp, Instagram, endereço e bairros atendidos (os do rodapé são placeholders).
+- WhatsApp, Instagram e endereço (os do rodapé são placeholders).
 - Preços do `ui_kits/site/data.js` são ilustrativos.

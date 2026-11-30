@@ -6,18 +6,27 @@ const ctInput = { height: 46, padding: '0 12px', borderRadius: 'var(--radius-sm)
 function CartScreen({ cart, setQty, remove, go, date, setDate, checkout, setCheckout }) {
   const brl = window.FDT_brl;
   const [mode, setMode] = React.useState(checkout.mode || 'Entrega');
-  const [bairro, setBairro] = React.useState(checkout.bairro || '');
+  const [address, setAddress] = React.useState(checkout.address || '');
+  const [quote, setQuote] = React.useState(checkout.delivery || null);
+  const [quoting, setQuoting] = React.useState(false);
   const [cep, setCep] = React.useState(checkout.cep || '');
   const [code, setCode] = React.useState(checkout.coupon || '');
   const [cp, setCp] = React.useState(null);
-  const b = window.FDT_BAIRROS.find((x) => x.nome === bairro);
-  const baseFee = mode === 'Entrega' && b ? window.FDT_FEE(b.km) : 0;
+  const cepOk = cep.replace(/\D/g, '').length === 8;
+  const addrOk = address.trim().length >= 5;
+  React.useEffect(() => {
+    if (mode !== 'Entrega' || !cepOk || !addrOk) { setQuote(null); setQuoting(false); return; }
+    let alive = true; setQuoting(true);
+    const t = setTimeout(() => window.FDT_IFOOD.quote({ cep, address }).then((q) => { if (alive) { setQuote(q); setQuoting(false); } }), 500);
+    return () => { alive = false; clearTimeout(t); };
+  }, [mode, cep, address]);
+  const baseFee = mode === 'Entrega' && quote && quote.available ? quote.final : 0;
   const sub = cart.reduce((s, i) => s + i.price * i.qty, 0);
   const res = cp && cp.ok ? window.FDT_STORE.applyCoupon(cp.coupon.code, sub, baseFee) : null;
   const discount = res && res.ok ? res.discount : 0;
   const total = Math.max(0, sub + baseFee - discount);
-  const ready = date && (mode !== 'Entrega' || b);
-  const next = () => { setCheckout({ mode, bairro, cep, coupon: res && res.ok ? res.coupon.code : '', fee: baseFee, discount, subtotal: sub, total }); go('checkout'); };
+  const ready = date && (mode !== 'Entrega' || (quote && quote.available && !quoting));
+  const next = () => { setCheckout({ mode, cep, address, delivery: mode === 'Entrega' ? quote : null, coupon: res && res.ok ? res.coupon.code : '', fee: baseFee, discount, subtotal: sub, total }); go('checkout'); };
   if (!cart.length) return (
     <main style={{ maxWidth: 'var(--container-max)', margin: '0 auto', padding: '40px var(--gutter) 80px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'flex-start' }}>
       <h1 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 44, color: 'var(--text-strong)' }}>Sua sacola</h1>
@@ -54,10 +63,13 @@ function CartScreen({ cart, setQty, remove, go, date, setDate, checkout, setChec
           {mode === 'Entrega' ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: 10 }}>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><span style={ctLabel}>CEP</span><input value={cep} onChange={(e) => setCep(e.target.value.replace(/\D/g, '').slice(0, 8).replace(/^(\d{5})(\d)/, '$1-$2'))} placeholder="76800-000" style={ctInput} /></label>
-                <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><span style={ctLabel}>Bairro</span><select value={bairro} onChange={(e) => setBairro(e.target.value)} style={ctInput}><option value="">Selecione</option>{window.FDT_BAIRROS.map((x) => <option key={x.nome} value={x.nome}>{x.nome}</option>)}</select></label>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><span style={ctLabel}>CEP</span><input value={cep} onChange={(e) => setCep(e.target.value.replace(/\D/g, '').slice(0, 8).replace(/^(\d{5})(\d)/, '$1-$2'))} inputMode="numeric" placeholder="76800-000" style={ctInput} /></label>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><span style={ctLabel}>Rua e número</span><input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Ex.: Av. Jorge Teixeira, 1200" style={ctInput} /></label>
               </div>
-              {b ? <span style={{ display: 'flex', gap: 8, fontSize: 14, alignItems: 'center' }}><CtIcon name="truck" size={18} color="var(--oliva-500)" />Cerca de {b.km} km do ateliê · {brl(baseFee)}</span> : <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Entregamos em todos os bairros de Porto Velho.</span>}
+              {quoting ? <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Consultando o iFood…</span>
+                : quote && quote.available ? <span style={{ display: 'flex', gap: 8, fontSize: 14, alignItems: 'center', flexWrap: 'wrap' }}><CtIcon name="truck" size={18} color="var(--oliva-500)" />Motoboy do iFood · {quote.eta[0]}–{quote.eta[1]} min · {brl(baseFee)}</span>
+                : quote ? <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--magenta-700)' }}>{quote.reason}</span>
+                : <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Informe CEP e endereço: o valor da entrega vem do iFood, na hora.</span>}
             </div>
           ) : <span style={{ display: 'flex', gap: 8, fontSize: 14 }}><CtIcon name="map-pin" size={18} color="var(--magenta-500)" />Retirada grátis no {window.FDT_ATELIE.nome}, {window.FDT_ATELIE.endereco}.</span>}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -70,11 +82,11 @@ function CartScreen({ cart, setQty, remove, go, date, setDate, checkout, setChec
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 15, paddingTop: 12, borderTop: '1px solid var(--border-soft)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Subtotal</span><span>{brl(sub)}</span></div>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>{mode === 'Entrega' ? 'Entrega' : 'Retirada'}</span><span>{mode === 'Entrega' ? (b ? brl(baseFee) : 'escolha o bairro') : 'grátis'}</span></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>{mode === 'Entrega' ? 'Entrega' : 'Retirada'}</span><span>{mode === 'Entrega' ? (quote && quote.available ? brl(baseFee) : quoting ? 'consultando…' : 'informe o endereço') : 'grátis'}</span></div>
             {discount ? <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--oliva-700)', fontWeight: 700 }}><span>Cupom {res.coupon.code}</span><span>− {brl(discount)}</span></div> : null}
             <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 20, color: 'var(--text-price)', marginTop: 4 }}><span>Total</span><span>{brl(total)}</span></div>
           </div>
-          <CtButton size="lg" fullWidth iconRight="arrow-right" disabled={!ready} onClick={next}>{!date ? 'Escolha o dia' : !ready ? 'Escolha o bairro' : 'Continuar'}</CtButton>
+          <CtButton size="lg" fullWidth iconRight="arrow-right" disabled={!ready} onClick={next}>{!date ? 'Escolha o dia' : !ready ? 'Informe o endereço' : 'Continuar'}</CtButton>
         </aside>
       </div>
     </main>

@@ -14,6 +14,7 @@
 <script src="../../_ds_bundle.js"></script>
 <script src="../site/data.js"></script>
 <script src="../site/delivery.js"></script>
+<script src="../site/ifood.js"></script>
 <script src="../site/store.js"></script>
 <style>
 body{margin:0;background:var(--creme-200);font-family:var(--font-sans);color:var(--text-body)}
@@ -31,7 +32,7 @@ body{margin:0;background:var(--creme-200);font-family:var(--font-sans);color:var
 <script type="text/babel">
 const { Logo, Icon, Button } = window.FlorDeTangerinaDesignSystem_d2b2d4;
 const S = window.FDT_STORE;
-const kmOf = (o) => ((window.FDT_BAIRROS.find((b) => b.nome === o.bairro) || { km: 6 }).km);
+const kmOf = (o) => (o.delivery && o.delivery.km) || 6;
 const setOrder = (code, patch) => S.save((s) => ({ ...s, orders: s.orders.map((o) => o.code === code ? { ...o, ...(typeof patch === 'function' ? patch(o) : patch) } : o) }));
 const NEAR_KM = 1;
 const card = { background: 'var(--creme-50)', border: '1px solid var(--border-soft)', borderRadius: 20, padding: 16 };
@@ -83,7 +84,7 @@ function Stop({ o, i, onOpen }) {
       <span style={{ width: 34, height: 34, borderRadius: 999, background: o.status === 'entregue' ? 'var(--oliva-500)' : 'var(--magenta-500)', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 800 }}>{o.status === 'entregue' ? <Icon name="check" size={16} strokeWidth={2.6} /> : i + 1}</span>
       <span style={{ minWidth: 0 }}>
         <b style={{ display: 'block', color: 'var(--text-strong)', fontSize: 15.5 }}>{o.customer.name}</b>
-        <span style={{ display: 'block', fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.address || 'Endereço na confirmação'} · {o.bairro}</span>
+        <span style={{ display: 'block', fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{window.FDT_WHERE(o) || 'Endereço na confirmação'}</span>
         <span style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 4, flexWrap: 'wrap' }}><span style={{ fontSize: 11.5, fontWeight: 800, padding: '3px 9px', borderRadius: 999, background: st[1], color: st[2] }}>{st[0]}</span><span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>{o.code}{o.gift ? ' · presente' : ''}</span></span>
       </span>
       <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}><b style={{ fontSize: 17, color: 'var(--text-strong)', whiteSpace: 'nowrap' }}>{km} km</b><span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>~{Math.round(km * 2.6 + 3)} min</span></span>
@@ -107,8 +108,8 @@ function Delivery({ o, back, toast }) {
   const start = () => { setOrder(o.code, { status: 'a_caminho', track: { km: km0, eta: Math.round(km0 * 2.6 + 3), progress: 0, startedAt: Date.now() } }); toast('Cliente avisada: pedido saiu para entrega'); };
   const finish = () => { setOrder(o.code, { status: 'entregue', deliveredAt: Date.now() }); toast('Entrega confirmada. Pedido de avaliação enviado à cliente'); back(); };
   const okCode = code === S.codeOf(o);
-  const maps = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent((o.address || '') + ', ' + o.bairro + ', Porto Velho - RO');
-  const waze = 'https://waze.com/ul?q=' + encodeURIComponent((o.address || '') + ', ' + o.bairro + ', Porto Velho');
+  const maps = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent((o.address || '') + ', ' + (o.cep || '') + ', Porto Velho - RO');
+  const waze = 'https://waze.com/ul?q=' + encodeURIComponent((o.address || '') + ', ' + (o.cep || '') + ', Porto Velho');
   const msg = S.messages(o, o.status);
   return (
     <div className="dr-in" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -118,7 +119,7 @@ function Delivery({ o, back, toast }) {
         <span style={label}>{o.code} · {o.mode}</span>
         <b style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 26, color: 'var(--text-strong)' }}>{o.customer.name}</b>
         <span style={{ fontSize: 15 }}>{o.address || 'Endereço na confirmação'}</span>
-        <span style={{ fontSize: 14, color: 'var(--text-muted)' }}>{o.bairro} · {km0} km do ateliê</span>
+        <span style={{ fontSize: 14, color: 'var(--text-muted)' }}>{km0} km do ateliê</span>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
           <Button variant="secondary" size="sm" icon="map-pin" href={maps}>Google Maps</Button>
           <Button variant="secondary" size="sm" icon="arrow-right" href={waze}>Waze</Button>
@@ -184,7 +185,7 @@ function App() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <b style={{ fontSize: 20 }}>{pending.length ? pending.length + ' parada' + (pending.length > 1 ? 's' : '') + ' hoje' : 'Rota concluída!'}</b>
               <span style={{ fontSize: 14, opacity: .92 }}>{totalKm.toFixed(0)} km · cerca de {Math.round(totalKm * 2.6 + pending.length * 5)} min</span>
-              {pending[0] ? <span style={{ fontSize: 13, opacity: .9 }}>Próxima: {pending[0].customer.name.split(' ')[0]} · {pending[0].bairro}</span> : null}
+              {pending[0] ? <span style={{ fontSize: 13, opacity: .9 }}>Próxima: {pending[0].customer.name.split(' ')[0]} · {window.FDT_WHERE(pending[0])}</span> : null}
             </div>
           </div>
           <DayMap stops={list} />

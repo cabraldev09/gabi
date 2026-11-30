@@ -24,7 +24,7 @@ function HomeScreen({ go, addToCart, season }) {
     ['calendar', 'Escolha o dia', 'Encomendas com 48 h de antecedência.'],
     ['shopping-bag', 'Monte o pedido', 'Tamanho, sabor e mensagem no cartão.'],
     ['brand-whatsapp', 'Confirme no WhatsApp', 'A gente responde em até 1 hora.'],
-    ['truck', 'Retire ou receba', 'No ateliê ou na sua casa. Entrega a partir de R$ 12,90, conforme o bairro.'],
+    ['truck', 'Retire ou receba', 'No ateliê ou na sua casa. Entrega por motoboy do iFood, com o valor calculado pelo seu CEP.'],
   ];
   return (
     <main style={{ display: 'flex', flexDirection: 'column', gap: 72, padding: '32px 0 80px' }}>

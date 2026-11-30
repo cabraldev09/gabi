@@ -43,6 +43,34 @@ function IntegCard({ id, name, mark, color, desc, fields, value, onSave, docs })
   );
 }
 
+function IfoodConnection() {
+  const [m, setM] = React.useState(null);
+  React.useEffect(() => { window.FDT_IFOOD.ready.then(() => setM(window.FDT_IFOOD.mode)); }, []);
+  const live = m === 'ifood';
+  const st = live ? ['Conectado · produção', 'var(--oliva-100)', 'var(--oliva-700)'] : m === 'mock' ? ['Modo simulado (servidor)', 'var(--creme-200)', 'var(--text-muted)'] : ['Modo simulado (navegador)', 'var(--creme-200)', 'var(--text-muted)'];
+  return (
+    <div style={{ ...ad.card, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        <span style={{ width: 44, height: 44, borderRadius: 12, background: '#EA1D2C', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 900, fontSize: 13, flex: 'none' }}>iFood</span>
+        <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block', fontSize: 16, color: 'var(--text-strong)' }}>iFood Entrega Fácil</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Motoboy do iFood para os pedidos do site; o valor da entrega vem da cotação do iFood</span></span>
+        <span style={{ fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: st[1], color: st[2], whiteSpace: 'nowrap' }}>{st[0]}</span>
+      </div>
+      {live ? <span style={{ fontSize: 14 }}>O servidor está autenticado no iFood. As chaves ficam só no servidor e nunca chegam ao navegador.</span> : (
+        <div style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <span>Por segurança, as chaves do iFood <b>não são digitadas aqui</b>: ficam em variáveis de ambiente do servidor. Para conectar:</span>
+          <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.6 }}>
+            <li>Crie o app no Portal do Desenvolvedor do iFood e habilite o módulo Shipping.</li>
+            <li>Defina <code>IFOOD_CLIENT_ID</code>, <code>IFOOD_CLIENT_SECRET</code> e <code>IFOOD_MERCHANT_ID</code> (modelo em <code>.env.example</code>).</li>
+            <li>Aponte o webhook do iFood para <code>/api/ifood/webhook</code> e defina <code>IFOOD_WEBHOOK_SECRET</code>.</li>
+            <li>Reinicie com <code>node server/index.js</code>: este cartão passa a mostrar "Conectado".</li>
+          </ol>
+        </div>
+      )}
+      <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Guia: docs/entregas-ifood.md</span>
+    </div>
+  );
+}
+
 function AdminSettings({ store }) {
   const [integ, setInteg] = React.useState(loadInteg);
   const saveInteg = (id, v) => { const next = { ...integ, [id]: v }; setInteg(next); localStorage.setItem(INTEG_KEY, JSON.stringify(next)); };
@@ -50,14 +78,16 @@ function AdminSettings({ store }) {
   const [s, setS] = React.useState(shop);
   const dirty = JSON.stringify(s) !== JSON.stringify(shop);
   const saveShop = () => window.confirmSave({ title: 'Salvar dados da loja?', changes: [s.address, 'Fechado: ' + s.closed, 'Atendimento: ' + s.hours], saved: 'Dados da loja salvos' }, () => window.FDT_STORE.save((x) => ({ ...x, shop: s })));
-  const connected = Object.values(integ).filter((x) => x.ok).length;
+  const [ifLive, setIfLive] = React.useState(false);
+  React.useEffect(() => { window.FDT_IFOOD.ready.then(() => setIfLive(window.FDT_IFOOD.live)); }, []);
+  const connected = Object.entries(integ).filter(([k, x]) => (k === 'ifood' ? ifLive : x.ok)).length;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24, maxWidth: 880 }}>
       <div><h1 style={ad.h1}>Configurações</h1><span style={{ fontSize: 14, color: 'var(--text-muted)' }}>{connected} de 4 integrações conectadas.</span></div>
       <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <b style={{ fontSize: 17, color: 'var(--text-strong)' }}>Integrações</b>
         <IntegCard id="efi" name="Efí Bank" mark="efí" color="#F37021" desc="Pix e cartão de crédito no checkout" value={integ.efi} onSave={(v) => saveInteg('efi', v)} docs="docs/pagamentos-efi.md" fields={[{ k: 'clientId', label: 'Client ID', req: true }, { k: 'secret', label: 'Client Secret', secret: true, req: true }, { k: 'pixKey', label: 'Chave Pix', req: true, ph: 'e-mail, CNPJ ou chave aleatória' }, { k: 'cert', label: 'Enviar certificado .p12', type: 'file', accept: '.p12,.pem', req: true }]} />
-        <IntegCard id="ifood" name="iFood Entrega Fácil" mark="iFood" color="#EA1D2C" desc="Motoboy do iFood para os pedidos do site" value={integ.ifood} onSave={(v) => saveInteg('ifood', v)} docs="docs/entregas-ifood.md" fields={[{ k: 'merchantId', label: 'Merchant ID (loja)', req: true }, { k: 'clientId', label: 'Client ID', req: true }, { k: 'secret', label: 'Client Secret', secret: true, req: true }]} />
+        <IfoodConnection />
         <IntegCard id="whatsapp" name="WhatsApp" mark="WA" color="#1F8A5B" desc="Mensagens automáticas de cada etapa" value={integ.whatsapp} onSave={(v) => saveInteg('whatsapp', v)} fields={[{ k: 'phone', label: 'Número da loja', req: true, ph: '(69) 9 9999-9999' }, { k: 'provider', label: 'Serviço', type: 'select', options: ['API oficial (Meta)', 'Z-API', 'Twilio'] }, { k: 'token', label: 'Token de acesso', secret: true, req: true }]} />
         <IntegCard id="email" name="E-mail" mark="@" color="var(--magenta-500)" desc="Confirmação e acompanhamento por e-mail" value={integ.email} onSave={(v) => saveInteg('email', v)} fields={[{ k: 'from', label: 'Remetente', req: true }, { k: 'apiKey', label: 'Chave do serviço (Resend)', secret: true, req: true }]} />
       </section>
@@ -76,7 +106,9 @@ function AdminSettings({ store }) {
 }
 
 function IntegStatus({ id, label }) {
-  const v = loadInteg()[id];
+  const [live, setLive] = React.useState(false);
+  React.useEffect(() => { if (id === 'ifood') window.FDT_IFOOD.ready.then(() => setLive(window.FDT_IFOOD.live)); }, [id]);
+  const v = id === 'ifood' ? { ok: live } : loadInteg()[id];
   return (
     <button onClick={() => window.adminGo && window.adminGo('settings')} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 34, padding: '0 14px', borderRadius: 999, border: '1px solid var(--border-soft)', background: 'var(--surface-card)', cursor: 'pointer', fontFamily: 'var(--font-sans)', fontSize: 13, fontWeight: 700, color: v.ok ? 'var(--oliva-700)' : 'var(--text-muted)' }}>
       <span style={{ width: 8, height: 8, borderRadius: 999, background: v.ok ? 'var(--oliva-500)' : 'var(--creme-400, #cdb79a)' }}></span>{label} {v.ok ? 'conectado' : 'não conectado'} · Configurar

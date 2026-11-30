@@ -13,6 +13,7 @@
 <script src="../../_ds_bundle.js"></script>
 <script src="data.js"></script>
 <script src="delivery.js"></script>
+<script src="ifood.js"></script>
 <script src="store.js"></script>
 <script src="payments.js"></script>
 <script>window.FDT_DEMO = new URLSearchParams(location.search).has("demo")</script>
@@ -106,7 +107,7 @@ function App() {
         announcement={season === 'natal' ? (daysLeft > 0 ? `Faltam ${daysLeft} dias para encerrar as encomendas de Natal (20/12)` : 'Encomendas de Natal encerradas') : 'Encomendas com 48 h de antecedência · entregamos em toda Porto Velho'} />
       <div key={route.name + (route.arg || '')} className="fdt-page" style={{ flex: 1, paddingBottom: mobile ? 76 : 0 }}>{screen}</div>
       <div className="fdt-footer-edge" aria-hidden="true"></div>
-      <AppFooter whatsapp={window.FDT_CONFIG.whatsapp} instagram={window.FDT_CONFIG.instagram} deliveryArea="Entrega em toda Porto Velho · taxa por distância" pickup={'Retirada grátis no ' + window.FDT_ATELIE.nome + ', ' + window.FDT_ATELIE.endereco}
+      <AppFooter whatsapp={window.FDT_CONFIG.whatsapp} instagram={window.FDT_CONFIG.instagram} deliveryArea="Entrega em Porto Velho por motoboy do iFood" pickup={'Retirada grátis no ' + window.FDT_ATELIE.nome + ', ' + window.FDT_ATELIE.endereco}
         links={[{ label: 'Meus pedidos', onClick: () => go('tracking') }, { label: 'Monte sua caixa', onClick: () => go('gift') }, { label: 'Como pedir e entregas', onClick: () => go('info') }, { label: 'Área da confeitaria', onClick: () => { location.href = '../admin/index.html'; } }]} />
       {toast ? (
         <div role="status" style={{ position: 'fixed', left: '50%', bottom: mobile ? 88 : 24, transform: 'translateX(-50%)', zIndex: 60, display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px 12px 18px', borderRadius: 999, background: 'var(--marrom-900)', color: '#fff', boxShadow: 'var(--shadow-lg)', animation: 'fdtToast .35s cubic-bezier(.22,.8,.32,1) both', fontFamily: 'var(--font-sans)', fontSize: 14, maxWidth: 'calc(100vw - 32px)' }}>

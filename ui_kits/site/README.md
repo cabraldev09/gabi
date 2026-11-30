@@ -7,15 +7,16 @@ Rotas
 - Cardápio (`CatalogScreen.jsx`): categorias + calendário (`OrderDateBar.jsx`); avisa quando não dá tempo.
 - Produto (`ProductScreen.jsx`).
 - Monte sua caixa (`GiftBoxScreen.jsx`): "Para presentear" (tag, cartão opcional) ou "Para mim" (sem tag/cartão).
-- Sacola (`CartScreen.jsx`): entrega/retirada, CEP + bairro com taxa, cupom, dia.
+- Sacola (`CartScreen.jsx`): entrega/retirada, CEP + endereço com cotação do iFood na hora, cupom, dia.
 - Seus dados (`CheckoutScreen.jsx`): nome, WhatsApp, e-mail, endereço, pagamento.
 - Confirmação: Pix copia e cola + prévia da mensagem de WhatsApp e do e-mail enviados.
 - Acompanhar / Meus pedidos (`TrackingScreen.jsx`): linha do tempo, mapa do entregador "a caminho"/"chegando", avaliação, cupom de retorno, pedir de novo.
-- Como pedir (`InfoScreen.jsx`): tabela de taxa por bairro + FAQ.
+- Como pedir (`InfoScreen.jsx`): como funciona a entrega por motoboy iFood + FAQ.
 
 Dados
 - `store.js`: produtos, promoções, cupons e pedidos em localStorage, compartilhado com `ui_kits/admin`. Templates das mensagens por status.
-- `delivery.js`: ateliê no Total Ville 2 (Aeroclube); entrega em todos os bairros: R$ 7,00 + R$ 1,90/km, mínimo R$ 12,90. Distâncias estimadas.
+- `delivery.js`: ateliê no Total Ville 2 (Aeroclube), prazos e datas. Sem tabela de bairros: o valor da entrega é a cotação do iFood.
+- `ifood.js`: camada de entrega (`window.FDT_IFOOD`): cotar, pedir motoboy, consultar status, cancelar. Usa o servidor (`server/`) e, sem ele, simula no navegador.
 - `Notifications.jsx`: prévias de WhatsApp, e-mail e linha do tempo.
 
 Movimento: transição entre rotas, revelar ao rolar, cards em cascata, toast "na sacola", pulso no botão de WhatsApp (celular), acordeão no FAQ. Tudo desligado com `prefers-reduced-motion`.

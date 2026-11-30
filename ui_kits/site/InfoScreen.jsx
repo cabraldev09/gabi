@@ -1,14 +1,12 @@
 const { Button: InButton, Icon: InIcon } = window.FlorDeTangerinaDesignSystem_d2b2d4;
 
 function InfoScreen({ go }) {
-  const [q, setQ] = React.useState('');
   const [open, setOpen] = React.useState(0);
-  const list = window.FDT_BAIRROS.filter((b) => b.nome.toLowerCase().includes(q.toLowerCase()));
   const faq = [
     ['Com quanto tempo preciso encomendar?', 'Brownies com 24 h, bolos e sobremesas com 48 h, panetones e docinhos com 72 h. No Natal, as encomendas fecham em 20/12.'],
     ['Como pago?', 'Pix ou cartão de crédito (até 3× sem juros) direto no site. O pedido só entra na agenda depois da confirmação.'],
     ['Posso cancelar ou mudar a data?', 'Até 48 h antes, sem custo. Depois disso o bolo já está em produção e não conseguimos devolver o valor, mas dá para trocar o endereço.'],
-    ['Como funciona a entrega?', 'O bolo vai refrigerado e preso na base. Você recebe aviso no WhatsApp e no e-mail quando sai e quando estiver chegando.'],
+    ['Como funciona a entrega?', 'O bolo vai refrigerado e preso na base. Você recebe aviso no WhatsApp e no e-mail quando o motoboy do iFood sai e quando estiver chegando.'],
     ['Tem opção sem lactose ou sem glúten?', 'Alguns sabores sim. Escreva nas observações do pedido e a gente confirma antes de produzir.'],
   ];
   return (
@@ -19,17 +17,14 @@ function InfoScreen({ go }) {
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 40, alignItems: 'start' }}>
         <section className="fdt-reveal" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <h2 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 30, color: 'var(--text-strong)' }}>Taxa de entrega por bairro</h2>
-          <p style={{ margin: 0, fontSize: 15 }}>Saímos do {window.FDT_ATELIE.nome}, no Aeroclube. A taxa segue a distância: R$ 7,00 de saída + R$ 1,90 por km, mínimo R$ 12,90.</p>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Procure seu bairro" style={ctInput} />
-          <div style={{ maxHeight: 360, overflow: 'auto', border: '1px solid var(--border-soft)', borderRadius: 'var(--radius-md)', background: 'var(--surface-card)' }}>
-            {list.map((b) => (
-              <div key={b.nome} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 14px', borderBottom: '1px solid var(--border-soft)', fontSize: 15 }}>
-                <span>{b.nome} <span style={{ color: 'var(--text-muted)', fontSize: 13 }}>· {b.km} km</span></span><b style={{ color: 'var(--text-price)' }}>{window.FDT_brl(window.FDT_FEE(b.km))}</b>
-              </div>
-            ))}
-            {!list.length ? <div style={{ padding: 14, fontSize: 14 }}>Não achou? A gente entrega em toda Porto Velho: escolha o bairro mais próximo e ajustamos na confirmação.</div> : null}
-          </div>
+          <h2 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 30, color: 'var(--text-strong)' }}>Como funciona a entrega</h2>
+          <p style={{ margin: 0, fontSize: 15 }}>A entrega é feita por motoboy do iFood, saindo do {window.FDT_ATELIE.nome}, no Aeroclube. Na sacola você informa o CEP e o endereço, e o iFood devolve na hora o valor e o tempo estimado para chegar. Esse valor é o que você paga, sem tabela de bairro.</p>
+          {[['map-pin', 'Informe CEP e endereço', 'O iFood confirma se atende o seu endereço antes de você fechar o pedido.'], ['clock', 'Veja o valor e o tempo', 'O preço e a janela de chegada aparecem na sacola.'], ['truck', 'Acompanhe pelo site', 'Quando o motoboy sai, você recebe aviso e vê o trajeto em Acompanhar pedido.'], ['gift', 'Quer evitar a taxa?', 'Retire grátis no ateliê, no dia combinado.']].map(([ic, t, d]) => (
+            <div key={t} style={{ display: 'flex', gap: 14, alignItems: 'flex-start', padding: '14px 16px', border: '1px solid var(--border-soft)', borderRadius: 'var(--radius-md)', background: 'var(--surface-card)' }}>
+              <span style={{ color: 'var(--magenta-500)', display: 'flex', paddingTop: 2 }}><InIcon name={ic} size={20} /></span>
+              <div><b style={{ color: 'var(--text-strong)' }}>{t}</b><div style={{ fontSize: 14.5 }}>{d}</div></div>
+            </div>
+          ))}
         </section>
         <section className="fdt-reveal" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <h2 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 30, color: 'var(--text-strong)' }}>Perguntas frequentes</h2>

@@ -2,7 +2,7 @@ const { Button: CkButton, OptionChips: CkChips, Icon: CkIcon, Logo: CkLogo } = w
 
 function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
   const brl = window.FDT_brl;
-  const [f, setF] = React.useState({ name: '', cpf: '', whatsapp: '', email: '', address: '', notes: '', pay: 'Pix', split: false, optin: true, cc: '', ccName: '', ccExp: '', ccCvv: '', inst: 1 });
+  const [f, setF] = React.useState({ name: '', cpf: '', whatsapp: '', email: '', complement: '', notes: '', pay: 'Pix', split: false, optin: true, cc: '', ccName: '', ccExp: '', ccCvv: '', inst: 1 });
   const [paying, setPaying] = React.useState(false);
   const P = window.FDT_PAY;
   const isCard = f.pay === 'Cartão de crédito';
@@ -15,7 +15,7 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
   const cpfValid = (v) => { const n = v.replace(/\D/g, ''); if (n.length !== 11 || /^(\d)\1+$/.test(n)) return false; const dv = (len) => { let s = 0; for (let i = 0; i < len; i++) s += +n[i] * (len + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; }; return dv(9) === +n[9] && dv(10) === +n[10]; };
   const cpfOk = cpfValid(f.cpf);
   const phone = (v) => v.replace(/\D/g, '').slice(0, 11).replace(/^(\d{2})(\d)/, '($1) $2').replace(/(\d{5})(\d{1,4})$/, '$1-$2');
-  const valid = f.name.trim().length > 2 && cpfOk && f.whatsapp.replace(/\D/g, '').length >= 10 && /.+@.+\..+/.test(f.email) && (checkout.mode !== 'Entrega' || f.address.trim().length > 4) && ccOk;
+  const valid = f.name.trim().length > 2 && cpfOk && f.whatsapp.replace(/\D/g, '').length >= 10 && /.+@.+\..+/.test(f.email) && ccOk;
   const recheck = checkout.coupon ? window.FDT_STORE.applyCoupon(checkout.coupon, checkout.subtotal, checkout.fee, { cpf: f.cpf, whatsapp: f.whatsapp }) : null;
   const lost = recheck && !recheck.ok;
   const discount = lost ? 0 : checkout.discount;
@@ -28,7 +28,7 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
   const placeNow = () => {
     const code = window.FDT_STORE.newCode();
     const gift = cart.find((i) => i.gift) ? cart.find((i) => i.gift).gift : null;
-    const order = { code, createdAt: new Date().toISOString().slice(0, 16), customer: { name: f.name, cpf: f.cpf, whatsapp: f.whatsapp, email: f.email }, items: cart.map(({ name, size, flavor, price, qty }) => ({ name, size, flavor, price, qty })), mode: checkout.mode, bairro: checkout.bairro, address: f.address, fee: checkout.fee, discount, coupon: lost ? '' : checkout.coupon, total, deposit: split ? dueNow : null, date: fmtDay(date), pay: f.pay, payment: { gateway: P.provider, method: isCard ? 'CREDIT_CARD' : 'PIX', installments: isCard ? f.inst : 1, brand: isCard ? ccBrand : '', last4: isCard ? f.cc.replace(/\D/g, '').slice(-4) : '', fee: P.fee(total, isCard ? 'card' : 'pix', f.inst), status: isCard ? 'CONFIRMED' : 'PENDING' }, notes: f.notes, status: isCard ? 'confirmado' : 'recebido', gift, deliveryCode: String(Math.floor(1000 + Math.random() * 9000)) };
+    const order = { code, createdAt: new Date().toISOString().slice(0, 16), customer: { name: f.name, cpf: f.cpf, whatsapp: f.whatsapp, email: f.email }, items: cart.map(({ name, size, flavor, price, qty }) => ({ name, size, flavor, price, qty })), mode: checkout.mode, cep: checkout.cep, address: checkout.mode === 'Entrega' ? checkout.address + (f.complement.trim() ? ' · ' + f.complement.trim() : '') : '', delivery: checkout.mode === 'Entrega' && checkout.delivery ? { provider: 'iFood', quoteId: checkout.delivery.quoteId, km: checkout.delivery.km, eta: checkout.delivery.eta, quote: { original: checkout.delivery.original, discount: checkout.delivery.discount, final: checkout.delivery.final, eta: checkout.delivery.eta, km: checkout.delivery.km } } : null, fee: checkout.fee, discount, coupon: lost ? '' : checkout.coupon, total, deposit: split ? dueNow : null, date: fmtDay(date), pay: f.pay, payment: { gateway: P.provider, method: isCard ? 'CREDIT_CARD' : 'PIX', installments: isCard ? f.inst : 1, brand: isCard ? ccBrand : '', last4: isCard ? f.cc.replace(/\D/g, '').slice(-4) : '', fee: P.fee(total, isCard ? 'card' : 'pix', f.inst), status: isCard ? 'CONFIRMED' : 'PENDING' }, notes: f.notes, status: isCard ? 'confirmado' : 'recebido', gift, deliveryCode: String(Math.floor(1000 + Math.random() * 9000)) };
     window.FDT_STORE.save((s) => ({ ...s, orders: [order, ...s.orders], coupons: order.coupon ? s.coupons.map((x) => x.code === order.coupon ? { ...x, used: (x.used || 0) + 1 } : x) : s.coupons }));
     onPlaced(order);
   };
@@ -49,7 +49,7 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
             {field('whatsapp', 'WhatsApp', { placeholder: '(69) 99999-0000', inputMode: 'tel' })}
             {field('email', 'E-mail', { placeholder: 'voce@email.com', type: 'email' })}
           </div>
-          {checkout.mode === 'Entrega' ? field('address', `Endereço em ${checkout.bairro}`, { placeholder: 'Rua, número, complemento, ponto de referência' }) : null}
+          {checkout.mode === 'Entrega' ? <><div style={{ fontSize: 15, padding: '12px 14px', borderRadius: 'var(--radius-md)', background: 'var(--surface-card)', border: '1px solid var(--border-soft)' }}><b style={{ color: 'var(--text-strong)' }}>Entrega em</b><br />{checkout.address} · CEP {checkout.cep}<br /><button type="button" onClick={() => go('cart')} style={{ border: 'none', background: 'none', padding: 0, color: 'var(--magenta-500)', fontWeight: 700, fontSize: 13, textDecoration: 'underline', cursor: 'pointer' }}>Mudar endereço</button></div>{field('complement', 'Complemento ou ponto de referência (opcional)', { placeholder: 'Ex.: casa azul, portão preto' })}</> : null}
           {canSplit ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <span style={ctLabel}>Encomenda grande</span>
@@ -80,7 +80,7 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
         <aside style={{ background: 'var(--surface-card)', border: '1px solid var(--border-soft)', borderRadius: 'var(--radius-lg)', padding: 24, display: 'flex', flexDirection: 'column', gap: 12, boxShadow: 'var(--shadow-sm)' }}>
           <span style={ctLabel}>Resumo</span>
           {cart.map((i, k) => <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, gap: 12 }}><span>{i.qty}× {i.name}{i.size ? ' · ' + i.size : ''}</span><span>{brl(i.price * i.qty)}</span></div>)}
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}><span>{checkout.mode === 'Entrega' ? 'Entrega · ' + checkout.bairro : 'Retirada'}</span><span>{checkout.fee ? brl(checkout.fee) : 'grátis'}</span></div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}><span>{checkout.mode === 'Entrega' ? 'Entrega (motoboy iFood)' : 'Retirada'}</span><span>{checkout.fee ? brl(checkout.fee) : 'grátis'}</span></div>
           {lost ? <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--magenta-700)', background: 'var(--magenta-50)', padding: '8px 10px', borderRadius: 10 }}>Cupom {checkout.coupon} removido: {recheck.msg.toLowerCase()}</div> : null}
           {discount ? <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: 'var(--oliva-700)', fontWeight: 700 }}><span>Cupom {checkout.coupon}</span><span>− {brl(discount)}</span></div> : null}
           <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 20, color: 'var(--text-price)', paddingTop: 10, borderTop: '1px solid var(--border-soft)' }}><span>Total</span><span>{brl(total)}</span></div>

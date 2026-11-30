@@ -60,7 +60,7 @@ function AdminOrders({ store }) {
             <tbody>
               {list.map((x) => (
                 <tr key={x.code} onClick={() => setSel(x.code)} style={{ cursor: 'pointer', background: x.code === sel ? 'var(--magenta-50)' : 'transparent' }}>
-                  <td style={ad.td}><b>{x.code}</b><div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{x.mode === 'Entrega' ? x.bairro : 'Retirada'}</div></td>
+                  <td style={ad.td}><b>{x.code}</b><div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{x.mode === 'Entrega' ? window.FDT_WHERE(x) : 'Retirada'}</div></td>
                   <td style={ad.td}>{x.customer.name}</td><td style={ad.td}>{x.date}</td>
                   <td style={ad.td}><span style={{ fontSize: 12, fontWeight: 800, color: x.status === 'entregue' ? 'var(--oliva-700)' : 'var(--magenta-700)' }}>{window.FDT_STORE.statusesFor(x).find((s) => s.id === x.status).label}</span></td>
                 </tr>
@@ -253,7 +253,7 @@ function AdminMessages({ store }) {
   const S = window.FDT_STORE;
   const [sel, setSel] = React.useState('recebido');
   const [mode, setMode] = React.useState('Entrega');
-  const sample = { code: 'FT-1050', customer: { name: 'Mariana Lopes', email: 'mari@email.com', whatsapp: '(69) 99231-4410' }, items: [{ name: 'Bolo Flor de Tangerina', size: 'M', qty: 1, price: 139 }, { name: 'Caixa de Brownies', size: '6 un', qty: 1, price: 54 }], total: 215.9, date: 'Sex, 19/12', mode, bairro: 'Embratel', track: { eta: 12 }, deliveryCode: '4821' };
+  const sample = { code: 'FT-1050', customer: { name: 'Mariana Lopes', email: 'mari@email.com', whatsapp: '(69) 99231-4410' }, items: [{ name: 'Bolo Flor de Tangerina', size: 'M', qty: 1, price: 139 }, { name: 'Caixa de Brownies', size: '6 un', qty: 1, price: 54 }], total: 215.9, date: 'Sex, 19/12', mode, address: 'Rua das Flores, 120', track: { eta: 12 }, deliveryCode: '4821' };
   const T = { ...S.DEFAULT_TEMPLATES, ...(store.templates || {}) };
   const [drafts, setDrafts] = React.useState({});
   const saved = T[sel];

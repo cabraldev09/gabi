@@ -1,6 +1,7 @@
 const { Button: IfButton, Icon: IfIcon } = window.FlorDeTangerinaDesignSystem_d2b2d4;
 
-// Entrega Fácil iFood (módulo Shipping da Merchant API) para pedidos do site. Simulado aqui; ver docs/entregas-ifood.md.
+// Entrega Fácil iFood (módulo Shipping da Merchant API) para pedidos do site.
+// Cotação, pedido, status e cancelamento passam por window.FDT_IFOOD (ui_kits/site/ifood.js -> server/). Ver docs/entregas-ifood.md.
 const IF_STEPS = [
   { id: 'REQUESTED', label: 'Solicitado', hint: 'iFood procurando motoboy' },
   { id: 'ASSIGN_DRIVER', label: 'Motoboy aceitou', hint: 'a caminho do ateliê' },
@@ -10,9 +11,8 @@ const IF_STEPS = [
   { id: 'CONCLUDED', label: 'Entregue', hint: '' },
 ];
 const IF_TO_ORDER = { DISPATCHED: 'a_caminho', ARRIVED_AT_DESTINATION: 'chegando', CONCLUDED: 'entregue' };
-const IF_DRIVERS = [{ name: 'Carlos M.', plate: 'NDR-4G21', vehicle: 'Moto · Honda CG', rating: 4.9 }, { name: 'Aline S.', plate: 'OHT-7B03', vehicle: 'Moto · Yamaha Factor', rating: 4.8 }, { name: 'Rafael P.', plate: 'NEB-2J88', vehicle: 'Moto · Honda Biz', rating: 4.95 }];
-const ifKm = (o) => ((window.FDT_BAIRROS.find((b) => b.nome === o.bairro) || { km: 6 }).km);
-const ifQuote = (o) => { const km = ifKm(o); const original = Math.round((7.5 + km * 1.35) * 100) / 100; const discount = km <= 4 ? 2 : 0; return { original, discount, final: Math.round((original - discount) * 100) / 100, eta: [Math.round(km * 2.4 + 12), Math.round(km * 2.4 + 22)], km }; };
+const ifKm = (o) => (o.delivery && o.delivery.km) || 6;
+const ifLegacyQuote = (o) => { const km = ifKm(o); const original = Math.round((7.5 + km * 1.35) * 100) / 100; const discount = km <= 4 ? 2 : 0; return { original, discount, final: Math.round((original - discount) * 100) / 100, eta: [Math.round(km * 2.4 + 12), Math.round(km * 2.4 + 22)], km }; };
 const ifUpdate = (code, fn) => window.FDT_STORE.save((s) => ({ ...s, orders: s.orders.map((o) => (o.code === code ? fn(o) : o)) }));
 const ifEvent = (o, code, extra = {}) => ({ ...o, ifood: { ...o.ifood, status: code, events: [{ code, at: new Date().toTimeString().slice(0, 5) }, ...((o.ifood && o.ifood.events) || [])], ...extra } });
 
@@ -30,33 +30,35 @@ function IfoodTimeline({ status }) {
   );
 }
 
-function IfoodOrder({ o, auto }) {
-  const [quote, setQuote] = React.useState(o.ifood && o.ifood.quote ? o.ifood.quote : null);
+function IfoodOrder({ o }) {
+  const [quote, setQuote] = React.useState(o.ifood && o.ifood.quote ? o.ifood.quote : (o.delivery && o.delivery.quote) || null);
   const [loading, setLoading] = React.useState(false);
   const st = o.ifood && o.ifood.status;
   const active = st && st !== 'CONCLUDED' && st !== 'CANCELLED';
-  const doQuote = () => { setLoading(true); setTimeout(() => { setQuote(ifQuote(o)); setLoading(false); }, 700); };
-  const request = () => window.confirmSave({ title: 'Pedir motoboy iFood para ' + o.code + '?', changes: ['Coleta: ateliê (' + window.FDT_ATELIE.nome + ')', 'Entrega: ' + (o.address || '') + ' · ' + o.bairro, 'Custo do serviço: ' + window.FDT_brl(quote.final) + (quote.discount ? ' (com ' + window.FDT_brl(quote.discount) + ' de desconto)' : ''), 'Chega em ' + quote.eta[0] + '–' + quote.eta[1] + ' min'], confirm: 'Pedir motoboy', saved: 'Motoboy solicitado ao iFood' }, () => ifUpdate(o.code, (x) => ifEvent({ ...x, ifood: { quote, events: [] } }, 'REQUESTED', { requestedAt: Date.now() })));
-  const cancel = () => window.confirmSave({ title: 'Cancelar o pedido de motoboy?', text: 'Só é possível antes de um entregador aceitar.', confirm: 'Cancelar solicitação', tone: 'danger', saved: 'Solicitação cancelada' }, () => ifUpdate(o.code, (x) => ifEvent(x, 'CANCELLED')));
+  const doQuote = async () => { setLoading(true); const q = o.cep ? await window.FDT_IFOOD.quote({ cep: o.cep, address: o.address }) : { available: true, ...ifLegacyQuote(o) }; setLoading(false); if (q.available) setQuote(q); else window.alert(q.reason || 'O iFood não atende esse endereço.'); };
+  const request = () => window.confirmSave({ title: 'Pedir motoboy iFood para ' + o.code + '?', changes: ['Coleta: ateliê (' + window.FDT_ATELIE.nome + ')', 'Entrega: ' + (window.FDT_WHERE(o) || ''), 'Custo do serviço: ' + window.FDT_brl(quote.final) + (quote.discount ? ' (com ' + window.FDT_brl(quote.discount) + ' de desconto)' : ''), 'Chega em ' + quote.eta[0] + '–' + quote.eta[1] + ' min'], confirm: 'Pedir motoboy', saved: 'Motoboy solicitado ao iFood' }, async () => { await window.FDT_IFOOD.request({ ...o, delivery: { ...(o.delivery || {}), quote, quoteId: quote.quoteId || (o.delivery && o.delivery.quoteId) } }); ifUpdate(o.code, (x) => ifEvent({ ...x, ifood: { quote, events: [] } }, 'REQUESTED', { requestedAt: Date.now() })); });
+  const cancel = () => window.confirmSave({ title: 'Cancelar o pedido de motoboy?', text: 'Só é possível antes de um entregador aceitar.', confirm: 'Cancelar solicitação', tone: 'danger', saved: 'Solicitação cancelada' }, async () => { await window.FDT_IFOOD.cancel(o.code).catch(() => null); ifUpdate(o.code, (x) => ifEvent(x, 'CANCELLED')); });
   React.useEffect(() => {
-    if (!auto || !active) return;
-    const t = setTimeout(() => {
-      const idx = IF_STEPS.findIndex((s) => s.id === st);
-      const next = IF_STEPS[idx + 1];
-      if (!next) return;
+    if (!active) return;
+    let alive = true;
+    const tick = async () => {
+      const d = await window.FDT_IFOOD.status(o.code).catch(() => null);
+      if (!alive || !d || d.status === st) return;
       ifUpdate(o.code, (x) => {
-        let y = ifEvent(x, next.id, next.id === 'ASSIGN_DRIVER' ? { driver: IF_DRIVERS[parseInt(o.code.replace(/\D/g, ''), 10) % 3], pickupCode: String(1000 + (parseInt(o.code.replace(/\D/g, ''), 10) * 37) % 9000) } : {});
-        if (IF_TO_ORDER[next.id]) { const km = ifKm(o); y = { ...y, status: IF_TO_ORDER[next.id], track: next.id === 'DISPATCHED' ? { km, eta: Math.round(km * 2.4 + 4), progress: .1 } : next.id === 'ARRIVED_AT_DESTINATION' ? { km: .2, eta: 1, progress: .96 } : y.track }; }
+        let y = ifEvent(x, d.status, { driver: d.driver || (x.ifood && x.ifood.driver), pickupCode: d.pickupCode || (x.ifood && x.ifood.pickupCode) });
+        if (IF_TO_ORDER[d.status]) { const km = ifKm(o); y = { ...y, status: IF_TO_ORDER[d.status], track: d.status === 'DISPATCHED' ? { km, eta: Math.round(km * 2.4 + 4), progress: .1 } : d.status === 'ARRIVED_AT_DESTINATION' ? { km: .2, eta: 1, progress: .96 } : y.track }; }
         return y;
       });
-    }, 4200);
-    return () => clearTimeout(t);
-  }, [st, auto]);
+    };
+    tick();
+    const t = setInterval(tick, 3000);
+    return () => { alive = false; clearInterval(t); };
+  }, [st, active, o.code]);
   const d = o.ifood && o.ifood.driver;
   return (
     <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 12, borderLeft: active ? '4px solid #EA1D2C' : undefined }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2, lineHeight: 1.4 }}><b style={{ fontSize: 16, color: 'var(--text-strong)' }}>{o.code} · {o.customer.name}</b><div style={{ fontSize: 13.5 }}>{o.address || 'Endereço na confirmação'} · {o.bairro} · <span style={{ whiteSpace: 'nowrap' }}>{ifKm(o)} km</span></div><div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>{o.items.map((i) => i.qty + '× ' + i.name).join(', ')} · {o.date}</div></div>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2, lineHeight: 1.4 }}><b style={{ fontSize: 16, color: 'var(--text-strong)' }}>{o.code} · {o.customer.name}</b><div style={{ fontSize: 13.5 }}>{window.FDT_WHERE(o) || 'Endereço na confirmação'} · <span style={{ whiteSpace: 'nowrap' }}>{ifKm(o)} km</span></div><div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>{o.items.map((i) => i.qty + '× ' + i.name).join(', ')} · {o.date}</div></div>
         {st === 'CONCLUDED' ? <span style={{ alignSelf: 'flex-start', fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: 'var(--oliva-100)', color: 'var(--oliva-700)' }}>Entregue pelo iFood</span> : st === 'CANCELLED' ? <span style={{ alignSelf: 'flex-start', fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: 'var(--creme-200)', color: 'var(--text-muted)' }}>Cancelado</span> : null}
       </div>
       {active || st === 'CONCLUDED' ? (<>
@@ -90,13 +92,14 @@ function IfoodOrder({ o, auto }) {
 }
 
 function AdminIfood({ store }) {
-  const [auto, setAuto] = React.useState(true);
-  const [env, setEnv] = React.useState('Homologação');
-  const [cover, setCover] = React.useState('');
+  const [modeLabel, setModeLabel] = React.useState('…');
+  React.useEffect(() => { window.FDT_IFOOD.ready.then(() => setModeLabel(window.FDT_IFOOD.label)); }, []);
+  const [cep, setCep] = React.useState('');
+  const [addr, setAddr] = React.useState('');
+  const [cov, setCov] = React.useState(null);
   const list = store.orders.filter((o) => o.mode === 'Entrega' && (['confirmado', 'producao', 'pronto'].includes(o.status) || o.ifood));
   const live = list.filter((o) => o.ifood && !['CONCLUDED', 'CANCELLED'].includes(o.ifood.status));
   const spent = list.filter((o) => o.ifood && o.ifood.status === 'CONCLUDED').reduce((s, o) => s + o.ifood.quote.final, 0);
-  const b = window.FDT_BAIRROS.find((x) => x.nome === cover);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
@@ -104,21 +107,25 @@ function AdminIfood({ store }) {
           <span style={{ width: 46, height: 46, borderRadius: 14, background: '#EA1D2C', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 900, fontSize: 15, letterSpacing: '-.02em' }}>iFood</span>
           <div><h1 style={ad.h1}>Motoboy iFood</h1><span style={{ fontSize: 14, color: 'var(--text-muted)' }}>Entrega Fácil: motoboy do iFood para os pedidos do seu site.</span></div>
         </div>
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}><IntegStatus id="ifood" label="iFood" /><label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, fontWeight: 700, color: 'var(--text-muted)' }}><Toggle label="Simular eventos" on={auto} onChange={setAuto} />Simular</label></div>
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}><IntegStatus id="ifood" label="iFood" /><span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-muted)' }}>Modo: {modeLabel}</span></div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 14 }}>
         {[['Para enviar', list.filter((o) => !o.ifood || o.ifood.status === 'CANCELLED').length], ['Em rota', live.length], ['Entregues pelo iFood', list.filter((o) => o.ifood && o.ifood.status === 'CONCLUDED').length], ['Custo com motoboy', window.FDT_brl(spent)]].map(([l, v]) => <div key={l} style={{ ...ad.card }}><span style={ad.label}>{l}</span><b style={{ display: 'block', fontSize: 26, fontWeight: 800, color: 'var(--text-strong)', fontVariantNumeric: 'tabular-nums' }}>{v}</b></div>)}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 16, alignItems: 'start' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
-          {list.length ? list.map((o) => <IfoodOrder key={o.code} o={o} auto={auto} />) : <div style={{ ...ad.card, fontSize: 14 }}>Nenhum pedido de entrega pronto para enviar.</div>}
+          {list.length ? list.map((o) => <IfoodOrder key={o.code} o={o} />) : <div style={{ ...ad.card, fontSize: 14 }}>Nenhum pedido de entrega pronto para enviar.</div>}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <b style={{ color: 'var(--text-strong)' }}>Cobertura</b>
             <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Antes de pedir, o iFood confirma se atende o endereço e devolve preço e janela de tempo.</span>
-            <select style={ad.input} value={cover} onChange={(e) => setCover(e.target.value)}><option value="">Testar um bairro…</option>{window.FDT_BAIRROS.map((x) => <option key={x.nome}>{x.nome}</option>)}</select>
-            {b ? (() => { const q = ifQuote({ bairro: b.nome }); return <div className="fdt-pop" style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}><span style={{ color: 'var(--oliva-700)', fontWeight: 800 }}>✓ Atendido pelo iFood</span><span>Serviço {window.FDT_brl(q.final)} · {q.eta[0]}–{q.eta[1]} min</span><span style={{ color: 'var(--text-muted)' }}>Você cobra da cliente {window.FDT_brl(window.FDT_FEE(b.km))} · {window.FDT_FEE(b.km) >= q.final ? 'sobra ' + window.FDT_brl(window.FDT_FEE(b.km) - q.final) : 'falta ' + window.FDT_brl(q.final - window.FDT_FEE(b.km))}</span></div>; })() : null}
+            <input style={ad.input} value={cep} onChange={(e) => setCep(e.target.value.replace(/\D/g, '').slice(0, 8).replace(/^(\d{5})(\d)/, '$1-$2'))} placeholder="CEP" inputMode="numeric" />
+            <input style={ad.input} value={addr} onChange={(e) => setAddr(e.target.value)} placeholder="Rua e número" />
+            <IfButton variant="secondary" icon="search" onClick={async () => setCov(await window.FDT_IFOOD.quote({ cep, address: addr }))}>Consultar cobertura</IfButton>
+            {cov ? (cov.available
+              ? <div className="fdt-pop" style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}><span style={{ color: 'var(--oliva-700)', fontWeight: 800 }}>✓ Atendido pelo iFood</span><span>Serviço {window.FDT_brl(cov.final)} · {cov.eta[0]}–{cov.eta[1]} min</span><span style={{ color: 'var(--text-muted)' }}>A cliente paga esse mesmo valor na sacola.</span></div>
+              : <span style={{ fontSize: 14, color: 'var(--magenta-700)', fontWeight: 700 }}>{cov.reason}</span>) : null}
           </div>
         </div>
       </div>
