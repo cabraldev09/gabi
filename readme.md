@@ -42,6 +42,9 @@ Adições intencionais (não pedidas no briefing): **Icon** (ícones embutidos, 
 - `ui_kits/embalagem/index.html`: kit de embalagem (selos, adesivos, lacres, cake boards, etiqueta, tag) com medidas.
 - `ui_kits/embalagem/grafica.html` + `assets/print/`: arquivos SVG para gráfica (mm, sangria 3 mm, faca CutContour, camadas) e `LEIA-ME.md` com CMYK/Pantone, materiais e tiragens.
 - `docs/pagamentos-efi.md`: integração de Pix e cartão (Efí Bank).
+- `docs/banco-de-dados.md`: banco SQLite (tabelas, migrações, como os dados chegam).
+- `docs/whatsapp.md`: automação de WhatsApp (regras, fila, modelos da Meta, como conectar).
+- Agenda: no admin, aba **Agenda** (dias que atende, limite de pedidos por dia, períodos fechados); o site respeita.
 - `docs/entregas-ifood.md`: motoboy iFood (Entrega Fácil) para pedidos do site.
 
 ---

@@ -20,16 +20,17 @@ function OrderDateBar({ date, setDate }) {
       </div>
       <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
         {days.map((d) => {
-          const closed = d.getDay() === 0 || d.getDay() === 1;
+          const ag = window.FDT_AGENDA.state(d);
+          const closed = !ag.available;
           const on = sameDay(d, date);
           return (
-            <button key={d.toISOString()} disabled={closed} onClick={() => setDate(on ? null : d)}
+            <button key={d.toISOString()} disabled={closed} title={ag.note || (closed ? (ag.open ? 'Sem vagas neste dia' : 'Não atendemos neste dia') : undefined)} onClick={() => setDate(on ? null : d)}
               style={{ flex: 'none', width: 58, height: 64, borderRadius: 14, cursor: closed ? 'not-allowed' : 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2,
                 border: on ? '1.5px solid var(--magenta-500)' : '1px solid var(--border-soft)', background: on ? 'var(--magenta-500)' : closed ? 'var(--creme-200)' : 'var(--surface-page)',
                 color: on ? '#fff' : closed ? 'var(--text-muted)' : 'var(--text-strong)', fontFamily: 'var(--font-sans)' }}>
               <span style={{ fontSize: 11, fontWeight: 700 }}>{WEEK[d.getDay()]}</span>
               <span style={{ fontSize: 19, fontWeight: 800 }}>{d.getDate()}</span>
-              {closed ? <span style={{ fontSize: 9, fontWeight: 700 }}>fechado</span> : null}
+              {closed ? <span style={{ fontSize: 9, fontWeight: 700 }}>{ag.open ? 'lotado' : 'fechado'}</span> : null}
             </button>
           );
         })}

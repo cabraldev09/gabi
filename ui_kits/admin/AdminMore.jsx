@@ -64,8 +64,10 @@ function AdminOverview({ store, go }) {
   const orders = store.orders;
   const paidO = orders.filter((o) => o.status !== 'recebido');
   const total = paidO.reduce((s, o) => s + o.total, 0);
-  const days = ['Qua', 'Qui', 'Sex', 'Sáb', 'Dom', 'Seg', 'Ter'];
-  const vals = [420, 610, 380, 890, 0, 290, Math.round(total)];
+  const dayList = Array.from({ length: 7 }, (_, i) => { const d = new Date(window.FDT_TODAY); d.setDate(d.getDate() - (6 - i)); return d; });
+  const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const days = dayList.map((d) => ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][d.getDay()]);
+  const vals = dayList.map((d) => paidO.filter((o) => (o.createdAt || '').slice(0, 10) === iso(d)).reduce((s2, o) => s2 + o.total, 0));
   const max = Math.max(...vals, 1);
   const byStatus = S.STATUS.map((st) => ({ ...st, n: orders.filter((o) => o.status === st.id).length }));
   const top = Object.entries(orders.flatMap((o) => o.items).reduce((m, i) => ({ ...m, [i.name]: (m[i.name] || 0) + i.qty }), {})).sort((a, b) => b[1] - a[1]).slice(0, 4);
@@ -91,10 +93,10 @@ function AdminOverview({ store, go }) {
         </div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 14 }}>
-        {kpi('Faturamento', window.FDT_brl(total), '+18% vs semana passada')}
+        {kpi('Faturamento', window.FDT_brl(total), paidO.length + ' pedido(s) pagos')}
         {kpi('Pedidos', orders.length, orders.filter((o) => o.status !== 'entregue').length + ' em aberto')}
         {kpi('Ticket médio', window.FDT_brl(paidO.length ? total / paidO.length : 0))}
-        {kpi('Entregas hoje', orders.filter((o) => o.mode === 'Entrega' && ['pronto', 'a_caminho', 'chegando'].includes(o.status)).length)}
+        {kpi('Entregas em andamento', orders.filter((o) => o.mode === 'Entrega' && ['pronto', 'a_caminho', 'chegando'].includes(o.status)).length)}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 16, alignItems: 'start' }}>
         <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 14 }}>

@@ -4,7 +4,7 @@ import { Button } from '../core/Button.jsx';
 import { OptionChips } from '../core/OptionChips.jsx';
 import { Logo } from '../brand/Logo.jsx';
 
-export const formatBRL = (n) => 'R$ ' + Number(n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+export const formatBRL = (n) => 'R$\u00a0' + Number(n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
 export function ProductPhoto({ src, alt = '', ratio = '4 / 3', radius = 'var(--radius-md)', label = 'foto do produto' }) {
   if (src) return <img src={src} alt={alt} style={{ display: 'block', width: '100%', aspectRatio: ratio, objectFit: 'cover', borderRadius: radius }} />;

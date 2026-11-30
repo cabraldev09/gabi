@@ -1307,7 +1307,7 @@ Object.assign(__ds_scope, { PackageLabel });
 
 // components/product/ProductCard.jsx
 try { (() => {
-const formatBRL = n => 'R$ ' + Number(n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const formatBRL = n => 'R$\u00a0' + Number(n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 function ProductPhoto({
   src,
   alt = '',

@@ -1,6 +1,9 @@
 {
   "name": "flor-de-tangerina",
   "private": true,
-  "scripts": { "start": "node server/index.js" },
-  "engines": { "node": ">=18" }
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test server/test/automation.test.js"
+  },
+  "engines": { "node": ">=22.13" }
 }

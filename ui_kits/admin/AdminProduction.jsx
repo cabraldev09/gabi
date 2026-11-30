@@ -6,10 +6,13 @@ function orderCost(o, store) {
   const use = S.consumption([o], store);
   const ing = Object.entries(use).reduce((s, [id, q]) => { const i = store.ingredients.find((x) => x.id === id); return s + (i ? q * (i.cost || 0) : 0); }, 0);
   const linked = o.items.every((it) => { const p = S.productOfItem(it, store); return p && (store.recipes || {})[p.id]; });
-  const moto = o.ifood && o.ifood.quote && o.ifood.status !== 'CANCELLED' ? o.ifood.quote.final : 0;
+  // custo do motoboy: o valor real do iFood se já foi pedido; senão a estimativa (a cliente paga a cotação do iFood como taxa de entrega)
+  const reqd = o.ifood && o.ifood.quote && o.ifood.status !== 'CANCELLED';
+  const moto = o.mode !== 'Entrega' ? 0 : reqd ? o.ifood.quote.final : ((o.delivery && o.delivery.quote && o.delivery.quote.final) || o.fee || 0);
+  const motoEst = o.mode === 'Entrega' && !reqd && moto > 0;
   const pay = o.payment ? P.fee(o.total, o.payment.method === 'PIX' ? 'pix' : 'card', o.payment.installments || 1) : P.fee(o.total, 'pix', 1);
   const cost = ing + moto + pay;
-  return { ing, moto, pay, cost, profit: o.total - cost, margin: o.total ? (o.total - cost) / o.total : 0, linked };
+  return { ing, moto, motoEst, pay, cost, profit: o.total - cost, margin: o.total ? (o.total - cost) / o.total : 0, linked };
 }
 window.FDT_orderCost = orderCost;
 
@@ -41,8 +44,10 @@ function ProductionSheet({ o, store, onClose }) {
 function AdminProduction({ store }) {
   const S = window.FDT_STORE;
   const today = window.FDT_TODAY;
-  const [start, setStart] = React.useState(() => { const d = new Date(today); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; });
-  const [sel, setSel] = React.useState(pdKey(today));
+  // abre no primeiro dia (a partir de hoje) que tem pedido em aberto; sem pedido, abre hoje
+  const firstBusy = React.useMemo(() => { for (let i = 0; i < 30; i++) { const d = new Date(today); d.setDate(d.getDate() + i); const k = pdKey(d); if (store.orders.some((o) => o.status !== 'entregue' && (o.date || '').includes(k))) return d; } return today; }, []);
+  const [start, setStart] = React.useState(() => { const d = new Date(firstBusy); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; });
+  const [sel, setSel] = React.useState(pdKey(firstBusy));
   const [sheet, setSheet] = React.useState(null);
   const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
   const open = store.orders.filter((o) => o.status !== 'entregue');
@@ -62,7 +67,7 @@ function AdminProduction({ store }) {
         <div style={{ display: 'flex', gap: 6 }}><PdButton size="sm" variant="secondary" onClick={() => shift(-7)}>← Semana</PdButton><PdButton size="sm" variant="secondary" onClick={() => shift(7)}>Semana →</PdButton></div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0,1fr))', gap: 6 }}>
-        {days.map((d) => { const k = pdKey(d); const n = byDay(k).length; const on = k === sel; const closed = d.getDay() === 0 || d.getDay() === 1; const isToday = k === pdKey(today); return (
+        {days.map((d) => { const k = pdKey(d); const n = byDay(k).length; const on = k === sel; const closed = !window.FDT_AGENDA.state(d).open; const isToday = k === pdKey(today); return (
           <button key={k} onClick={() => setSel(k)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4, minHeight: 74, padding: 10, borderRadius: 14, cursor: 'pointer', fontFamily: 'var(--font-sans)', textAlign: 'left', border: on ? '1.5px solid var(--magenta-500)' : '1px solid var(--border-soft)', background: on ? 'var(--magenta-50)' : closed ? 'transparent' : 'var(--surface-card)', opacity: closed ? .55 : 1 }}>
             <span style={{ fontSize: 11.5, fontWeight: 800, color: isToday ? 'var(--magenta-700)' : 'var(--text-muted)' }}>{PD_WEEK[d.getDay()]}{isToday ? ' · hoje' : ''}</span>
             <b style={{ fontSize: 18, color: 'var(--text-strong)' }}>{d.getDate()}</b>
@@ -78,7 +83,7 @@ function AdminProduction({ store }) {
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}><div><b style={{ color: 'var(--text-strong)' }}>{o.code} · {o.customer.name}</b><div style={{ fontSize: 13, color: 'var(--text-muted)' }}>{o.mode === 'Entrega' ? 'Entrega · ' + window.FDT_WHERE(o) : 'Retirada'} · {S.statusesFor(o).find((s) => s.id === o.status).label}</div></div><PdButton size="sm" variant="secondary" icon="package" onClick={() => setSheet(o)}>Ficha</PdButton></div>
               <div style={{ fontSize: 14 }}>{o.items.map((i) => i.qty + '× ' + i.name + (i.size ? ' ' + i.size : '')).join(' · ')}</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0,1fr))', gap: 6, padding: 10, borderRadius: 12, background: 'var(--surface-page)', fontSize: 12.5 }}>
-                {[['Venda', o.total], ['Insumos', -c.ing], ['Motoboy', -c.moto], ['Taxa', -c.pay], ['Lucro', c.profit]].map(([l, v], j) => <div key={l}><span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>{l}</span><b style={{ display: 'block', fontSize: 13.5, color: j === 4 ? (v >= 0 ? 'var(--oliva-700)' : 'var(--magenta-700)') : 'var(--text-strong)', fontVariantNumeric: 'tabular-nums' }}>{window.FDT_brl(Math.abs(v))}</b></div>)}
+                {[['Venda', o.total], ['Insumos', -c.ing], [c.motoEst ? 'Motoboy (est.)' : 'Motoboy', -c.moto], ['Taxa', -c.pay], ['Lucro', c.profit]].map(([l, v], j) => <div key={l}><span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>{l}</span><b style={{ display: 'block', fontSize: 13.5, color: j === 4 ? (v >= 0 ? 'var(--oliva-700)' : 'var(--magenta-700)') : 'var(--text-strong)', fontVariantNumeric: 'tabular-nums' }}>{window.FDT_brl(Math.abs(v))}</b></div>)}
               </div>
               {!c.linked ? <span style={{ fontSize: 12.5, color: 'var(--tangerina-800)', fontWeight: 700 }}>Algum item sem receita: o custo de insumos está incompleto.</span> : null}
             </div>

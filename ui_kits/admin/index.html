@@ -16,6 +16,8 @@
 <script src="../site/ifood.js"></script>
 <script src="../site/store.js"></script>
 <script src="../site/payments.js"></script>
+<script src="../site/agenda.js"></script>
+<script src="../site/sync.js"></script>
 <style>body{margin:0}@keyframes fdtPage{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes fdtPop{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}.fdt-page{animation:fdtPage .35s cubic-bezier(.22,.8,.32,1) both}.fdt-pop{animation:fdtPop .3s cubic-bezier(.22,.8,.32,1) both}@keyframes cfFade{from{opacity:0}to{opacity:1}}@keyframes cfPop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}@media print{body *{visibility:hidden}#pd-sheet,#pd-sheet *{visibility:visible}#pd-sheet{position:fixed;inset:0;box-shadow:none}.no-print{display:none!important}}@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style>
 </head>
 <body>
@@ -29,11 +31,13 @@
 <script type="text/babel" src="AdminPurchase.jsx"></script>
 <script type="text/babel" src="AdminStock.jsx"></script>
 <script type="text/babel" src="AdminIfood.jsx"></script>
+<script type="text/babel" src="AdminAgenda.jsx"></script>
+<script type="text/babel" src="AdminEnvios.jsx"></script>
 <script type="text/babel" src="AdminProduction.jsx"></script>
 <script type="text/babel" src="AdminSettings.jsx"></script>
 <script type="text/babel">
 const { Logo: AppLogo, Icon: AppIcon, Button: AppButton } = window.FlorDeTangerinaDesignSystem_d2b2d4;
-const NAV = [['overview', 'Visão geral', 'store'], ['orders', 'Pedidos', 'package'], ['production', 'Produção', 'calendar'], ['products', 'Produtos', 'shopping-bag'], ['stock', 'Estoque', 'package'], ['ifood', 'Motoboy iFood', 'truck'], ['promos', 'Promoções e cupons', 'star'], ['messages', 'Mensagens', 'mail'], ['payments', 'Pagamentos', 'store']];
+const NAV = [['overview', 'Visão geral', 'store'], ['orders', 'Pedidos', 'package'], ['production', 'Produção', 'calendar'], ['agenda', 'Agenda', 'calendar'], ['products', 'Produtos', 'shopping-bag'], ['stock', 'Estoque', 'package'], ['ifood', 'Motoboy iFood', 'truck'], ['promos', 'Promoções e cupons', 'star'], ['messages', 'Mensagens', 'mail'], ['envios', 'Envios', 'brand-whatsapp'], ['payments', 'Pagamentos', 'store']];
 NAV.push(['settings', 'Configurações', 'info']);
 function Admin() {
   const [authed, setAuthed] = React.useState(() => sessionStorage.getItem('fdt-admin-session') === '1');
@@ -42,7 +46,7 @@ function Admin() {
   const [tab, setTab] = React.useState('overview');
   window.adminGo = setTab;
   const open = store.orders.filter((o) => o.status !== 'entregue').length;
-  let view = tab === 'overview' ? <AdminOverview store={store} go={setTab} /> : tab === 'products' ? <AdminProducts store={store} /> : tab === 'stock' ? <AdminStock store={store} /> : tab === 'production' ? <AdminProduction store={store} /> : tab === 'settings' ? <AdminSettings store={store} /> : tab === 'ifood' ? <AdminIfood store={store} /> : tab === 'promos' ? <AdminPromos store={store} /> : tab === 'payments' ? <AdminPayments store={store} /> : tab === 'messages' ? <AdminMessages store={store} /> : <AdminOrders store={store} />;
+  let view = tab === 'overview' ? <AdminOverview store={store} go={setTab} /> : tab === 'products' ? <AdminProducts store={store} /> : tab === 'stock' ? <AdminStock store={store} /> : tab === 'production' ? <AdminProduction store={store} /> : tab === 'settings' ? <AdminSettings store={store} /> : tab === 'ifood' ? <AdminIfood store={store} /> : tab === 'agenda' ? <AdminAgenda store={store} /> : tab === 'envios' ? <AdminEnvios /> : tab === 'promos' ? <AdminPromos store={store} /> : tab === 'payments' ? <AdminPayments store={store} /> : tab === 'messages' ? <AdminMessages store={store} /> : <AdminOrders store={store} />;
   if (!authed) return <AdminLogin onOk={() => setAuthed(true)} />;
   return (
     <div style={{ minHeight: '100vh', display: 'grid', gridTemplateColumns: 'minmax(200px, 240px) minmax(0, 1fr)', background: 'var(--surface-page)', fontFamily: 'var(--font-sans)', color: 'var(--text-body)' }}>

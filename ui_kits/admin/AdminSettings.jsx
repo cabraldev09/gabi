@@ -71,13 +71,41 @@ function IfoodConnection() {
   );
 }
 
+function WhatsappConnection() {
+  const [h, setH] = React.useState(null);
+  React.useEffect(() => { fetch('/api/health').then((r) => r.json()).then(setH).catch(() => setH({ whatsapp: 'offline' })); }, []);
+  const live = h && h.whatsapp === 'meta';
+  const st = live ? ['Conectado · WhatsApp Cloud API', 'var(--oliva-100)', 'var(--oliva-700)'] : h && h.whatsapp === 'mock' ? ['Modo simulado (servidor)', 'var(--creme-200)', 'var(--text-muted)'] : ['Servidor desligado', 'var(--creme-200)', 'var(--text-muted)'];
+  return (
+    <div style={{ ...ad.card, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        <span style={{ width: 44, height: 44, borderRadius: 12, background: '#1F8A5B', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 900, fontSize: 13, flex: 'none' }}>WA</span>
+        <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block', fontSize: 16, color: 'var(--text-strong)' }}>WhatsApp</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Mensagens automáticas a cada etapa do pedido, só para quem aceitou no checkout</span></span>
+        <span style={{ fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: st[1], color: st[2], whiteSpace: 'nowrap' }}>{st[0]}</span>
+      </div>
+      {live ? <span style={{ fontSize: 14 }}>O servidor está enviando pela API oficial. O token fica só no servidor. Acompanhe cada envio na aba <b>Envios</b>.</span> : (
+        <div style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <span>Por segurança, o token do WhatsApp <b>não é digitado aqui</b>: fica em variáveis de ambiente do servidor. Para conectar:</span>
+          <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.6 }}>
+            <li>Crie o app no Meta for Developers e adicione o produto WhatsApp (número da loja verificado).</li>
+            <li>Cadastre e aprove os 7 modelos de mensagem (textos prontos em <code>docs/whatsapp.md</code>).</li>
+            <li>Defina <code>WHATSAPP_TOKEN</code>, <code>WHATSAPP_PHONE_NUMBER_ID</code>, <code>WHATSAPP_APP_SECRET</code> e <code>WHATSAPP_VERIFY_TOKEN</code>.</li>
+            <li>Aponte o webhook para <code>/api/whatsapp/webhook</code> e reinicie o servidor.</li>
+          </ol>
+        </div>
+      )}
+      <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Guia: docs/whatsapp.md</span>
+    </div>
+  );
+}
+
 function AdminSettings({ store }) {
   const [integ, setInteg] = React.useState(loadInteg);
   const saveInteg = (id, v) => { const next = { ...integ, [id]: v }; setInteg(next); localStorage.setItem(INTEG_KEY, JSON.stringify(next)); };
   const shop = store.shop || { name: 'Flor de Tangerina', address: 'Total Ville 2, Aeroclube · Porto Velho', closed: 'Domingo e segunda', hours: '9h às 18h', cutoff: '20/12' };
   const [s, setS] = React.useState(shop);
   const dirty = JSON.stringify(s) !== JSON.stringify(shop);
-  const saveShop = () => window.confirmSave({ title: 'Salvar dados da loja?', changes: [s.address, 'Fechado: ' + s.closed, 'Atendimento: ' + s.hours], saved: 'Dados da loja salvos' }, () => window.FDT_STORE.save((x) => ({ ...x, shop: s })));
+  const saveShop = () => window.confirmSave({ title: 'Salvar dados da loja?', changes: [s.address, 'Atendimento: ' + s.hours], saved: 'Dados da loja salvos' }, () => window.FDT_STORE.save((x) => ({ ...x, shop: s })));
   const [ifLive, setIfLive] = React.useState(false);
   React.useEffect(() => { window.FDT_IFOOD.ready.then(() => setIfLive(window.FDT_IFOOD.live)); }, []);
   const connected = Object.entries(integ).filter(([k, x]) => (k === 'ifood' ? ifLive : x.ok)).length;
@@ -88,7 +116,7 @@ function AdminSettings({ store }) {
         <b style={{ fontSize: 17, color: 'var(--text-strong)' }}>Integrações</b>
         <IntegCard id="efi" name="Efí Bank" mark="efí" color="#F37021" desc="Pix e cartão de crédito no checkout" value={integ.efi} onSave={(v) => saveInteg('efi', v)} docs="docs/pagamentos-efi.md" fields={[{ k: 'clientId', label: 'Client ID', req: true }, { k: 'secret', label: 'Client Secret', secret: true, req: true }, { k: 'pixKey', label: 'Chave Pix', req: true, ph: 'e-mail, CNPJ ou chave aleatória' }, { k: 'cert', label: 'Enviar certificado .p12', type: 'file', accept: '.p12,.pem', req: true }]} />
         <IfoodConnection />
-        <IntegCard id="whatsapp" name="WhatsApp" mark="WA" color="#1F8A5B" desc="Mensagens automáticas de cada etapa" value={integ.whatsapp} onSave={(v) => saveInteg('whatsapp', v)} fields={[{ k: 'phone', label: 'Número da loja', req: true, ph: '(69) 9 9999-9999' }, { k: 'provider', label: 'Serviço', type: 'select', options: ['API oficial (Meta)', 'Z-API', 'Twilio'] }, { k: 'token', label: 'Token de acesso', secret: true, req: true }]} />
+        <WhatsappConnection />
         <IntegCard id="email" name="E-mail" mark="@" color="var(--magenta-500)" desc="Confirmação e acompanhamento por e-mail" value={integ.email} onSave={(v) => saveInteg('email', v)} fields={[{ k: 'from', label: 'Remetente', req: true }, { k: 'apiKey', label: 'Chave do serviço (Resend)', secret: true, req: true }]} />
       </section>
       <section style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -96,7 +124,7 @@ function AdminSettings({ store }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
           <AdField label="Endereço de saída"><input style={ad.input} value={s.address} onChange={(e) => setS({ ...s, address: e.target.value })} /></AdField>
           <AdField label="Horário de atendimento"><input style={ad.input} value={s.hours} onChange={(e) => setS({ ...s, hours: e.target.value })} /></AdField>
-          <AdField label="Dias fechados"><input style={ad.input} value={s.closed} onChange={(e) => setS({ ...s, closed: e.target.value })} /></AdField>
+          <AdField label="Dias de atendimento"><button onClick={() => window.adminGo && window.adminGo('agenda')} style={{ ...ad.input, textAlign: 'left', cursor: 'pointer', color: 'var(--magenta-700)', fontWeight: 700 }}>Abrir a Agenda →</button></AdField>
           <AdField label="Último dia de encomendas de Natal"><input style={ad.input} value={s.cutoff} onChange={(e) => setS({ ...s, cutoff: e.target.value.replace(/[^\d/]/g, '').slice(0, 5) })} /></AdField>
         </div>
         <div><StButton icon="check" disabled={!dirty} onClick={saveShop}>Salvar</StButton></div>
