@@ -4,6 +4,8 @@ const { httpError } = require('./http');
 const crypto = require('crypto');
 
 const cpfValid = (v) => { const n = String(v).replace(/\D/g, ''); if (n.length !== 11 || /^(\d)\1+$/.test(n)) return false; const dv = (len) => { let s = 0; for (let i = 0; i < len; i++) s += +n[i] * (len + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; }; return dv(9) === +n[9] && dv(10) === +n[10]; };
+const NAME = /^[\p{L}\p{M}][\p{L}\p{M} .'’-]{2,79}$/u;   // só letras: sem link, número, @ ou símbolo no nome (o nome vai nas mensagens)
+const validDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;   // recusa 2027-02-30
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 
 function create({ db, orders, quote, simulated, now = () => Date.now() }) {
@@ -18,7 +20,7 @@ function create({ db, orders, quote, simulated, now = () => Date.now() }) {
     b = b || {};
     const c = b.customer || {};
     const name = clean(c.name, 80), email = String(c.email || '').trim().toLowerCase().slice(0, 254), cpf = String(c.cpf || '').replace(/\D/g, '');
-    if (name.length < 3) throw httpError(400, 'Informe seu nome completo.');
+    if (!NAME.test(name)) throw httpError(400, 'Informe seu nome completo, só com letras.');
     if (!cpfValid(cpf)) throw httpError(400, 'CPF inválido. Confira os números.');
     if (!orders.normPhone(c.whatsapp).valid) throw httpError(400, 'WhatsApp inválido. Use DDD + número.');
     if (!EMAIL.test(email)) throw httpError(400, 'E-mail inválido.');
@@ -33,7 +35,7 @@ function create({ db, orders, quote, simulated, now = () => Date.now() }) {
       // data: precisa estar aberta, com vaga e respeitar o prazo de produção do item mais demorado
       const today = todayISO(now());
       const date = String(b.date || '');
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) throw httpError(400, 'Escolha o dia da entrega ou retirada.');
+      if (!validDay(date)) throw httpError(400, 'Escolha o dia da entrega ou retirada.');
       const lead = Math.max(...items.map((i) => i.lead));
       if (date < addDays(today, lead)) throw httpError(409, `Esse dia não dá tempo: precisamos de ${lead} dias de antecedência.`, { code: 'DATE' });
       if (date > addDays(today, 120)) throw httpError(400, 'Data distante demais.');
@@ -65,6 +67,7 @@ function create({ db, orders, quote, simulated, now = () => Date.now() }) {
         orders.putState('coupons', coupons.map((x) => (x.code === coupon ? { ...x, used: (x.used || 0) + 1 } : x)));
       }
       const totalCents = Math.max(0, subtotalCents + feeCents - discountCents);
+      if (!Number.isInteger(totalCents) || totalCents <= 0) throw httpError(400, 'Pedido inválido.');
       const split = !!b.split && totalCents >= 30000;
       const depositCents = split ? Math.round(totalCents / 2) : null;
 
@@ -78,7 +81,7 @@ function create({ db, orders, quote, simulated, now = () => Date.now() }) {
         code, createdAt: new Date(now()).toISOString().slice(0, 16),
         customer: { name, cpf: c.cpf ? String(c.cpf).slice(0, 14) : '', whatsapp: String(c.whatsapp).slice(0, 20), email, optin: c.optin === true },
         items: items.map(({ id, name: n, size, flavor, price, qty }) => ({ id, name: n, size, flavor, price, qty })),
-        mode, cep: mode === 'Entrega' ? cep : '', address: mode === 'Entrega' ? address + (clean(b.complement, 80) ? ' · ' + clean(b.complement, 80) : '') : '',
+        mode, addressBase: mode === 'Entrega' ? address : '', cep: mode === 'Entrega' ? cep : '', address: mode === 'Entrega' ? address + (clean(b.complement, 80) ? ' · ' + clean(b.complement, 80) : '') : '',
         delivery, subtotal: reais(subtotalCents), fee: reais(feeCents), discount: reais(discountCents), coupon, total: reais(totalCents), deposit: depositCents == null ? null : reais(depositCents),
         date: dayLabel(date), dateISO: date, pay,
         payment: { gateway: simulated ? 'simulado' : 'efi', method: isCard ? 'CREDIT_CARD' : 'PIX', installments: inst, brand: isCard ? clean(b.card && b.card.brand, 20) : '', last4: isCard ? String((b.card && b.card.last4) || '').replace(/\D/g, '').slice(-4) : '', fee: payFee, status: approved ? 'CONFIRMED' : 'PENDING' },

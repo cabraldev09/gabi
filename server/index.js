@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const H = require('./http');
-const { send, readBody, parseJson, httpError } = H;
+const { send, readRaw, readBody, parseJson, httpError } = H;
 
 const ROOT = path.join(__dirname, '..');
 const PORT = Number(process.env.PORT || 8080);
@@ -29,7 +29,8 @@ const outbox = require('./outbox').create(db, { whatsapp, email: emailer }, { se
 const orders = require('./orders').create(db, outbox);
 const quote = require('./quote').create(secret);
 const catalog = require('./catalog');
-const simulatedPayments = process.env.PAYMENTS_MODE === 'simulated' || (!H.PROD && process.env.PAYMENTS_MODE !== 'real');
+// o pagamento só é simulado se alguém pedir explicitamente (npm run dev); sem isso o padrão é o real, nunca aprova pedido sozinho
+const simulatedPayments = process.env.PAYMENTS_MODE === 'simulated';
 const checkout = require('./checkout').create({ db, orders, quote, simulated: simulatedPayments });
 const backup = require('./backup').create(db, path.join(path.dirname(DB_FILE), 'backups'));
 
@@ -37,17 +38,26 @@ const backup = require('./backup').create(db, path.join(path.dirname(DB_FILE), '
 const cfg = { baseUrl: process.env.IFOOD_BASE_URL || 'https://merchant-api.ifood.com.br', clientId: process.env.IFOOD_CLIENT_ID, clientSecret: process.env.IFOOD_CLIENT_SECRET, merchantId: process.env.IFOOD_MERCHANT_ID, webhookSecret: process.env.IFOOD_WEBHOOK_SECRET };
 const ATELIE = { lat: Number(process.env.ATELIE_LAT || -8.7937), lng: Number(process.env.ATELIE_LNG || -63.8828) };
 const geoCache = new Map();
-async function geocode(args) { const key = `${args.cep}|${args.address}`.toLowerCase(); if (!geoCache.has(key)) { if (geoCache.size > 500) geoCache.clear(); geoCache.set(key, await geocodeRemote(args)); } return geoCache.get(key); }
+async function geocode(args) {
+  const key = `${args.cep}|${args.address}`.toLowerCase();
+  if (!geoCache.has(key)) {
+    if (!limiter.hit('geo:global', 60, 60e3)) return null;   // teto global: ninguém usa o servidor para martelar o serviço de mapas
+    let g = null; try { g = await geocodeRemote(args); } catch { return null; }
+    if (geoCache.size > 500) geoCache.clear(); geoCache.set(key, g);
+  }
+  return geoCache.get(key);
+}
 async function geocodeRemote({ cep, address }) {
   const url = new URL(process.env.GEOCODER_URL || 'https://nominatim.openstreetmap.org/search');
   url.searchParams.set('format', 'json'); url.searchParams.set('limit', '1'); url.searchParams.set('countrycodes', 'br'); url.searchParams.set('q', `${address || ''}, ${cep}, Porto Velho, RO`);
-  const r = await fetch(url, { headers: { 'User-Agent': 'flor-de-tangerina-delivery/1.0' } });
+  const r = await fetch(url, { headers: { 'User-Agent': 'flor-de-tangerina-delivery/1.0' }, signal: AbortSignal.timeout(4000) });
   const j = r.ok ? await r.json() : []; if (!j[0]) return null;
   const lat = Number(j[0].lat), lng = Number(j[0].lon), rad = (d) => (d * Math.PI) / 180;
   const a = Math.sin(rad(lat - ATELIE.lat) / 2) ** 2 + Math.cos(rad(ATELIE.lat)) * Math.cos(rad(lat)) * Math.sin(rad(lng - ATELIE.lng) / 2) ** 2;
   return { lat, lng, km: Math.round(6371 * 2 * Math.asin(Math.sqrt(a)) * 1.3 * 10) / 10 };
 }
 const liveIfood = !!(cfg.clientId && cfg.clientSecret && cfg.merchantId);
+if (liveIfood && !cfg.webhookSecret) console.warn('⚠  iFood real sem IFOOD_WEBHOOK_SECRET: os avisos do iFood serão RECUSADOS até você definir o segredo.');
 const ifood = liveIfood ? require('./ifood').create(cfg, geocode) : require('./mock').create();
 
 const agent = require('./agent').create({ db, orders, outbox, whatsapp, catalog, ifood, env: process.env });
@@ -114,9 +124,9 @@ async function api(req, res, url) {
 
   // ----- webhooks (assinatura própria) -----
   if (M === 'POST' && p === '/api/ifood/webhook') {
-    const raw = await readBody(req);
+    const raw = await readRaw(req, 1e6);
     if (!ifood.verifySignature(raw, req.headers['x-ifood-signature'])) throw httpError(401, 'Assinatura inválida.');
-    const ev = ifood.parseEvent(parseJson(raw)); const d = ev && getDelivery(ev.orderId);
+    const ev = ifood.parseEvent(parseJson(raw.toString('utf8'))); const d = ev && getDelivery(ev.orderId);
     if (d) {
       db.prepare('UPDATE deliveries SET status=?, driver=COALESCE(?, driver), pickup_code=COALESCE(?, pickup_code) WHERE order_code=?').run(ev.status, ev.driver ? JSON.stringify(ev.driver) : null, ev.pickupCode, ev.orderId);
       saveEvent(ev.orderId, ev.status);
@@ -132,15 +142,17 @@ async function api(req, res, url) {
       return ok ? send(res, 200, url.searchParams.get('hub.challenge') || '', 'text/plain') : send(res, 403, { error: 'Token inválido.' });
     }
     if (M === 'POST') {
-      const raw = await readBody(req);
+      const raw = await readRaw(req, 1e6);
       if (!whatsapp.verify(raw, req.headers['x-hub-signature-256'])) throw httpError(401, 'Assinatura inválida.');
-      const { statuses, inbound } = whatsapp.parse(parseJson(raw));
+      const { statuses, inbound } = whatsapp.parse(parseJson(raw.toString('utf8')));
       for (const s of statuses) outbox.onProviderStatus(s.id, s.state, s.detail);
       for (const m of inbound) {
-        db.prepare('INSERT OR IGNORE INTO message_inbound(from_phone, body, provider_message_id) VALUES (?,?,?)').run(m.from, String(m.body || '').slice(0, 2000), m.id);
+        const from = orders.normPhone(m.from).digits;   // mesmo formato do cadastro (com o 9)
+        db.prepare('INSERT OR IGNORE INTO message_inbound(from_phone, body, provider_message_id) VALUES (?,?,?)').run(from, String(m.body || '').slice(0, 2000), m.id);
         const t = String(m.body || '').trim().toUpperCase();
-        if (['PARAR', 'SAIR', 'STOP'].includes(t)) { db.prepare("UPDATE customers SET opted_out_at=strftime('%Y-%m-%dT%H:%M:%SZ','now'), optin_whatsapp=0 WHERE phone=?").run(m.from); await agent.reply(m.from, 'Pronto, você não vai mais receber mensagens automáticas da Flor de Tangerina. Se mudar de ideia, é só fazer um novo pedido.', { system: true }); }
-        else agent.handleInbound({ from: m.from, text: m.body, id: m.id }).catch((e) => console.error('agente:', e.message));
+        if (['PARAR', 'SAIR', 'STOP'].includes(t)) { orders.optOut(from); await agent.reply(from, 'Pronto, você não vai mais receber mensagens automáticas da Flor de Tangerina. Se mudar de ideia, é só responder SIM.', { system: true }); }
+        else if (['SIM', 'QUERO', 'VOLTAR'].includes(t) && orders.reoptIn(from)) await agent.reply(from, 'Combinado! Você volta a receber o andamento dos seus pedidos por aqui.', { system: true });   // só quem tem o celular consegue responder
+        else agent.handleInbound({ from, text: m.body, id: m.id }).catch((e) => console.error('agente:', e.message));
       }
       return send(res, 200, { ok: true });
     }
@@ -149,7 +161,9 @@ async function api(req, res, url) {
   // ----- login do admin -----
   if (M === 'POST' && p === '/api/auth/login') {
     const b = parseJson(await readBody(req, 5e3));
-    const r = auth.login(b.username, b.password, ip(req));
+    let r;
+    try { r = auth.login(b.username, b.password, ip(req)); }
+    catch (e) { if (e.status === 401) { const f = limiter.count('login:ip:' + ip(req)); const base = process.env.LOGIN_DELAY_MS === undefined ? 500 : Number(process.env.LOGIN_DELAY_MS); if (f > 3 && base > 0) await new Promise((ok) => setTimeout(ok, Math.min(4000, (f - 3) * base))); } throw e; }   // cada erro seguido demora mais: força bruta fica inviável sem travar a dona da loja
     H.setCookie(res, req, auth.COOKIE, r.token, { maxAge: r.maxAge });
     return send(res, 200, { user: r.user, mustChange: r.mustChange });
   }
@@ -177,7 +191,7 @@ async function api(req, res, url) {
     const items = catalog.priceItems(b.items, { products: orders.getState('products', []), recipes: {}, ingredients: [], stockAuto: false });
     const subtotalCents = items.reduce((s, i) => s + i.priceCents * i.qty, 0);
     const qv = b.mode === 'Entrega' ? quote.verify(b.quoteToken, { cep: b.cep, address: b.address }) : null;
-    const r = catalog.applyCoupon(b.coupon, { subtotalCents, feeCents: qv ? qv.finalCents : 0, returning: orders.returning({ cpf: b.cpf, phone: b.whatsapp }), coupons: orders.getState('coupons', []), today: catalog.todayISO() });
+    const r = catalog.applyCoupon(b.coupon, { subtotalCents, feeCents: qv ? qv.finalCents : 0, returning: null, coupons: orders.getState('coupons', []), today: catalog.todayISO() });   // CPF/telefone não entram aqui (senão virava consulta de "quem já comprou"); o pedido confere de verdade
     return send(res, 200, r.ok ? { ok: true, code: r.coupon.code, type: r.coupon.type, discount: catalog.reais(r.discountCents), pendingFirst: !!r.coupon.firstOnly, msg: r.msg } : { ok: false, msg: r.msg });
   }
   if (M === 'POST' && p === '/api/orders') {
@@ -202,8 +216,8 @@ async function api(req, res, url) {
     return send(res, 200, { order: orders.publicOrder(orders.orderByToken(m[1], b.t)) });
   }
   if (M === 'GET' && p === '/api/unsubscribe') {
-    const c = Number(url.searchParams.get('c')); const ok = Number.isInteger(c) && outbox.unsubscribeOk(c, url.searchParams.get('s'));
-    if (ok) db.prepare("UPDATE customers SET email_opted_out_at=strftime('%Y-%m-%dT%H:%M:%SZ','now'), optin_email=0 WHERE id=?").run(c);
+    const em = outbox.unsubscribeEmail(url.searchParams.get('e'), url.searchParams.get('s')); const ok = !!em;
+    if (ok) orders.emailOptOut(em);
     return send(res, ok ? 200 : 400, `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font-family:Arial;background:#FBF1E2;color:#7A4A2A;padding:32px;text-align:center"><h1 style="font-weight:400">${ok ? 'Pronto, você não receberá mais e-mails.' : 'Link inválido.'}</h1><p>Flor de Tangerina</p></body>`, 'text/html; charset=utf-8');
   }
 
@@ -251,7 +265,7 @@ async function api(req, res, url) {
       const row = db.prepare('SELECT data FROM orders WHERE code = ?').get(b.orderCode); if (!row) throw httpError(409, 'Pedido ainda não está no servidor.');
       const o = JSON.parse(row.data); if (o.mode !== 'Entrega') throw httpError(409, 'Este pedido é de retirada.');
       const ex = getDelivery(b.orderCode); if (ex && ex.status !== 'CANCELLED') throw httpError(409, 'Já solicitado.', { delivery: view(ex) });
-      const r = await ifood.request({ orderCode: o.code, quoteId: o.delivery && o.delivery.quoteId, customer: o.customer, address: o.address, cep: o.cep, items: o.items, total: o.total });
+      const r = await ifood.request({ orderCode: o.code, quoteId: o.delivery && o.delivery.quoteId, customer: o.customer, address: o.addressBase || o.address, cep: o.cep, items: o.items, total: o.total });
       const q = (b.quote && Number(b.quote.final) > 0) ? b.quote : (o.delivery && o.delivery.quote) || null;
       db.tx(() => { db.prepare('DELETE FROM deliveries WHERE order_code = ?').run(o.code); db.prepare("INSERT INTO deliveries(order_code, provider, ifood_order_id, status, quote, requested_at, cost_cents) VALUES (?,?,?,?,?,?,?)").run(o.code, 'ifood', r.ifoodOrderId, 'REQUESTED', q ? JSON.stringify(q) : null, Date.now(), q ? Math.round(Number(q.final) * 100) : null); saveEvent(o.code, 'REQUESTED'); });
       return send(res, 200, view(getDelivery(o.code)));
@@ -296,7 +310,7 @@ const server = http.createServer(async (req, res) => {
   catch (e) {
     const status = e.status && e.status >= 400 && e.status < 600 ? e.status : 500;
     if (status >= 500) console.error('erro:', e.stack || e.message);
-    send(res, status, { error: status >= 500 ? 'Erro interno. Tente de novo.' : e.message, code: e.code && typeof e.code === 'string' ? e.code : undefined, ...(status === 409 && e.current !== undefined ? { current: e.current, rev: e.rev } : {}) });
+    send(res, status, { error: status >= 500 ? 'Erro interno. Tente de novo.' : e.message, code: status < 500 && e.code && typeof e.code === 'string' ? e.code : undefined, ...(status === 409 && e.current !== undefined ? { current: e.current, rev: e.rev } : {}) });
   }
 });
 

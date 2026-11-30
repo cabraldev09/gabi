@@ -107,14 +107,14 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
         const stock = { recipes: orders.getState('recipes', {}), ingredients: orders.getState('ingredients', []) };
         const list = orders.getState('products', []).filter((p) => p.active !== false && (!input.categoria || p.cat === input.categoria)).map((p) => {
           const cap = catalog.capacity(p.id, stock);
-          return { nome: p.name, categoria: p.cat, descricao: p.description, tamanhos: (p.sizes || []).map((s) => `${s.label}: R$ ${Number(s.price).toFixed(2).replace('.', ',')}${s.serves ? ' (' + s.serves + ')' : ''}`), sabores: p.flavors || [], prazo_minimo_dias: catalog.shared.FDT_LEAD[p.cat] || 2, esgotado: !!p.soldOut || (cap.linked && cap.max === 0) };
+          return { nome: p.name, categoria: p.cat, descricao: p.description, tamanhos: (p.sizes || []).map((s) => `${s.label}: R$ ${Number(s.price).toFixed(2).replace('.', ',')}${s.serves ? ' (' + s.serves + ')' : ''}`), sabores: p.flavors || [], prazo_minimo_dias: catalog.leadOf(p.cat), esgotado: !!p.soldOut || (cap.linked && cap.max === 0) };
         });
         return { produtos: list.slice(0, 30), caixa_de_presente: 'Monte sua caixa no site: caixas de 4, 6 ou 9 doces' };
       }
       case 'verificar_data': {
-        const d = String(input.data || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return { erro: 'Data inválida. Use AAAA-MM-DD.' };
+        const d = String(input.data || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || new Date(d + 'T00:00:00Z').toISOString().slice(0, 10) !== d) return { erro: 'Data inválida. Use AAAA-MM-DD.' };
         const today = catalog.todayISO(); const agenda = orders.getAgenda(); const st = catalog.dayState(agenda, d, orders.takenByDate(d)[d] || 0);
-        const lead = catalog.shared.FDT_LEAD[input.categoria] || 2; const earliest = catalog.addDays(today, lead);
+        const lead = catalog.leadOf(input.categoria); const earliest = catalog.addDays(today, lead);
         return { data: d, dia: catalog.dayLabel(d), atendemos: st.open, tem_vaga: st.open && !st.full, aviso: st.note || undefined, dentro_do_prazo: d >= earliest, primeira_data_possivel: earliest, prazo_dias: lead };
       }
       case 'calcular_entrega': {
@@ -185,6 +185,7 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
   function handoff(c, motivo) { q("UPDATE conversations SET mode='human', handoff_reason=?, unread=unread+1 WHERE id=?").run(motivo, c.id); }
   const repliesToday = () => q("SELECT COUNT(*) n FROM chat_messages WHERE role='ai' AND created_at >= ?").get(new Date().toISOString().slice(0, 10)).n;
 
+  const repliesLastHour = () => q("SELECT COUNT(*) n FROM chat_messages WHERE role='ai' AND created_at >= ?").get(new Date(Date.now() - 3600e3).toISOString().replace(/\.\d+Z$/, 'Z')).n;
   async function handleInbound({ from, text, id }) {
     if (!from || !String(text || '').trim()) return;
     return serial(from, async () => {
@@ -200,6 +201,7 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
       else if (cfg.handoffWords.some((w) => lower.includes(w))) out = { handoff: 'A cliente pediu para falar com uma pessoa ou citou: ' + cfg.handoffWords.find((w) => lower.includes(w)) };
       else if (aiCount >= cfg.maxAiReplies) out = { handoff: 'Limite de respostas da IA nesta conversa.' };
       else if (cfg.dailyLimit && repliesToday() >= cfg.dailyLimit) out = { handoff: 'Limite diário de respostas da IA atingido.' };
+      else if (repliesLastHour() >= (Number(process.env.AI_HOURLY_CAP) || 60)) out = { handoff: 'Limite por hora de respostas da IA atingido.' };   // teto global de custo, mesmo com muitos números diferentes
       else {
         try { out = await think(cfg, q('SELECT role, body FROM chat_messages WHERE conversation_id=? AND role IN (\'customer\',\'ai\',\'human\') ORDER BY id DESC LIMIT 20').all(c.id).reverse().map((m) => ({ ...m, role: m.role === 'customer' ? 'customer' : 'ai' })), { conv: cur, phone: from }); }
         catch (e) { console.error('agente:', e.message); out = { handoff: 'Erro ao consultar a IA: ' + String(e.message).slice(0, 120) }; }

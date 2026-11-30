@@ -27,7 +27,8 @@ const META = {
 };
 
 const brl = (n) => 'R$ ' + Number(n || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-const first = (n) => String(n || '').trim().split(/\s+/)[0] || 'tudo bem';
+// só um primeiro nome de verdade (letras): nada de link ou texto livre vindo do formulário dentro de uma mensagem nossa
+const first = (n) => { const w = String(n || '').trim().split(/\s+/)[0] || ''; return /^[\p{L}\p{M}'’-]{1,20}$/u.test(w) ? w : 'tudo bem'; };
 
 function vars(o, status) {
   const d = o.delivery || {};

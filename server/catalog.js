@@ -14,6 +14,8 @@ function loadShared() {
 const shared = loadShared();
 
 const cents = (n) => Math.round(Number(n) * 100);
+// prazo de produção por categoria; chave herdada do protótipo (constructor, __proto__...) nunca vale
+const leadOf = (cat) => (Object.hasOwn(shared.FDT_LEAD, String(cat)) ? shared.FDT_LEAD[cat] : 2);
 const reais = (c) => c / 100;
 const clean = (s, max) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
@@ -51,20 +53,23 @@ function priceItems(rawItems, state) {
   if (rawItems.length > 30) throw httpError(400, 'Itens demais no pedido.');
   const products = state.products || [];
   const out = [];
+  const needed = {};   // soma por produto: três linhas do mesmo item também são conferidas juntas
   for (const it of rawItems) {
     const qty = Number(it && it.qty);
     if (!Number.isInteger(qty) || qty < 1 || qty > 50) throw httpError(400, 'Quantidade inválida.');
     if (it.id === 'caixa') {
-      const G = shared.FDT_GIFTBOX, gb = it.giftbox || {}; const box = G.boxes[gb.box];
+      const G = shared.FDT_GIFTBOX, gb = it.giftbox && typeof it.giftbox === 'object' ? it.giftbox : {};
+      const box = typeof gb.box === 'string' && Object.hasOwn(G.boxes, gb.box) ? G.boxes[gb.box] : null;   // hasOwn: 'constructor'/'__proto__' não são caixas
       if (!box) throw httpError(400, 'Caixa inválida.');
-      const picked = Object.entries(gb.qty || {}).filter(([, n]) => n > 0);
+      const picked = Object.entries(gb.qty && typeof gb.qty === 'object' && !Array.isArray(gb.qty) ? gb.qty : {}).filter(([, n]) => n > 0);
       let used = 0, sum = 0; const names = [];
       for (const [id, n] of picked) { const g = G.items.find((x) => x.id === id); if (!g || !Number.isInteger(n) || n < 1 || n > 20) throw httpError(400, 'Item da caixa inválido.'); used += n; sum += cents(g.price) * n; names.push(n + '× ' + g.name.split(' (')[0]); }
       if (!used) throw httpError(400, 'Escolha pelo menos um doce para a caixa.');
       if (used > box.slots) throw httpError(400, `Essa caixa comporta ${box.slots} doces.`);
       const gift = !!(it.giftbox && it.giftbox.gift); const card = gift && !!gb.card;
       const priceCents = cents(box.price) + (card ? cents(G.cardPrice) : 0) + sum;
-      out.push({ id: 'caixa', name: gift ? 'Caixa de presente' : 'Caixa de doces', size: gb.box, flavor: names.join(', '), price: reais(priceCents), priceCents, qty, lead: 2, natal: false, gift: gift ? { to: clean(it.gift && it.gift.to, 40), from: clean(it.gift && it.gift.from, 40), msg: card ? clean(it.gift && it.gift.msg, 160) : '' } : null });
+      if (!Number.isFinite(priceCents) || priceCents <= 0) throw httpError(400, 'Caixa inválida.');
+      out.push({ id: 'caixa', name: gift ? 'Caixa de presente' : 'Caixa de doces', size: gb.box, flavor: names.join(', '), price: reais(priceCents), priceCents, qty, lead: leadOf('caixa'), natal: false, gift: gift ? { to: clean(it.gift && it.gift.to, 40), from: clean(it.gift && it.gift.from, 40), msg: card ? clean(it.gift && it.gift.msg, 160) : '' } : null });
       continue;
     }
     const p = products.find((x) => x.id === it.id);
@@ -74,11 +79,12 @@ function priceItems(rawItems, state) {
     if (sizes.length && !size) throw httpError(400, 'Tamanho inválido.');
     const flavors = p.flavors || []; if (flavors.length && it.flavor && !flavors.includes(it.flavor)) throw httpError(400, 'Sabor inválido.');
     const priceCents = cents(size ? size.price : p.price);
-    if (!(priceCents > 0)) throw httpError(409, 'Item sem preço.');
+    if (!Number.isFinite(priceCents) || !(priceCents > 0)) throw httpError(409, 'Item sem preço.');
     const cap = capacity(p.id, state);
-    const need = qty * sizeFactor(p, size && size.label);
+    needed[p.id] = (needed[p.id] || 0) + qty * sizeFactor(p, size && size.label);
+    const need = needed[p.id];
     if (state.stockAuto !== false && cap.linked && cap.max < need) throw httpError(409, cap.max <= 0 ? `${p.name} acabou. Escolha outro item ou outro dia.` : `Só dá para fazer mais ${cap.max} de ${p.name}.`, { code: 'STOCK' });
-    out.push({ id: p.id, name: p.name, size: size ? size.label : '', flavor: flavors.length ? (it.flavor || flavors[0]) : '', price: reais(priceCents), priceCents, qty, lead: shared.FDT_LEAD[p.cat] || 2, natal: (p.badges || []).some((b) => b.variant === 'natal') });
+    out.push({ id: p.id, name: p.name, size: size ? size.label : '', flavor: flavors.length ? (it.flavor || flavors[0]) : '', price: reais(priceCents), priceCents, qty, lead: leadOf(p.cat), natal: (p.badges || []).some((b) => b.variant === 'natal') });
   }
   return out;
 }
@@ -96,4 +102,4 @@ function applyCoupon(code, { subtotalCents, feeCents, returning, coupons, today 
   return { ok: true, coupon: c, discountCents, msg: c.type === 'frete' ? 'Entrega grátis aplicada.' : 'Desconto aplicado.' };
 }
 
-module.exports = { shared, cents, reais, clean, capacity, sizeFactor, dayState, todayISO, addDays, dayLabel, priceItems, applyCoupon };
+module.exports = { leadOf, shared, cents, reais, clean, capacity, sizeFactor, dayState, todayISO, addDays, dayLabel, priceItems, applyCoupon };

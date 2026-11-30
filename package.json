@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "start": "node server/index.js",
+    "dev": "PAYMENTS_MODE=simulated node server/index.js",
     "test": "node --test \"server/test/*.test.js\""
   },
   "engines": {

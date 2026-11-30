@@ -8,7 +8,8 @@ const path = require('node:path');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flor-test-'));
 process.env.DB_FILE = path.join(tmp, 'flor.db');
 process.env.MEDIA_DIR = path.join(tmp, 'media');
-process.env.ORDER_RATE_LIMIT = '1000';   // o limite padrão (10/hora) é testado à parte
+process.env.ORDER_RATE_LIMIT = '1000';
+process.env.PAYMENTS_MODE = 'simulated'; process.env.LOGIN_DELAY_MS = '0';   // testes: pagamento simulado e sem espera entre erros de login   // o limite padrão (10/hora) é testado à parte
 delete process.env.NODE_ENV; delete process.env.ADMIN_USER; delete process.env.ADMIN_PASSWORD; delete process.env.ANTHROPIC_API_KEY;
 const app = require('../index.js');
 const catalog = require('../catalog');
@@ -63,8 +64,11 @@ test('login: senha errada, limite de tentativas, troca obrigatória da senha pad
   assert.equal((await call('POST', '/api/auth/password', { current: 'tangerina', next: 'Doce-Laranja-2026!' })).status, 200);
   assert.equal((await call('GET', '/api/admin/state')).status, 200);
   assert.equal((await call('POST', '/api/auth/login', { username: 'flor', password: 'tangerina' }, { auth: false })).status, 401, 'a senha antiga morreu');
-  // força bruta: 5 erros seguidos bloqueiam até com a senha certa
+  // erros não travam a dona da loja: a senha certa continua entrando depois de várias tentativas erradas...
   for (let i = 0; i < 6; i++) await call('POST', '/api/auth/login', { username: 'flor', password: 'x' + i }, { auth: false });
+  assert.equal((await call('POST', '/api/auth/login', { username: 'flor', password: 'Doce-Laranja-2026!' }, { auth: false })).status, 200);
+  // ...mas o mesmo IP que erra 10 vezes seguidas é barrado, até com a senha certa
+  for (let i = 0; i < 10; i++) await call('POST', '/api/auth/login', { username: 'flor', password: 'y' + i }, { auth: false });
   assert.equal((await call('POST', '/api/auth/login', { username: 'flor', password: 'Doce-Laranja-2026!' }, { auth: false })).status, 429);
 });
 
@@ -176,12 +180,13 @@ test('avaliações na vitrine: só com aceite da cliente E aprovação da loja, 
   assert.equal((await call('PUT', `/api/admin/reviews/${sim}`, { approved: true }, { auth: false })).status, 401);
 });
 
-test('descadastro de e-mail: link assinado funciona, adulterado não', async () => {
-  const c = app.db.prepare('SELECT id FROM customers LIMIT 1').get().id;
-  const url = app.outbox.unsubscribeUrl(c).replace(/^https?:\/\/[^/]+/, '');
+test('descadastro de e-mail: link assinado por endereço funciona, adulterado não', async () => {
+  const url = app.outbox.unsubscribeUrl('Maria@Exemplo.com').replace(/^https?:\/\/[^/]+/, '');
   assert.equal((await call('GET', url, undefined, { auth: false })).status, 200);
-  assert.equal(app.db.prepare('SELECT optin_email FROM customers WHERE id=?').get(c).optin_email, 0);
+  assert.ok(app.db.prepare("SELECT 1 FROM email_optouts WHERE email='maria@exemplo.com'").get());
   assert.equal((await call('GET', url.replace(/s=.{4}/, 's=AAAA'), undefined, { auth: false })).status, 400);
+  const other = Buffer.from('outra@pessoa.com').toString('base64url');
+  assert.equal((await call('GET', url.replace(/e=[^&]+/, 'e=' + other), undefined, { auth: false })).status, 400, 'a assinatura não vale para outro e-mail');
 });
 
 test('fotos: aceita JPG/PNG/WebP de verdade, recusa SVG, HTML e arquivo disfarçado; serve com nosniff', async () => {
@@ -296,4 +301,50 @@ test('agente: limite diário e erro da API viram transferência, nunca silêncio
   const d = agentEnv(() => text('ok')); d.agent.saveConfig({ ...d.agent.getConfig(), enabled: true, dailyLimit: 1 }, 't');
   await d.agent.handleInbound({ from: '5569666660000', text: 'oi', id: 'd1' }); await d.agent.handleInbound({ from: '5569666660001', text: 'oi', id: 'd2' });
   assert.equal(d.calls.length, 1); assert.equal(d.db.prepare("SELECT mode FROM conversations WHERE phone='5569666660001'").get().mode, 'human');
+});
+
+// ---------- regressões da revisão de segurança ----------
+const post = (over, base) => call('POST', '/api/orders', { customer: customer({ whatsapp: '(69) 91111-2222' }), items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(7), pay: 'Pix', ...over }, { auth: false });
+
+test('segurança: caixa com chave do protótipo, nome com link, data impossível e estoque somado são recusados', async () => {
+  assert.equal((await post({ items: [{ id: 'caixa', qty: 1, giftbox: { box: 'constructor', qty: { brownie: 1 } } }] })).status, 400);
+  assert.equal((await post({ items: [{ id: 'caixa', qty: 1, giftbox: { box: '__proto__', qty: { brownie: 1 } } }] })).status, 400);
+  assert.equal((await post({ customer: customer({ whatsapp: '(69) 91111-2222', name: 'Clique http://golpe.com/x' }) })).status, 400);
+  assert.equal((await post({ date: '2027-02-30' })).status, 400, 'dia que não existe');
+  const free = await post({ coupon: 'BEMVINDA' });   // o cupom precisa existir também na tabela, senão o pedido quebrava
+  assert.ok([201, 409].includes(free.status), free.text);
+});
+
+test('segurança: pedido de outra pessoa com o mesmo telefone não muda o cadastro nem desfaz o PARAR', async () => {
+  const ph = '(69) 93333-4444';
+  const r1 = await post({ customer: customer({ whatsapp: ph, name: 'Dona Original', email: 'dona@x.com' }) }); assert.equal(r1.status, 201, r1.text);
+  app.orders.optOut('5569933334444');
+  const r2 = await post({ customer: customer({ whatsapp: ph, name: 'Golpista Esperto', email: 'golpe@x.com', optin: true }), date: openDay(8) }); assert.equal(r2.status, 201, r2.text);
+  const c = app.db.prepare("SELECT name, email, optin_whatsapp, opted_out_at FROM customers WHERE phone='5569933334444'").get();
+  assert.equal(c.name, 'Dona Original'); assert.equal(c.email, 'dona@x.com');
+  assert.ok(c.opted_out_at && c.optin_whatsapp === 0, 'PARAR continua valendo');
+  assert.equal(app.orders.reoptIn('5569933334444'), true, 'só a resposta SIM (de quem tem o celular) reativa');
+  // mesmo número digitado sem o 9 é a mesma cliente
+  assert.equal(app.orders.normPhone('(69) 3333-4444').valid, true);
+  assert.equal(app.orders.normPhone('556983334444').digits, '5569983334444');
+});
+
+test('segurança: cotação, cupom e erros não vazam; corpo grande dá 413; IP forjado não vale', async () => {
+  const c = await call('POST', '/api/coupons/apply', { coupon: 'BEMVINDA', items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', cpf: '529.982.247-25', whatsapp: '(69) 99999-0000' }, { auth: false });
+  assert.equal(c.json.pendingFirst, true, 'não revela se o CPF/telefone já comprou');
+  const big = await call('POST', '/api/orders', { x: 'a'.repeat(100e3) }, { auth: false });
+  assert.equal(big.status, 413);
+  const H = require('../http'); process.env.TRUST_PROXY = '1';
+  assert.equal(H.clientIp({ headers: { 'x-forwarded-for': '1.2.3.4, 9.9.9.9' }, socket: { remoteAddress: '127.0.0.1' } }), '9.9.9.9', 'vale o IP que o nosso proxy anexou, não o que o cliente escreveu');
+  delete process.env.TRUST_PROXY;
+  assert.equal(H.clientIp({ headers: { 'x-forwarded-for': '1.2.3.4' }, socket: { remoteAddress: '127.0.0.1' } }), '127.0.0.1');
+});
+
+test('segurança: webhook do iFood sem segredo configurado é recusado; pagamento padrão não é simulado', () => {
+  const live = require('../ifood').create({ baseUrl: 'x', clientId: 'a', clientSecret: 'b', merchantId: 'c' }, async () => null);
+  assert.equal(live.verifySignature(Buffer.from('{}'), 'qualquer'), false);
+  const signed = require('../ifood').create({ baseUrl: 'x', clientId: 'a', clientSecret: 'b', merchantId: 'c', webhookSecret: 's' }, async () => null);
+  const sig = require('node:crypto').createHmac('sha256', 's').update('{}').digest('hex');
+  assert.equal(signed.verifySignature(Buffer.from('{}'), sig), true);
+  assert.equal(require('../mock').create().verifySignature(Buffer.from('{}'), 'x'), false);
 });

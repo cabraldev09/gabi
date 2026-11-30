@@ -42,7 +42,7 @@ function create() {
       return out;
     },
     parseEvent() { return null; },
-    verifySignature() { return true; },
+    verifySignature() { return false; },   // o simulado não recebe webhook: o relógio faz esse papel
   };
 }
 

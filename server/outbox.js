@@ -11,9 +11,14 @@ function create(db, providers, { secret = 'dev', publicUrl = 'http://127.0.0.1:8
   const now = () => Date.now();
   const iso = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   const event = (id, state, detail) => db.prepare('INSERT INTO message_events(outbox_id, state, detail) VALUES (?,?,?)').run(id, state, detail || null);
-  const mac = (id) => crypto.createHmac('sha256', secret).update('unsub:' + id).digest('base64url');
-  const unsubscribeUrl = (customerId) => `${publicUrl}/api/unsubscribe?c=${customerId}&s=${mac(customerId)}`;
-  const unsubscribeOk = (customerId, sig) => { const a = Buffer.from(mac(customerId)), b = Buffer.from(String(sig || '')); return a.length === b.length && crypto.timingSafeEqual(a, b); };
+  // descadastro é por ENDEREÇO de e-mail (o e-mail do pedido é de quem pediu, não do cadastro do telefone)
+  const mac = (email) => crypto.createHmac('sha256', secret).update('unsub:' + email).digest('base64url');
+  const unsubscribeUrl = (email) => { const e = String(email).trim().toLowerCase(); return `${publicUrl}/api/unsubscribe?e=${Buffer.from(e).toString('base64url')}&s=${mac(e)}`; };
+  const unsubscribeEmail = (enc, sig) => {
+    let e; try { e = Buffer.from(String(enc || ''), 'base64url').toString('utf8').trim().toLowerCase(); } catch { return null; }
+    if (!e || e.length > 254 || !e.includes('@')) return null;
+    const a = Buffer.from(mac(e)), b = Buffer.from(String(sig || '')); return a.length === b.length && crypto.timingSafeEqual(a, b) ? e : null;
+  };
 
   function enqueue({ channel = 'whatsapp', orderCode, customerId, statusKey, to, body, templateName, templateParams, skip }) {
     const dedupe = `${orderCode}|${statusKey}|${channel}`;
@@ -72,7 +77,7 @@ function create(db, providers, { secret = 'dev', publicUrl = 'http://127.0.0.1:8
   };
   const stats = () => Object.fromEntries(db.prepare('SELECT state, COUNT(*) n FROM message_outbox GROUP BY state').all().map((r) => [r.state, r.n]));
 
-  return { enqueue, tick, onProviderStatus, retry, list, stats, unsubscribeUrl, unsubscribeOk, MAX_ATTEMPTS };
+  return { enqueue, tick, onProviderStatus, retry, list, stats, unsubscribeUrl, unsubscribeEmail, MAX_ATTEMPTS };
 }
 
 module.exports = { create };

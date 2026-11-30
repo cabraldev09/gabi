@@ -99,7 +99,7 @@ function create(cfg, geocode) {
     },
 
     verifySignature(rawBody, header) {
-      if (!cfg.webhookSecret) return true;
+      if (!cfg.webhookSecret) return false;   // sem segredo configurado ninguém pode se passar pelo iFood
       const sig = crypto.createHmac('sha256', cfg.webhookSecret).update(rawBody).digest('hex');
       try { return crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(String(header || ''))); } catch { return false; }
     },

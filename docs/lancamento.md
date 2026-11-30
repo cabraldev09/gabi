@@ -5,7 +5,7 @@ Estado atual: o sistema roda inteiro e está testado (testes automatizados + aud
 ## 1. Obrigatório
 - [ ] **HTTPS** na frente (nginx, Caddy ou o painel da hospedagem) apontando para `127.0.0.1:8080`. Defina `NODE_ENV=production`, `TRUST_PROXY=1`, `COOKIE_SECURE=1` e `PUBLIC_URL=https://seu-dominio`.
 - [ ] **Login do admin**: `ADMIN_USER` e `ADMIN_PASSWORD` (mín. 10 caracteres). Em produção o servidor **não sobe** sem eles. Em desenvolvimento o acesso padrão (`flor` / `tangerina`) obriga a trocar a senha no primeiro login.
-- [ ] **Pagamento real.** O Pix/cartão do site ainda é simulado. Em produção (`NODE_ENV=production`) o servidor **nunca aprova** pedido sozinho: nasce "aguardando pagamento" e só você confirma em *Pedidos*. Para cobrar de verdade falta integrar a Efí (veja `docs/pagamentos-efi.md`) e um webhook que confirme o pagamento.
+- [ ] **Pagamento real.** O Pix/cartão do site ainda é simulado. Em produção (`NODE_ENV=production`) o servidor **nunca aprova** pedido sozinho: nasce "aguardando pagamento" e só você confirma em *Pedidos*. Fora de `npm run dev` o pagamento nunca é simulado. Para cobrar de verdade falta integrar a Efí (veja `docs/pagamentos-efi.md`) e um webhook que confirme o pagamento.
 - [ ] **Banco**: `server/data/flor.db` fica fora do git. Backup automático diário em `server/data/backups/` (últimas 14), mas **copie para fora do servidor** (outro disco/nuvem).
 - [ ] **WhatsApp**: criar o app na Meta, aprovar os 7 modelos (`docs/whatsapp.md`) e configurar o webhook. Sem isso as mensagens ficam em modo simulado.
 - [ ] **Conteúdo real**: fotos dos produtos (Admin → Produtos → enviar foto), CEP/endereço do ateliê, número do WhatsApp da loja, textos de privacidade.
@@ -20,13 +20,15 @@ Estado atual: o sistema roda inteiro e está testado (testes automatizados + aud
 - [ ] Rodar o servidor como serviço (systemd/PM2) com reinício automático e logs.
 - [ ] O site usa React e Babel direto no navegador (carrega ~3 MB e compila a cada visita). Para produção vale um passo de *build* (pré-compilar o JSX e usar React em modo produção).
 - [ ] Trocar SQLite por Postgres se houver mais de um servidor ou volume alto.
+- [ ] Segurança: veja `docs/seguranca.md` (o que está protegido e o que ainda depende de você).
 - [ ] Monitorar a aba **Envios** (mensagens que falharam) e o limite diário da IA.
 - [ ] Rodar `node scripts/layout-audit.js` a cada mudança de tela e `npm test` a cada mudança de servidor.
 
 ## 4. Rodar
 ```bash
+npm run dev      # desenvolvimento: pagamentos SIMULADOS, admin padrão flor/tangerina (troca obrigatória)
 npm install
 cp .env.example .env   # preencha
 set -a; . ./.env; set +a
-npm start
+npm start        # produção/real: pagamento nunca aprova sozinho
 ```

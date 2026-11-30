@@ -43,12 +43,13 @@ function create(db, limiter, env = process.env) {
 
   function login(username, password, ip) {
     username = String(username || '').slice(0, 80); password = String(password || '').slice(0, 200);
-    const kIp = 'login:ip:' + ip, kUser = 'login:user:' + username.toLowerCase();
-    if (limiter.count(kIp) >= 10 || limiter.count(kUser) >= 5) throw httpError(429, 'Muitas tentativas. Espere alguns minutos.');
+    // Limite só por IP (e atraso progressivo na rota): travar por usuário deixaria qualquer um bloquear a dona da loja digitando senha errada.
+    const kIp = 'login:ip:' + ip;
+    if (limiter.count(kIp) >= 10) throw httpError(429, 'Muitas tentativas. Espere alguns minutos.');
     const u = q('SELECT * FROM admin_users WHERE username = ? COLLATE NOCASE').get(username);
     const ok = verifyPassword(password, u ? u.password_hash : DUMMY) && !!u;
-    if (!ok) { limiter.hit(kIp, 1e9, 10 * 60e3); limiter.hit(kUser, 1e9, 10 * 60e3); throw httpError(401, 'Usuário ou senha incorretos.'); }
-    limiter.clear(kIp); limiter.clear(kUser);
+    if (!ok) { limiter.hit(kIp, 1e9, 10 * 60e3); throw httpError(401, 'Usuário ou senha incorretos.'); }
+    limiter.clear(kIp);
     const t = token(32);
     q('INSERT INTO sessions(token_hash, user_id, expires_at) VALUES (?,?,?)').run(sha256(t), u.id, Date.now() + SESSION_MS);
     return { token: t, user: { id: u.id, username: u.username }, mustChange: !!u.must_change, maxAge: SESSION_MS };
