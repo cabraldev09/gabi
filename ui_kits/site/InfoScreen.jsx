@@ -15,7 +15,7 @@ function InfoScreen({ go }) {
         <span style={{ fontFamily: 'var(--font-serif)', fontWeight: 700, fontSize: 12, letterSpacing: 'var(--tracking-eyebrow)', color: 'var(--text-gold)' }}>COMO PEDIR</span>
         <h1 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 44, color: 'var(--text-strong)' }}>Encomendas, entregas e dúvidas</h1>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 40, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 40, alignItems: 'start' }}>
         <section className="fdt-reveal" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <h2 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 30, color: 'var(--text-strong)' }}>Como funciona a entrega</h2>
           <p style={{ margin: 0, fontSize: 15 }}>A entrega é feita por motoboy do iFood, saindo do {window.FDT_ATELIE.nome}, no Aeroclube. Na sacola você informa o CEP e o endereço, e o iFood devolve na hora o valor e o tempo estimado para chegar. Esse valor é o que você paga, sem tabela de bairro.</p>

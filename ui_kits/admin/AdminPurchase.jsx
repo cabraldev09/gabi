@@ -35,7 +35,7 @@ function PurchaseLine({ store, l, set, remove, only }) {
       </div>
       <button aria-label="Remover linha" disabled={only} onClick={remove} style={{ width: 36, height: 42, border: 'none', background: 'none', cursor: only ? 'default' : 'pointer', color: 'var(--text-muted)', opacity: only ? .3 : 1 }}><PuIcon name="trash-2" size={16} /></button>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 110px), 1fr))', gap: 8 }}>
       <AdField label="Qtd"><input style={ad.input} value={l.qty} onChange={(e) => set({ qty: e.target.value.replace(/[^\d,]/g, '') })} inputMode="decimal" placeholder="5" /></AdField>
       <AdField label="Medida"><select style={{ ...ad.input, padding: '0 6px' }} value={l.buyUnit} onChange={(e) => set({ buyUnit: e.target.value, unit: l.newName ? e.target.value : l.unit })}>{units.map((u) => <option key={u}>{u}</option>)}</select></AdField>
       <AdField label="Valor (R$)"><input style={ad.input} value={l.total} onChange={(e) => set({ total: e.target.value.replace(/[^\d,]/g, '') })} inputMode="decimal" placeholder="32,50" /></AdField>
@@ -74,7 +74,7 @@ function PurchaseForm({ store, onClose }) {
     <div className="fdt-pop" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><div><span style={ad.label}>Estoque</span><h1 style={ad.h1}>Registrar compra</h1></div><button onClick={onClose} aria-label="Fechar" style={{ width: 40, height: 40, border: 'none', background: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><PuIcon name="x" size={20} /></button></div>
       <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, paddingBottom: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 12, paddingBottom: 10 }}>
           <AdField label="Fornecedor (opcional)"><input style={ad.input} list="pu-sup" value={sup} onChange={(e) => setSup(e.target.value)} placeholder="Atacadão, feira, distribuidora…" /><datalist id="pu-sup">{suppliers.map((x) => <option key={x} value={x} />)}</datalist></AdField>
           <AdField label="Data da compra"><input style={ad.input} value={date} onChange={(e) => setDate(e.target.value.replace(/[^\d/]/g, '').slice(0, 5))} /></AdField>
         </div>

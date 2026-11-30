@@ -109,7 +109,7 @@ function AdminIfood({ store }) {
         </div>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}><IntegStatus id="ifood" label="iFood" /><span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-muted)' }}>Modo: {modeLabel}</span></div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: 14 }}>
         {[['Para enviar', list.filter((o) => !o.ifood || o.ifood.status === 'CANCELLED').length], ['Em rota', live.length], ['Entregues pelo iFood', list.filter((o) => o.ifood && o.ifood.status === 'CONCLUDED').length], ['Custo com motoboy', window.FDT_brl(spent)]].map(([l, v]) => <div key={l} style={{ ...ad.card }}><span style={ad.label}>{l}</span><b style={{ display: 'block', fontSize: 26, fontWeight: 800, color: 'var(--text-strong)', fontVariantNumeric: 'tabular-nums' }}>{v}</b></div>)}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 16, alignItems: 'start' }}>

@@ -39,13 +39,13 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
     <main style={{ maxWidth: 'var(--container-max)', margin: '0 auto', padding: '40px var(--gutter) 80px', boxSizing: 'border-box' }}>
       <CheckoutSteps step={2} />
       <h1 style={{ margin: '0 0 24px', fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 44, color: 'var(--text-strong)' }}>Seus dados</h1>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 40, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 40, alignItems: 'start' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 12 }}>
             {field('name', 'Nome completo', { placeholder: 'Como está no documento', autoComplete: 'name' })}
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><span style={ctLabel}>CPF de quem paga</span><input value={f.cpf} onChange={(e) => setF({ ...f, cpf: cpfMask(e.target.value) })} placeholder="000.000.000-00" inputMode="numeric" style={{ ...ctInput, borderColor: f.cpf.length === 14 && !cpfOk ? 'var(--magenta-700)' : undefined }} />{f.cpf.length === 14 && !cpfOk ? <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--magenta-700)' }}>CPF inválido. Confira os números.</span> : <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Exigido pelo banco para Pix e cartão.</span>}</label>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 12 }}>
             {field('whatsapp', 'WhatsApp', { placeholder: '(69) 99999-0000', inputMode: 'tel' })}
             {field('email', 'E-mail', { placeholder: 'voce@email.com', type: 'email' })}
           </div>
@@ -53,7 +53,7 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
           {canSplit ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <span style={ctLabel}>Encomenda grande</span>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 8 }}>
                 {[[false, 'Pagar tudo agora', brl(total)], [true, 'Sinal de 50% agora', brl(Math.round(total * 50) / 100) + ' agora + ' + brl(total - Math.round(total * 50) / 100) + ' até a véspera']].map(([v, t, d]) => <button key={t} type="button" onClick={() => setF({ ...f, split: v })} style={{ textAlign: 'left', padding: 14, borderRadius: 14, cursor: 'pointer', fontFamily: 'var(--font-sans)', border: f.split === v ? '1.5px solid var(--magenta-500)' : '1px solid var(--border-soft)', background: f.split === v ? 'var(--magenta-50)' : 'var(--surface-card)', display: 'flex', flexDirection: 'column', gap: 4 }}><b style={{ fontSize: 15, color: 'var(--text-strong)' }}>{t}</b><span style={{ fontSize: 13 }}>{d}</span></button>)}
               </div>
               {split ? <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>O sinal garante a data na agenda. O restante vai por Pix no WhatsApp 2 dias antes.</span> : null}

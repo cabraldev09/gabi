@@ -569,7 +569,7 @@ function Footer({
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+      gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
       gap: 40
     }
   }, /*#__PURE__*/React.createElement("div", {
@@ -688,21 +688,16 @@ const HEADER_CSS = `
 .fdth-link:hover{color:var(--magenta-500)}.fdth-link:hover::after,.fdth-link[aria-current="page"]::after{transform:scaleX(1)}
 .fdth-link[aria-current="page"]{color:var(--magenta-500);font-weight:800}
 .fdth-natal{position:relative;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:999px;font-family:var(--font-sans);font-size:14px;font-weight:800;color:#FFFAF2;text-decoration:none;white-space:nowrap;background:var(--natal-pinho-500);isolation:isolate;overflow:hidden}
-.fdth-natal::before{content:"";position:absolute;inset:-2px;z-index:-2;background:conic-gradient(from var(--fdth-a),#C9A24A,#E9D59A 20%,#C9A24A 40%,#A8853A 60%,#C9A24A 80%,#E9D59A,#C9A24A);animation:fdthSpin 10s linear infinite}
-.fdth-natal::after{content:"";position:absolute;inset:1.5px;z-index:-1;border-radius:999px;background:linear-gradient(100deg,var(--natal-pinho-500) 42%,#356547 50%,var(--natal-pinho-500) 58%);background-size:250% 100%;animation:fdthSheen 6s ease-in-out infinite}
+.fdth-natal::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:999px;border:1.5px solid #C9A24A}
 .fdth-natal[aria-current="page"]{box-shadow:0 0 0 3px rgba(201,162,74,.35)}
-.fdth-star{display:inline-flex;color:#FFFAF2;animation:fdthTwinkle 8s ease-in-out infinite}
+.fdth-star{display:inline-flex;color:#FFFAF2}
 .fdth-ann{position:relative;overflow:hidden}
-.fdth-ann::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.08) 50%,transparent 65%);background-size:300% 100%;animation:fdthSheen 9s ease-in-out infinite;pointer-events:none}
 .fdth-cart{transition:transform .2s}.fdth-cart:hover{transform:translateY(-1px)}
 .fdth-burger{display:none}
 @media (max-width:980px){.fdth-nav{display:none!important}.fdth-burger{display:grid}.fdth-order{display:none}}
-@property --fdth-a{syntax:"<angle>";inherits:false;initial-value:0deg}
-@keyframes fdthSpin{to{--fdth-a:360deg}}
-@keyframes fdthSheen{0%{background-position:120% 0}60%,100%{background-position:-120% 0}}
-@keyframes fdthTwinkle{0%,100%{transform:rotate(0)}50%{transform:rotate(72deg)}}
+@media (max-width:520px){header [style*="--container-max"]{gap:4px!important;padding:0 12px!important}header a[aria-label^="Flor"]>span:first-child{display:none!important}.fdth-cart>span:nth-child(2){display:none!important}.fdth-cart{padding:0!important}}
+@media (max-width:360px){header a[aria-label^="Flor"]>span:last-child{zoom:.82}}
 @keyframes fdthDrawer{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.fdth-natal::before,.fdth-natal::after,.fdth-star,.fdth-ann::after{animation:none}}
 `;
 function useHeaderCss() {
   React.useEffect(() => {
@@ -1545,7 +1540,7 @@ function CampaignBanner({
   }) : null, /*#__PURE__*/React.createElement("div", {
     style: {
       display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+      gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
       alignItems: 'center',
       gap: 32,
       padding: '44px 48px'

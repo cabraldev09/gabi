@@ -32,7 +32,7 @@ function AdminEnvios() {
       {offline ? (
         <div style={{ ...ad.card, fontSize: 14 }}>Sem conexão com o servidor. A automação roda no servidor: abra o sistema com <code>node server/index.js</code> (ou <code>npm start</code>) e esta tela passa a mostrar a fila.</div>
       ) : (<>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: 14 }}>
           {[['Na fila', n('pending', 'sending'), ''], ['Enviadas', n('sent', 'delivered', 'read'), 'sent,delivered,read'], ['Lidas', n('read'), 'read'], ['Falharam', n('failed'), 'failed'], ['Não enviadas', n('skipped'), 'skipped']].map(([l, v, f]) => (
             <button key={l} onClick={() => setFilter(f && filter !== f ? (f.includes(',') ? '' : f) : '')} style={{ ...ad.card, textAlign: 'left', cursor: 'pointer', fontFamily: 'var(--font-sans)', outline: filter && filter === f ? '2px solid var(--magenta-500)' : 'none' }}><span style={ad.label}>{l}</span><b style={{ display: 'block', fontSize: 26, color: l === 'Falharam' && v ? 'var(--magenta-700)' : 'var(--text-strong)' }}>{v}</b></button>
           ))}

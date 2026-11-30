@@ -21,7 +21,7 @@ function CatalogScreen({ category, setCategory, go, addToCart, date, setDate }) 
           <span style={{ fontSize: 15 }}>Escolha um dia a partir de {lead} dias de hoje, ou veja os brownies, que ficam prontos em 24 h.</span>
         </div>
       ) : null}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 20, opacity: fits ? 1 : .45, pointerEvents: fits ? 'auto' : 'none' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))', gap: 20, opacity: fits ? 1 : .45, pointerEvents: fits ? 'auto' : 'none' }}>
         {list.map((p, i) => <div key={category + p.id} className={category === 'Especial de Natal' ? 'fdt-stagger ns-card' : 'fdt-stagger'} style={{ animationDelay: i * 60 + 'ms', display: 'grid' }}><CatCard {...p} onOpen={() => go('product', p.id)} onAdd={(it) => addToCart({ ...it, id: p.id })} /></div>)}
       </div>
     </main>

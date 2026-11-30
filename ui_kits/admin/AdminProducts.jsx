@@ -88,7 +88,7 @@ function ProductEditor({ store, initial, onClose }) {
             <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, fontWeight: 700 }}><Toggle label="Edição de Natal" on={f.natal} onChange={(v) => set({ natal: v })} />Edição de Natal</label>
             <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, fontWeight: 700 }}><Toggle label="Mais pedido" on={f.mais} onChange={(v) => set({ mais: v })} />Mais pedido</label>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 12 }}>
             <AdField label="Encomenda até (opcional)"><input style={ad.input} value={f.prazo} onChange={(e) => set({ prazo: e.target.value.replace(/[^\d/]/g, '').slice(0, 5) })} placeholder="20/12" /></AdField>
             <AdField label="Antecedência mínima"><select style={ad.input} value={f.leadDays} onChange={(e) => set({ leadDays: Number(e.target.value) })}>{[1, 2, 3, 4, 5, 7].map((d) => <option key={d} value={d}>{d === 1 ? '24 horas' : d + ' dias'}</option>)}</select></AdField>
           </div>
@@ -137,7 +137,7 @@ function AdminProducts({ store }) {
         ); })}
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar produto" style={{ ...ad.input, width: 200, height: 36, marginLeft: 'auto' }} />
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: 12 }}>
         {list.map((p) => (
           <div key={p.id} style={{ ...ad.card, padding: 14, display: 'flex', flexDirection: 'column', gap: 10, opacity: p.active === false ? .6 : 1 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>

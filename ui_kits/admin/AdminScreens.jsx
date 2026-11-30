@@ -26,7 +26,7 @@ function AdminOverview({ store, go }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       <h1 style={ad.h1}>Bom dia! Aqui está a semana.</h1>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: 14 }}>
         {k.map(([l, v]) => <div key={l} style={ad.card}><div style={ad.label}>{l}</div><div style={{ fontWeight: 800, fontSize: 26, color: 'var(--text-strong)', marginTop: 6 }}>{v}</div></div>)}
       </div>
       <div style={ad.card}>
@@ -53,7 +53,7 @@ function AdminOrders({ store }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}><h1 style={ad.h1}>Pedidos</h1><AdChips options={['Todos', 'Em aberto', 'Entregues']} value={filter} onChange={setFilter} /></div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 20, alignItems: 'start' }}>
         <div style={{ ...ad.card, padding: 0, overflow: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--font-sans)' }}>
             <thead><tr><th style={ad.th}>Pedido</th><th style={ad.th}>Cliente</th><th style={ad.th}>Dia</th><th style={ad.th}>Status</th></tr></thead>
@@ -106,7 +106,7 @@ function AdminProducts({ store }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><h1 style={ad.h1}>Produtos</h1><AdButton icon="plus" onClick={() => setOpen(!open)}>Novo produto</AdButton></div>
       {open ? (
-        <div className="fdt-pop" style={{ ...ad.card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
+        <div className="fdt-pop" style={{ ...ad.card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 14 }}>
           <AdField label="Nome"><input style={ad.input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Bolo de Laranja com Calda" /></AdField>
           <AdField label="Categoria"><select style={ad.input} value={f.cat} onChange={(e) => setF({ ...f, cat: e.target.value })}>{['Bolos', 'Doces', 'Sobremesas', 'Panetones', 'Brownies', 'Especial de Natal'].map((c) => <option key={c}>{c}</option>)}</select></AdField>
           <AdField label="Tamanho"><input style={ad.input} value={f.size} onChange={(e) => setF({ ...f, size: e.target.value })} placeholder="M · serve 20" /></AdField>
@@ -161,7 +161,7 @@ function AdminPromos({ store }) {
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><AdButton size="sm" variant="secondary" onClick={() => startEdit(x)}>Editar</AdButton><Toggle label="Ativa" on={x.active} onChange={(v) => save('promos', (l) => l.map((y) => y.id === x.id ? { ...y, active: v } : y))} /><button aria-label="Excluir" onClick={() => save('promos', (l) => l.filter((y) => y.id !== x.id))} style={{ width: 40, height: 40, border: 'none', background: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><AdIcon name="trash-2" size={18} /></button></div>
           </div>
         ))}
-        <div ref={formRef} style={{ ...ad.card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, alignItems: 'end', outline: editId ? '2px solid var(--magenta-200)' : 'none' }}>
+        <div ref={formRef} style={{ ...ad.card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 12, alignItems: 'end', outline: editId ? '2px solid var(--magenta-200)' : 'none' }}>
           {editId ? <b style={{ gridColumn: '1 / -1', color: 'var(--magenta-700)' }}>Editando promoção</b> : null}
           <AdField label="Título"><input style={ad.input} value={p.title} onChange={(e) => setP({ ...p, title: e.target.value })} placeholder="Semana do brownie" /></AdField>
           <div style={{ gridColumn: '1 / -1' }}><AdField label="Texto abaixo do botão"><textarea style={{ ...ad.input, height: 'auto', padding: 10, resize: 'vertical' }} rows={2} value={p.text} onChange={(e) => setP({ ...p, text: e.target.value })} placeholder="Os dois mais pedidos do Natal, embalados juntos com laço e tag." /></AdField></div>
@@ -195,7 +195,7 @@ function AdminPromos({ store }) {
             </tbody>
           </table>
         </div>
-        <div style={{ ...ad.card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, alignItems: 'end' }}>
+        <div style={{ ...ad.card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: 12, alignItems: 'end' }}>
           <AdField label="Código"><input style={ad.input} value={c.code} onChange={(e) => setC({ ...c, code: e.target.value.toUpperCase().replace(/\s/g, '') })} placeholder="ANIVER20" /></AdField>
           <AdField label="Tipo"><select style={ad.input} value={c.type} onChange={(e) => setC({ ...c, type: e.target.value })}><option value="pct">% de desconto</option><option value="valor">Valor fixo (R$)</option><option value="frete">Entrega grátis</option></select></AdField>
           {c.type !== 'frete' ? <AdField label={c.type === 'pct' ? 'Percentual' : 'Valor'}><input style={ad.input} value={c.value} onChange={(e) => setC({ ...c, value: e.target.value })} placeholder={c.type === 'pct' ? '10' : '20,00'} inputMode="decimal" /></AdField> : null}
@@ -217,7 +217,7 @@ function AdminPayments({ store }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
       <h1 style={ad.h1}>Pagamentos</h1>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 16 }}>
         <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <span style={ad.label}>Conta conectada</span>
           <b style={{ fontSize: 22, color: 'var(--text-strong)' }}>{P.provider}</b>

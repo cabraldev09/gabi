@@ -45,7 +45,7 @@ function PromoCombo({ promo, go, addToCart }) {
           <span style={{ fontFamily: 'var(--font-script)', fontSize: 17, lineHeight: 1.1 }}>no combo</span>
         </div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 28, alignItems: 'center', padding: 'clamp(24px, 3.4vw, 40px)' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 28, alignItems: 'center', padding: 'clamp(24px, 3.4vw, 40px)' }}>
         <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: '1fr 1fr', alignItems: 'center', gap: 0, padding: '6px 10px' }}>
           <div className="pc-photo a" style={{ transform: 'rotate(-4deg)', padding: 8, background: '#fff', borderRadius: 14, boxShadow: 'var(--shadow-md)' }}><PcPhoto ratio="1 / 1" radius="8px" label={a.p.name} /></div>
           <div className="pc-photo b" style={{ transform: 'rotate(3deg) translateY(14px)', padding: 8, background: '#fff', borderRadius: 14, boxShadow: 'var(--shadow-md)', marginLeft: -16 }}>{b ? <PcPhoto ratio="1 / 1" radius="8px" label={b.p.name} /> : null}</div>

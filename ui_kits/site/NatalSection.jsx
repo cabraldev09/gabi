@@ -38,7 +38,7 @@ function NatalSection({ go, addToCart, showProducts = true, compact = false }) {
   return (
     <section className="ns-wrap" aria-label="Especial de Natal">
       <div className="ns-in" style={{ padding: compact ? '40px 36px 36px' : '56px clamp(20px, 4vw, 48px) 48px' }}>
-                <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 32, alignItems: 'center' }}>
+                <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 32, alignItems: 'center' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'flex-start' }}>
             <span style={{ fontFamily: 'var(--font-serif)', fontWeight: 700, fontSize: 12, letterSpacing: '.24em', color: '#E9C46A' }}>EDIÇÃO LIMITADA · NATAL 2026</span>
             <h2 style={{ margin: 0, lineHeight: .95 }}>
@@ -63,7 +63,7 @@ function NatalSection({ go, addToCart, showProducts = true, compact = false }) {
           <div style={{ display: 'flex', justifyContent: 'center' }}><div className="ns-seal" style={{ filter: 'drop-shadow(0 10px 20px rgba(0,0,0,.28))' }}><NsLogo variant="selo-natal" height={compact ? 200 : 270} /></div></div>
         </div>
         {showProducts && items.length ? (
-          <div style={{ position: 'relative', marginTop: 40, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 20 }}>
+          <div style={{ position: 'relative', marginTop: 40, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 20 }}>
             {items.map((p, i) => <div key={p.id} className="ns-card fdt-stagger" style={{ animationDelay: i * 90 + 'ms', display: 'grid' }}><NsCard {...p} onOpen={() => go && go('product', p.id)} onAdd={(it) => addToCart && addToCart({ ...it, id: p.id })} /></div>)}
           </div>
         ) : null}

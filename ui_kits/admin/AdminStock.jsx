@@ -18,7 +18,7 @@ function MoveDialog({ ing, onClose }) {
     <div className="fdt-pop" style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 12, border: '1.5px solid var(--magenta-200)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><b style={{ fontSize: 16, color: 'var(--text-strong)' }}>{ing.name} · {skFmt(ing.qty, ing.unit)}</b><button onClick={onClose} aria-label="Fechar" style={{ width: 36, height: 36, border: 'none', background: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><SkIcon name="x" size={18} /></button></div>
       <AdChips options={[{ value: 'entrada', label: 'Entrada (compra)' }, { value: 'saida', label: 'Saída (perda/uso)' }, { value: 'ajuste', label: 'Contagem' }]} value={type} onChange={setType} />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))', gap: 10 }}>
         <AdField label={type === 'ajuste' ? 'Quantidade contada (' + ing.unit + ')' : 'Quantidade (' + ing.unit + ')'}><input autoFocus style={ad.input} value={qty} onChange={(e) => setQty(e.target.value.replace(/[^\d,]/g, ''))} inputMode="decimal" placeholder="0" /></AdField>
         {type === 'entrada' ? <AdField label={'Custo por ' + ing.unit + ' (R$)'}><input style={ad.input} value={cost} onChange={(e) => setCost(e.target.value.replace(/[^\d,]/g, ''))} inputMode="decimal" /></AdField> : null}
       </div>
@@ -37,7 +37,7 @@ function NewIngredient({ store, onClose }) {
     onClose();
   });
   return (
-    <div className="fdt-pop" style={{ ...ad.card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, alignItems: 'end' }}>
+    <div className="fdt-pop" style={{ ...ad.card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: 10, alignItems: 'end' }}>
       <div style={{ gridColumn: '1 / -1' }}><AdField label="Nome do insumo"><input autoFocus style={ad.input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Nozes" /></AdField></div>
       <AdField label="Unidade"><select style={ad.input} value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value })}>{['kg', 'g', 'L', 'ml', 'un', 'cx', 'pct', 'm'].map((u) => <option key={u}>{u}</option>)}</select></AdField>
       <AdField label="Grupo"><select style={ad.input} value={f.group} onChange={(e) => setF({ ...f, group: e.target.value })}>{groups.map((g) => <option key={g}>{g}</option>)}</select></AdField>
@@ -93,7 +93,7 @@ function RecipeRows({ store, rows, setRows }) {
           ) : null}
         </div>
       ) : (
-        <div className="fdt-pop" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10, alignItems: 'end', padding: 14, borderRadius: 14, border: '1.5px dashed var(--magenta-200)', background: 'var(--surface-page)' }}>
+        <div className="fdt-pop" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 130px), 1fr))', gap: 10, alignItems: 'end', padding: 14, borderRadius: 14, border: '1.5px dashed var(--magenta-200)', background: 'var(--surface-page)' }}>
           <div style={{ gridColumn: '1 / -1' }}><AdField label="Novo ingrediente"><input autoFocus style={ad.input} value={creating.name} onChange={(e) => setCreating({ ...creating, name: e.target.value })} /></AdField></div>
           <AdField label="Compro em"><select style={ad.input} value={creating.unit} onChange={(e) => setCreating({ ...creating, unit: e.target.value })}>{['kg', 'g', 'L', 'ml', 'un', 'cx', 'pct', 'm'].map((u) => <option key={u}>{u}</option>)}</select></AdField>
           <AdField label={'Preço por ' + creating.unit}><input style={ad.input} value={creating.cost} onChange={(e) => setCreating({ ...creating, cost: e.target.value.replace(/[^\d,]/g, '') })} placeholder="0,00" inputMode="decimal" /></AdField>
@@ -162,7 +162,7 @@ function AdminStock({ store }) {
         <div><h1 style={ad.h1}>Estoque</h1><span style={{ fontSize: 14, color: 'var(--text-muted)' }}>Insumos ligados às receitas dos produtos.</span></div>
         <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}><label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 700, color: 'var(--text-muted)' }}><Toggle label="Baixa automática" on={!!store.stockAuto} onChange={toggleAuto} />Baixa automática</label><SkButton icon="plus" onClick={() => setBuying(true)}>Registrar compra</SkButton></div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: 14 }}>
         {kpi('Insumos', ings.length, groups.length + ' grupos')}
         {kpi('Em alerta', low.length, 'abaixo do mínimo', low.length ? 'var(--magenta-700)' : undefined)}
         {kpi('Vencendo em 7 dias', ings.filter((i) => { const d = window.FDT_expDays(i.exp); return d !== null && d <= 7; }).length, 'confira a validade', ings.some((i) => { const d = window.FDT_expDays(i.exp); return d !== null && d <= 7; }) ? 'var(--tangerina-800)' : undefined)}
@@ -171,7 +171,7 @@ function AdminStock({ store }) {
       </div>
       <AdChips options={[{ value: 'produzir', label: 'O que dá para produzir' }, { value: 'insumos', label: 'Insumos' }, { value: 'compras', label: 'Lista de compras' + (shopping.length ? ' (' + shopping.length + ')' : '') }, { value: 'historico', label: 'Histórico' }]} value={tab} onChange={setTab} />
       {tab === 'produzir' ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: 12 }}>
           {prods.sort((a, b) => (a.c.linked ? a.c.max : 999) - (b.c.linked ? b.c.max : 999)).map(({ p, c }) => {
             const tone = !c.linked ? ['Sem receita', 'var(--creme-200)', 'var(--text-muted)'] : c.max === 0 ? ['Não dá', 'var(--magenta-50)', 'var(--magenta-800)'] : c.max <= 2 ? ['Pouco', 'var(--tangerina-100)', 'var(--tangerina-800)'] : ['Tranquilo', 'var(--oliva-100)', 'var(--oliva-700)'];
             return (

@@ -42,14 +42,14 @@ function HomeScreen({ go, addToCart, season }) {
       ) : null}
       <div className="fdt-reveal" style={homeSection}>
         <SectionHead eyebrow="Os queridinhos" title="Mais pedidos" action="Ver tudo" onAction={() => go('catalog', 'Bolos')} />
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 20 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 20 }}>
           {featured.map((p, i) => <div key={p.id} className="fdt-stagger" style={{ animationDelay: i * 70 + 'ms', display: 'grid' }}><KitCard key={p.id} {...p} onOpen={() => go('product', p.id)} onAdd={(it) => addToCart({ ...it, id: p.id })} /></div>)}
         </div>
       </div>
       <div className="fdt-reveal" style={{ background: 'var(--surface-card)', borderTop: '1px solid var(--border-soft)', borderBottom: '1px solid var(--border-soft)', padding: '56px 0' }}>
         <div style={homeSection}>
           <SectionHead eyebrow="Como encomendar" title="Do pedido à sua mesa" />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 28 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 28 }}>
             {steps.map(([ic, t, d], i) => (
               <div key={t} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ width: 48, height: 48, borderRadius: 999, background: 'var(--magenta-50)', color: 'var(--magenta-500)', display: 'grid', placeItems: 'center' }}><KitIcon name={ic} size={22} /></div>
@@ -61,7 +61,7 @@ function HomeScreen({ go, addToCart, season }) {
         </div>
       </div>
       <div className="fdt-reveal" style={homeSection}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 32, alignItems: 'center', background: 'var(--surface-brand-soft)', borderRadius: 'var(--radius-lg)', padding: '40px 44px', border: '1px solid var(--magenta-100)' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 32, alignItems: 'center', background: 'var(--surface-brand-soft)', borderRadius: 'var(--radius-lg)', padding: '40px 44px', border: '1px solid var(--magenta-100)' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <span style={{ fontFamily: 'var(--font-serif)', fontWeight: 700, fontSize: 12, letterSpacing: 'var(--tracking-eyebrow)', color: 'var(--text-gold)' }}>PRESENTE QUE SE COME</span>
           <h2 style={homeH2}>Monte sua caixa de doces</h2>
@@ -75,7 +75,7 @@ function HomeScreen({ go, addToCart, season }) {
       </div>
       <div className="fdt-reveal" style={homeSection}>
         <SectionHead eyebrow="Da nossa cozinha" title="Fornada da semana" />
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: 12 }}>
           {[1, 2, 3, 4, 5, 6].map((n) => <KitPhoto key={n} ratio="1 / 1" label="foto da fornada" />)}
         </div>
       </div>

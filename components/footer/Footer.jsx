@@ -16,7 +16,7 @@ export function Footer({
   return (
     <footer style={{ background: 'var(--magenta-500)', color: '#fff' }}>
       <div style={{ maxWidth: 'var(--container-max)', margin: '0 auto', padding: '56px var(--gutter) 28px', boxSizing: 'border-box' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 40 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 40 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <Logo variant="logotipo-2linhas" tone="branco" height={78} />
             <p style={{ margin: 0, fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: 19, color: 'var(--creme-100)' }}>feito à mão pra sua mesa</p>

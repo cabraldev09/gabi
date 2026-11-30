@@ -69,7 +69,7 @@ function AdminAgenda({ store }) {
                 <button key={k} onClick={() => setSel(k)} title={s.note || undefined} aria-pressed={on} style={{ minHeight: 64, padding: 8, borderRadius: 12, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, textAlign: 'left', fontFamily: 'var(--font-sans)', opacity: past ? .5 : 1,
                   border: on ? '2px solid var(--magenta-500)' : '1px solid var(--border-soft)', background: !s.open ? 'var(--creme-200)' : s.full ? 'var(--magenta-50)' : 'var(--surface-card)', color: !s.open ? 'var(--text-muted)' : 'var(--text-strong)' }}>
                   <span style={{ fontWeight: 800, fontSize: 16 }}>{d.getDate()}{s.exception ? <span style={{ marginLeft: 4, color: 'var(--tangerina-700, #9A4A0B)' }} title="Dia com exceção">•</span> : null}</span>
-                  {tag ? <span style={{ fontSize: 11, fontWeight: 700, color: s.full ? 'var(--magenta-700)' : 'var(--text-muted)' }}>{tag}</span> : null}
+                  {tag ? <span className={!s.open ? 'ag-closed' : undefined} style={{ fontSize: 11, fontWeight: 700, color: s.full ? 'var(--magenta-700)' : 'var(--text-muted)' }}>{tag}</span> : null}
                 </button>
               );
             })}

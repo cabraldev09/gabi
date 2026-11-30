@@ -12,7 +12,7 @@ function ProductScreen({ id, go, addToCart }) {
   return (
     <main style={{ maxWidth: 'var(--container-max)', margin: '0 auto', padding: '28px var(--gutter) 80px', boxSizing: 'border-box' }}>
       <button onClick={() => go('catalog', p.cat)} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, border: 'none', background: 'none', color: 'var(--magenta-500)', fontFamily: 'var(--font-sans)', fontWeight: 700, fontSize: 14, cursor: 'pointer', padding: 0, marginBottom: 20 }}><PdIcon name="chevron-left" size={16} />{p.cat}</button>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 48, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 48, alignItems: 'start' }}>
         <PdPhoto alt={p.name} ratio="1 / 1" radius="var(--radius-lg)" />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           {p.badges.length ? <div style={{ display: 'flex', gap: 8 }}>{p.badges.map((b, i) => <PdBadge key={i} variant={b.variant} date={b.date} />)}</div> : null}

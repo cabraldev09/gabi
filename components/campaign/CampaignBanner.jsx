@@ -10,7 +10,7 @@ export function CampaignBanner({ season = 'base', eyebrow, title, script, text, 
   return (
     <section style={{ position: 'relative', borderRadius: 'var(--radius-lg)', overflow: 'hidden', background: natal ? 'var(--natal-pinho-500)' : 'var(--surface-brand-soft)', border: natal ? '1px solid var(--natal-pinho-700)' : '1px solid var(--magenta-100)' }}>
       {natal ? <div aria-hidden="true" style={{ position: 'absolute', inset: 10, border: '1px solid var(--natal-dourado-500)', borderRadius: 16, pointerEvents: 'none' }}></div> : null}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', alignItems: 'center', gap: 32, padding: '44px 48px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', alignItems: 'center', gap: 32, padding: '44px 48px' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'flex-start', position: 'relative' }}>
           {eyebrow ? <span style={{ fontFamily: 'var(--font-serif)', fontWeight: 700, fontSize: 13, letterSpacing: 'var(--tracking-eyebrow)', textTransform: 'uppercase', color: natal ? 'var(--natal-dourado-500)' : 'var(--text-gold)' }}>{eyebrow}</span> : null}
           <h2 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 48, lineHeight: 1.05, color: fg, textWrap: 'balance' }}>

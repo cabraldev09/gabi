@@ -122,7 +122,7 @@ function Sheet() {
       </header>
 
       <h2 style={{ margin: '8px 0 0', fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 26, color: 'var(--text-strong)' }}>Selos</h2>
-      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 16 }}>
+      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 270px), 1fr))', gap: 16 }}>
         <Item title="Selo floral" spec="Ø 50 mm e Ø 70 mm" note="Tampa de caixa de bolo e sacola."><Logo variant="selo-floral" height={mm(50)} /></Item>
         <Item title="Selo tipográfico" spec="Ø 40 mm" note="Caixinhas de doces e potes."><Logo variant="selo" height={mm(40)} /></Item>
         <Item title="Selo de Natal" spec="Ø 50 mm · até 15/01" note="Panetones e caixas da campanha."><Logo variant="selo-natal" height={mm(50)} /></Item>
@@ -130,7 +130,7 @@ function Sheet() {
       </section>
 
       <h2 style={{ margin: '8px 0 0', fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 26, color: 'var(--text-strong)' }}>Adesivos</h2>
-      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 16 }}>
+      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 270px), 1fr))', gap: 16 }}>
         <Item title="Lacre de caixa" spec="85 × 25 mm · cantos arredondados" note="Atravessa a abertura da tampa." span={2}><Lacre /><Lacre natal /></Item>
         <Item title="Lacre de segurança" spec="120 × 22 mm" note="Entregas: rompe se a caixa for aberta." span={2}><Garantia /></Item>
         <Item title="Etiqueta de sabor" spec="Oval 60 × 40 mm" note="Preencher à mão com caneta permanente."><Sabor /></Item>
@@ -140,13 +140,13 @@ function Sheet() {
       </section>
 
       <h2 style={{ margin: '8px 0 0', fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 26, color: 'var(--text-strong)' }}>Cake boards</h2>
-      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 16 }}>
+      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))', gap: 16 }}>
         <Item title="Cake board redondo" spec="Ø 25 cm · bolo até 20 cm" note="Borda magenta com texto em volta; o centro fica sob o bolo."><CakeBoard /></Item>
         <Item title="Cake board quadrado" spec="30 × 30 cm · bolo até 24 cm" note="Vichy nos cantos aparece ao redor do bolo."><CakeBoard square /></Item>
       </section>
 
       <h2 style={{ margin: '8px 0 0', fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 26, color: 'var(--text-strong)' }}>Etiqueta e tag</h2>
-      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 16 }}>
+      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 270px), 1fr))', gap: 16 }}>
         <Item title="Etiqueta de produto" spec="70 × 90 mm" note="Nome, sabor, peso, fabricação e validade."><PackageLabel product="Bolo Flor de Tangerina" flavor="Tradicional" weight="1,2 kg" madeOn="12/12" bestBefore="16/12" width={220} /></Item>
         <Item title="Tag de presente" spec="50 × 80 mm · furo Ø 5 mm" note="Só em pedidos para presentear."><GiftTag to="Ana" from="Bia" width={150} /><GiftTag season="natal" message="Um Natal com cheiro de tangerina." width={150} /></Item>
       </section>

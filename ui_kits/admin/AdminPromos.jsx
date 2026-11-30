@@ -68,7 +68,7 @@ function CouponEditor({ store, initial, onClose }) {
   return (
     <div className="fdt-pop" style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><b style={{ fontFamily: 'var(--font-serif)', fontSize: 22, fontWeight: 600, color: 'var(--text-strong)' }}>{editing ? 'Editar cupom' : 'Novo cupom'}</b><button onClick={onClose} aria-label="Fechar" style={{ width: 40, height: 40, border: 'none', background: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><CfIcon name="x" size={20} /></button></div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 12 }}>
         <AdField label="Código"><input style={{ ...ad.input, fontWeight: 800, letterSpacing: '.06em', color: 'var(--magenta-700)' }} value={c.code} readOnly={editing} onChange={(e) => set({ code: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16) })} placeholder="BEMVINDA" /></AdField>
         <AdField label="Tipo de desconto"><select style={ad.input} value={c.type} onChange={(e) => set({ type: e.target.value })}><option value="pct">Porcentagem (%)</option><option value="valor">Valor fixo (R$)</option><option value="frete">Entrega grátis</option></select></AdField>
         {c.type !== 'frete' ? <AdField label={c.type === 'pct' ? 'Desconto (%)' : 'Desconto (R$)'}><input style={ad.input} value={c.value} onChange={(e) => set({ value: e.target.value.replace(/[^\d,]/g, '') })} placeholder={c.type === 'pct' ? '10' : '20,00'} inputMode="decimal" /></AdField> : null}
@@ -76,13 +76,13 @@ function CouponEditor({ store, initial, onClose }) {
       {dup ? <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--magenta-700)' }}>Já existe um cupom com esse código.</span> : null}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <span style={ad.label}>Quem pode usar</span>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: 10 }}>
           <RuleCard on={c.rule === 'min'} icon="shopping-bag" title="A partir de um valor" text="Vale para qualquer cliente quando o pedido passa do valor mínimo." onClick={() => set({ rule: 'min' })} />
           <RuleCard on={c.rule === 'first'} icon="heart" title="Primeira compra" text="Só para quem nunca comprou. Conferimos pelo CPF e WhatsApp." onClick={() => set({ rule: 'first' })} />
           <RuleCard on={c.rule === 'both'} icon="gift" title="Primeira compra + valor" text="Cliente nova e pedido acima do mínimo." onClick={() => set({ rule: 'both' })} />
         </div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 12 }}>
         {c.rule !== 'first' ? <AdField label="Pedido mínimo (R$)"><input style={ad.input} value={c.min} onChange={(e) => set({ min: e.target.value.replace(/[^\d,]/g, '') })} placeholder="150,00" inputMode="decimal" /></AdField> : null}
         <AdField label="Válido até (opcional)"><input style={ad.input} value={c.until} onChange={(e) => set({ until: e.target.value.replace(/[^\d/]/g, '').slice(0, 5) })} placeholder="31/12" /></AdField>
         <AdField label="Limite de usos (opcional)"><input style={ad.input} value={c.limit} onChange={(e) => set({ limit: e.target.value.replace(/\D/g, '') })} placeholder="100" inputMode="numeric" /></AdField>
@@ -175,7 +175,7 @@ function AdminPromos({ store }) {
           {!cpEd ? <CfButton icon="plus" onClick={() => setCpEd(cpBlank())}>Novo cupom</CfButton> : null}
         </div>
         {cpEd ? <CouponEditor store={store} initial={cpEd} onClose={() => setCpEd(null)} /> : null}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: 12 }}>
           {store.coupons.map((x) => (
             <div key={x.code} style={{ position: 'relative', ...ad.card, padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', opacity: x.active ? 1 : .6 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '14px 16px', background: x.active ? 'var(--magenta-50)' : 'var(--creme-200)', borderBottom: '1.5px dashed var(--magenta-200)' }}>

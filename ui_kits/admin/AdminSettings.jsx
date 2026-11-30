@@ -25,7 +25,7 @@ function IntegCard({ id, name, mark, color, desc, fields, value, onSave, docs })
       {open ? (
         <div className="fdt-pop" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '0 16px 16px', borderTop: '1px solid var(--border-soft)', paddingTop: 14 }}>
           {f.env !== undefined ? <AdChips options={['Homologação', 'Produção']} value={f.env} onChange={(v) => setF({ ...f, env: v })} /> : null}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 12 }}>
             {fields.map((x) => x.type === 'file'
               ? <label key={x.k} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, alignSelf: 'end', borderRadius: 12, border: '1.5px dashed var(--border-strong)', cursor: 'pointer', fontWeight: 700, fontSize: 13.5, background: f[x.k] ? 'var(--oliva-100)' : 'var(--surface-page)', color: f[x.k] ? 'var(--oliva-700)' : 'var(--text-body)' }}><input type="file" accept={x.accept} style={{ display: 'none' }} onChange={(e) => setF({ ...f, [x.k]: e.target.files[0] ? e.target.files[0].name : '' })} /><StIcon name={f[x.k] ? 'check' : 'package'} size={16} />{f[x.k] || x.label}</label>
               : x.type === 'select'
@@ -121,7 +121,7 @@ function AdminSettings({ store }) {
       </section>
       <section style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <b style={{ fontSize: 17, color: 'var(--text-strong)' }}>Loja</b>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 12 }}>
           <AdField label="Endereço de saída"><input style={ad.input} value={s.address} onChange={(e) => setS({ ...s, address: e.target.value })} /></AdField>
           <AdField label="Horário de atendimento"><input style={ad.input} value={s.hours} onChange={(e) => setS({ ...s, hours: e.target.value })} /></AdField>
           <AdField label="Dias de atendimento"><button onClick={() => window.adminGo && window.adminGo('agenda')} style={{ ...ad.input, textAlign: 'left', cursor: 'pointer', color: 'var(--magenta-700)', fontWeight: 700 }}>Abrir a Agenda →</button></AdField>

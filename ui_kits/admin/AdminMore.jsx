@@ -21,7 +21,7 @@ function AdminPayments({ store }) {
         <div><h1 style={ad.h1}>Pagamentos</h1><span style={{ fontSize: 14, color: 'var(--text-muted)' }}>Pix e cartão de crédito pelo {P.provider}.</span></div>
         <IntegStatus id="efi" label="Efí Bank" />
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 14 }}>
         {kpi('Recebido', window.FDT_brl(gross), tx.filter((t) => t.ok).length + ' pagamentos')}
         {kpi('Taxas', window.FDT_brl(fees), gross ? ((fees / gross) * 100).toFixed(2).replace('.', ',') + '% do total' : '')}
         {kpi('Líquido', window.FDT_brl(gross - fees), 'já descontadas as taxas', 'var(--oliva-700)')}
@@ -92,7 +92,7 @@ function AdminOverview({ store, go }) {
           <PyButton size="sm" variant="secondary" icon="truck" onClick={() => go('ifood')}>Entregas</PyButton>
         </div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: 14 }}>
         {kpi('Faturamento', window.FDT_brl(total), paidO.length + ' pedido(s) pagos')}
         {kpi('Pedidos', orders.length, orders.filter((o) => o.status !== 'entregue').length + ' em aberto')}
         {kpi('Ticket médio', window.FDT_brl(paidO.length ? total / paidO.length : 0))}
@@ -112,7 +112,7 @@ function AdminOverview({ store, go }) {
       </div>
       <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><b style={{ color: 'var(--text-strong)' }}>Pedidos por etapa</b><PyButton size="sm" variant="ghost" iconRight="arrow-right" onClick={() => go('orders')}>Abrir pedidos</PyButton></div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 110px), 1fr))', gap: 8 }}>
           {byStatus.map((s) => <button key={s.id} onClick={() => go('orders')} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, padding: 12, borderRadius: 14, border: '1px solid var(--border-soft)', background: s.n ? 'var(--magenta-50)' : 'var(--surface-page)', cursor: 'pointer', fontFamily: 'var(--font-sans)', textAlign: 'left' }}><PyIcon name={s.icon} size={16} color={s.n ? 'var(--magenta-500)' : 'var(--text-muted)'} /><b style={{ fontSize: 22, color: 'var(--text-strong)' }}>{s.n}</b><span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', lineHeight: 1.2 }}>{s.label}</span></button>)}
         </div>
       </div>
