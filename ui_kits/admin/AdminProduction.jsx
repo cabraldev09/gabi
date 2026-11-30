@@ -82,7 +82,7 @@ function AdminProduction({ store }) {
             <div key={o.code} style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}><div><b style={{ color: 'var(--text-strong)' }}>{o.code} · {o.customer.name}</b><div style={{ fontSize: 13, color: 'var(--text-muted)' }}>{o.mode === 'Entrega' ? 'Entrega · ' + window.FDT_WHERE(o) : 'Retirada'} · {S.statusesFor(o).find((s) => s.id === o.status).label}</div></div><PdButton size="sm" variant="secondary" icon="package" onClick={() => setSheet(o)}>Ficha</PdButton></div>
               <div style={{ fontSize: 14 }}>{o.items.map((i) => i.qty + '× ' + i.name + (i.size ? ' ' + i.size : '')).join(' · ')}</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0,1fr))', gap: 6, padding: 10, borderRadius: 12, background: 'var(--surface-page)', fontSize: 12.5 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(88px, 1fr))', gap: 8, padding: 10, borderRadius: 12, background: 'var(--surface-page)', fontSize: 12.5 }}>
                 {[['Venda', o.total], ['Insumos', -c.ing], [c.motoEst ? 'Motoboy (est.)' : 'Motoboy', -c.moto], ['Taxa', -c.pay], ['Lucro', c.profit]].map(([l, v], j) => <div key={l}><span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>{l}</span><b style={{ display: 'block', fontSize: 13.5, color: j === 4 ? (v >= 0 ? 'var(--oliva-700)' : 'var(--magenta-700)') : 'var(--text-strong)', fontVariantNumeric: 'tabular-nums' }}>{window.FDT_brl(Math.abs(v))}</b></div>)}
               </div>
               {!c.linked ? <span style={{ fontSize: 12.5, color: 'var(--tangerina-800)', fontWeight: 700 }}>Algum item sem receita: o custo de insumos está incompleto.</span> : null}
@@ -131,7 +131,7 @@ function AdminLogin({ onOk }) {
   };
   return (
     <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 16, background: 'var(--surface-page)', backgroundImage: 'var(--texture-paper)', fontFamily: 'var(--font-sans)' }}>
-      <form onSubmit={step === 'login' ? go : change} className="fdt-pop" style={{ width: 'min(380px, 100%)', background: 'var(--creme-50)', borderRadius: 24, padding: 28, boxShadow: 'var(--shadow-lg)', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <form onSubmit={step === 'login' ? go : change} className="fdt-pop" style={{ width: 'min(380px, 100%)', boxSizing: 'border-box', background: 'var(--creme-50)', borderRadius: 24, padding: 28, boxShadow: 'var(--shadow-lg)', display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, marginBottom: 6 }}><PdLogo variant="wordmark" height={40} /><span style={ad.label}>Área da confeitaria</span></div>
         {step === 'login' ? (<>
           <AdField label="Usuário"><input style={ad.input} value={u} onChange={(e) => setU(e.target.value)} autoComplete="username" autoFocus /></AdField>

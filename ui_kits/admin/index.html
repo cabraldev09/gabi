@@ -34,11 +34,12 @@
 <script type="text/babel" src="AdminIfood.jsx"></script>
 <script type="text/babel" src="AdminAgenda.jsx"></script>
 <script type="text/babel" src="AdminEnvios.jsx"></script>
+<script type="text/babel" src="AdminAgente.jsx"></script>
 <script type="text/babel" src="AdminProduction.jsx"></script>
 <script type="text/babel" src="AdminSettings.jsx"></script>
 <script type="text/babel">
 const { Logo: AppLogo, Icon: AppIcon, Button: AppButton } = window.FlorDeTangerinaDesignSystem_d2b2d4;
-const NAV = [['overview', 'Visão geral', 'store'], ['orders', 'Pedidos', 'package'], ['production', 'Produção', 'calendar'], ['agenda', 'Agenda', 'calendar'], ['products', 'Produtos', 'shopping-bag'], ['stock', 'Estoque', 'package'], ['ifood', 'Motoboy iFood', 'truck'], ['promos', 'Promoções e cupons', 'star'], ['messages', 'Mensagens', 'mail'], ['envios', 'Envios', 'brand-whatsapp'], ['payments', 'Pagamentos', 'store']];
+const NAV = [['overview', 'Visão geral', 'store'], ['orders', 'Pedidos', 'package'], ['production', 'Produção', 'calendar'], ['agenda', 'Agenda', 'calendar'], ['products', 'Produtos', 'shopping-bag'], ['stock', 'Estoque', 'package'], ['ifood', 'Motoboy iFood', 'truck'], ['promos', 'Promoções e cupons', 'star'], ['messages', 'Mensagens', 'mail'], ['envios', 'Envios', 'brand-whatsapp'], ['agent', 'Atendente IA', 'user'], ['payments', 'Pagamentos', 'store']];
 NAV.push(['settings', 'Configurações', 'info']);
 function Admin() {
   const [authed, setAuthed] = React.useState(() => (window.FDT_SERVER.server ? !!window.FDT_SERVER.authed : sessionStorage.getItem('fdt-admin-session') === '1'));
@@ -47,7 +48,7 @@ function Admin() {
   const [tab, setTab] = React.useState('overview');
   window.adminGo = setTab;
   const open = store.orders.filter((o) => o.status !== 'entregue').length;
-  let view = tab === 'overview' ? <AdminOverview store={store} go={setTab} /> : tab === 'products' ? <AdminProducts store={store} /> : tab === 'stock' ? <AdminStock store={store} /> : tab === 'production' ? <AdminProduction store={store} /> : tab === 'settings' ? <AdminSettings store={store} /> : tab === 'ifood' ? <AdminIfood store={store} /> : tab === 'agenda' ? <AdminAgenda store={store} /> : tab === 'envios' ? <AdminEnvios /> : tab === 'promos' ? <AdminPromos store={store} /> : tab === 'payments' ? <AdminPayments store={store} /> : tab === 'messages' ? <AdminMessages store={store} /> : <AdminOrders store={store} />;
+  let view = tab === 'overview' ? <AdminOverview store={store} go={setTab} /> : tab === 'products' ? <AdminProducts store={store} /> : tab === 'stock' ? <AdminStock store={store} /> : tab === 'production' ? <AdminProduction store={store} /> : tab === 'settings' ? <AdminSettings store={store} /> : tab === 'ifood' ? <AdminIfood store={store} /> : tab === 'agenda' ? <AdminAgenda store={store} /> : tab === 'envios' ? <AdminEnvios /> : tab === 'agent' ? <AdminAgente /> : tab === 'promos' ? <AdminPromos store={store} /> : tab === 'payments' ? <AdminPayments store={store} /> : tab === 'messages' ? <AdminMessages store={store} /> : <AdminOrders store={store} />;
   if (!authed) return <AdminLogin onOk={() => setAuthed(true)} />;
   return (
     <div className="adm-shell" style={{ minHeight: '100vh', display: 'grid', gridTemplateColumns: 'minmax(200px, 240px) minmax(0, 1fr)', background: 'var(--surface-page)', fontFamily: 'var(--font-sans)', color: 'var(--text-body)' }}>
@@ -60,8 +61,8 @@ function Admin() {
         ))}
         <div className="adm-foot" style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <AppButton variant="secondary" size="sm" href="../site/index.html">Ver o site</AppButton>
-          <button onClick={() => window.adminLogout()} style={{ border: 'none', background: 'none', color: 'var(--magenta-700)', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>Sair</button>
-          {!window.FDT_SERVER.server ? <button onClick={() => window.FDT_STORE.reset()} style={{ border: 'none', background: 'none', color: 'var(--text-muted)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline' }}>Restaurar dados de exemplo</button> : null}
+          <button onClick={() => window.adminLogout()} style={{ border: 'none', background: 'none', color: 'var(--magenta-700)', fontSize: 13, fontWeight: 700, cursor: 'pointer', minHeight: 40, padding: '0 14px' }}>Sair</button>
+          {!window.FDT_SERVER.server ? <button onClick={() => window.FDT_STORE.reset()} style={{ border: 'none', background: 'none', color: 'var(--text-muted)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline', minHeight: 36, padding: '0 8px' }}>Restaurar dados de exemplo</button> : null}
         </div>
       </aside>
       <AdminConfirmHost />

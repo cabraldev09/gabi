@@ -46,6 +46,7 @@ function HomeScreen({ go, addToCart, season }) {
           {featured.map((p, i) => <div key={p.id} className="fdt-stagger" style={{ animationDelay: i * 70 + 'ms', display: 'grid' }}><KitCard key={p.id} {...p} onOpen={() => go('product', p.id)} onAdd={(it) => addToCart({ ...it, id: p.id })} /></div>)}
         </div>
       </div>
+      <ReviewsSection />
       <div className="fdt-reveal" style={{ background: 'var(--surface-card)', borderTop: '1px solid var(--border-soft)', borderBottom: '1px solid var(--border-soft)', padding: '56px 0' }}>
         <div style={homeSection}>
           <SectionHead eyebrow="Como encomendar" title="Do pedido à sua mesa" />

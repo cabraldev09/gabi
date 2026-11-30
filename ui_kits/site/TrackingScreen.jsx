@@ -25,6 +25,7 @@ function TrackingScreen({ code, go, reorder }) {
   const [sent, setSent] = React.useState(!!(order && order.review));
   const [text, setText] = React.useState('');
   const [revErr, setRevErr] = React.useState('');
+  const [show, setShow] = React.useState(false);
   const srv = !!(window.FDT_SERVER && window.FDT_SERVER.server);
   if (!order) {
     const found = srv ? store.orders : q.replace(/\D/g, '').length >= 8 ? store.orders.filter((o) => o.customer.whatsapp.replace(/\D/g, '').endsWith(q.replace(/\D/g, '').slice(-8))) : [];
@@ -77,8 +78,9 @@ function TrackingScreen({ code, go, reorder }) {
               {!sent ? (<>
                 <div style={{ display: 'flex', gap: 6 }}>{[1, 2, 3, 4, 5].map((n) => <button key={n} onClick={() => setStars(n)} aria-label={n + ' estrelas'} style={{ border: 'none', background: 'none', cursor: 'pointer', width: 44, height: 44, display: 'grid', placeItems: 'center', color: n <= stars ? 'var(--tangerina-500)' : 'var(--marrom-300)' }}><TkIcon name="star" size={28} /></button>)}</div>
                 <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, 500))} placeholder="Conta pra gente (opcional)" style={{ ...ctInput, height: 80, padding: 12, resize: 'vertical' }}></textarea>
+                {srv ? <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 14 }}><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} style={{ marginTop: 3, width: 18, height: 18 }} /><span>Pode mostrar minha avaliação no site da Flor de Tangerina (só com meu primeiro nome).</span></label> : null}
                 {revErr ? <span role="alert" style={{ fontSize: 13, fontWeight: 700, color: 'var(--magenta-700)' }}>{revErr}</span> : null}
-                <div><TkButton disabled={!stars} onClick={() => (srv ? window.FDT_SERVER.site.review(order.code, stars, text).then(() => setSent(true)).catch((e) => setRevErr(e.message)) : setSent(true))}>Enviar avaliação</TkButton></div>
+                <div><TkButton disabled={!stars} onClick={() => (srv ? window.FDT_SERVER.site.review(order.code, stars, text, show).then(() => setSent(true)).catch((e) => setRevErr(e.message)) : setSent(true))}>Enviar avaliação</TkButton></div>
               </>) : <span style={{ fontSize: 15 }}>Seu cupom <b>VOLTEI10</b> (10% na próxima encomenda) já está no seu WhatsApp.</span>}
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}><TkButton variant="secondary" icon="shopping-bag" onClick={() => reorder(order)}>Pedir de novo</TkButton>{window.FDT_CONFIG.instagram ? <TkButton variant="ghost" icon="brand-instagram">Marcar no Instagram</TkButton> : null}</div>
             </div>

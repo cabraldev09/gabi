@@ -659,7 +659,10 @@ function Footer({
       fontWeight: 700,
       fontSize: 14,
       textDecoration: 'underline',
-      textUnderlineOffset: 4
+      textUnderlineOffset: 4,
+      minHeight: 44,
+      display: 'inline-flex',
+      alignItems: 'center'
     }
   }, l.label))) : null, /*#__PURE__*/React.createElement("div", {
     style: {
@@ -695,6 +698,7 @@ const HEADER_CSS = `
 .fdth-cart{transition:transform .2s}.fdth-cart:hover{transform:translateY(-1px)}
 .fdth-burger{display:none}
 @media (max-width:980px){.fdth-nav{display:none!important}.fdth-burger{display:grid}.fdth-order{display:none}}
+@media (max-width:1180px){.fdth-cart>span:nth-child(2){display:none!important}.fdth-cart{padding:0!important}}
 @media (max-width:520px){header [style*="--container-max"]{gap:4px!important;padding:0 12px!important}header a[aria-label^="Flor"]>span:first-child{display:none!important}.fdth-cart>span:nth-child(2){display:none!important}.fdth-cart{padding:0!important}}
 @media (max-width:360px){header a[aria-label^="Flor"]>span:last-child{zoom:.82}}
 @keyframes fdthDrawer{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}

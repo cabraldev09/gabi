@@ -164,6 +164,7 @@ async function api(req, res, url) {
 
   // ----- público: vitrine, cotação, cupom, pedido, acompanhamento -----
   if (M === 'GET' && p === '/api/public/state') return send(res, 200, publicState());
+  if (M === 'GET' && p === '/api/public/reviews') return send(res, 200, { items: orders.publicReviews() });
   if (M === 'POST' && p === '/api/delivery/quote') {
     if (!limiter.hit('quote:' + ip(req), 30, 10 * 60e3)) throw httpError(429, 'Muitas consultas de entrega. Tente em alguns minutos.');
     const b = parseJson(await readBody(req, 5e3)); const cep = String(b.cep || ''), address = catalog.clean(b.address, 200);
@@ -194,7 +195,7 @@ async function api(req, res, url) {
   m = p.match(/^\/api\/orders\/(FT-\d+)\/(review|demo-pay)$/);
   if (M === 'POST' && m) {
     const b = parseJson(await readBody(req, 5e3)); const r = orders.orderByToken(m[1], b.t); if (!r) throw httpError(404, 'Pedido não encontrado.');
-    if (m[2] === 'review') { if (!limiter.hit('review:' + ip(req), 10, 3600e3)) throw httpError(429, 'Muitas tentativas.'); return send(res, 200, orders.addReview(m[1], b.t, Number(b.stars), b.text)); }
+    if (m[2] === 'review') { if (!limiter.hit('review:' + ip(req), 10, 3600e3)) throw httpError(429, 'Muitas tentativas.'); return send(res, 200, orders.addReview(m[1], b.t, Number(b.stars), b.text, b.show === true)); }
     if (!simulatedPayments) throw httpError(403, 'Pagamento simulado desligado.');
     const o = JSON.parse(r.data); if (r.status !== 'recebido') throw httpError(409, 'Pedido já confirmado.');
     orders.syncOrder({ ...o, status: 'confirmado', payment: { ...o.payment, status: 'RECEIVED' } }, { source: 'site' }); outbox.tick().catch(() => {});
@@ -233,6 +234,9 @@ async function api(req, res, url) {
       return send(res, 201, { url: '/media/' + id });
     }
     if (M === 'GET' && p === '/api/admin/health') return send(res, 200, { ok: true, user: u.username, ifood: ifood.mode, whatsapp: whatsapp.name, email: emailer.name, ai: agent.mode, paymentsSimulated: simulatedPayments, db: path.basename(DB_FILE), devPassword: false, backups: backup.list().slice(0, 5) });
+    m = p.match(/^\/api\/admin\/reviews\/(FT-\d+)$/);
+    if (m && M === 'GET') return send(res, 200, { review: orders.reviewOf(m[1]) });
+    if (m && M === 'PUT') { orders.setApproved(m[1], parseJson(await readBody(req, 2e3)).approved === true); return send(res, 200, { ok: true }); }
     if (M === 'POST' && p === '/api/admin/backup') return send(res, 200, { file: backup.now() });
     // agente de IA
     if (p.startsWith('/api/admin/agent')) return agent.adminRoute(req, res, url, { readBody, parseJson, send, httpError, user: u });

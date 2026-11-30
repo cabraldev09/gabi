@@ -130,15 +130,19 @@ function create(db, outbox) {
       ifood: d ? { status: d.status, driver: drv ? { name: drv.name, vehicle: drv.vehicle, plate: drv.plate } : null } : undefined, track: track || undefined, review: rev || undefined,
     };
   }
-  function addReview(code, tok, stars, text) {
+  function addReview(code, tok, stars, text, show) {
     const r = orderByToken(code, tok); if (!r) throw httpError(404, 'Pedido não encontrado.');
     if (r.status !== 'entregue') throw httpError(409, 'Você poderá avaliar depois da entrega.');
     if (!Number.isInteger(stars) || stars < 1 || stars > 5) throw httpError(400, 'Escolha de 1 a 5 estrelas.');
     const t = String(text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 500);
     if (q('SELECT 1 FROM reviews WHERE order_code = ?').get(code)) throw httpError(409, 'Este pedido já foi avaliado.');
-    q('INSERT INTO reviews(order_code, stars, text) VALUES (?,?,?)').run(code, stars, t || null);
+    q('INSERT INTO reviews(order_code, stars, text, public) VALUES (?,?,?,?)').run(code, stars, t || null, show ? 1 : 0);
     return { stars, text: t };
   }
+  // avaliações para a vitrine: só com aceite da cliente + aprovação da loja; só o primeiro nome
+  const publicReviews = () => q("SELECT r.stars, r.text, r.created_at, u.name, (SELECT name FROM order_items WHERE order_code = r.order_code ORDER BY id LIMIT 1) AS item FROM reviews r JOIN orders o ON o.code = r.order_code JOIN customers u ON u.id = o.customer_id WHERE r.public = 1 AND r.approved = 1 AND r.stars >= 4 AND length(COALESCE(r.text, '')) >= 10 ORDER BY r.created_at DESC LIMIT 9").all().map((r) => ({ stars: r.stars, text: r.text, name: String(r.name || '').trim().split(/\s+/)[0] || 'Cliente', item: r.item || '', at: r.created_at }));
+  const reviewOf = (code) => q('SELECT stars, text, public, approved, created_at FROM reviews WHERE order_code = ?').get(code) || null;
+  const setApproved = (code, v) => { if (!reviewOf(code)) throw httpError(404, 'Avaliação não encontrada.'); q('UPDATE reviews SET approved = ? WHERE order_code = ?').run(v ? 1 : 0, code); };
   const returning = ({ cpf, phone }) => { const c = digits(cpf), p = normPhone(phone).digits; if (c.length < 11 && p.length < 12) return null; return !!q("SELECT 1 FROM orders o JOIN customers u ON u.id = o.customer_id WHERE o.status <> 'recebido' AND ((? <> '' AND u.cpf = ?) OR (? <> '' AND u.phone = ?)) LIMIT 1").get(c.length === 11 ? c : '', c, p, p); };
 
   // ---------- modelos ----------
@@ -172,7 +176,7 @@ function create(db, outbox) {
   // pedidos por dia de entrega (para o site fechar dias lotados) — sem dado de cliente
   const takenByDate = (fromISO) => Object.fromEntries(q("SELECT delivery_date d, COUNT(*) n FROM orders WHERE delivery_date >= ? AND delivery_date IS NOT NULL GROUP BY delivery_date").all(fromISO).map((r) => [r.d, r.n]));
 
-  return { syncOrder, applyDelivery, getState, putState, revOf, saveTemplates, getAgenda, saveAgenda, takenByDate, orderByToken, publicOrder, addReview, returning, normPhone, PIPELINE, STATE_KEYS };
+  return { syncOrder, applyDelivery, getState, putState, revOf, saveTemplates, getAgenda, saveAgenda, takenByDate, orderByToken, publicOrder, addReview, publicReviews, reviewOf, setApproved, returning, normPhone, PIPELINE, STATE_KEYS };
 }
 
 module.exports = { create, normPhone, PIPELINE, STATE_KEYS };

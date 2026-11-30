@@ -39,7 +39,17 @@ function ProductEditor({ store, initial, onClose }) {
     });
     onClose();
   });
-  const onPhoto = (e) => { const file = e.target.files && e.target.files[0]; if (!file) return; const r = new FileReader(); r.onload = () => set({ image: r.result }); r.readAsDataURL(file); };
+  // foto: reduz no navegador (máx. 1200 px, WebP) e, com servidor, envia e guarda só o endereço (/media/...)
+  const onPhoto = async (e) => {
+    const file = e.target.files && e.target.files[0]; e.target.value = ''; if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { window.FDT_SERVER.toast('Use uma foto JPG, PNG ou WebP.', true); return; }
+    if (file.size > 20e6) { window.FDT_SERVER.toast('Foto grande demais (máx. 20 MB).', true); return; }
+    try {
+      const url = URL.createObjectURL(file);
+      const dataUrl = await new Promise((ok, fail) => { const img = new Image(); img.onload = () => { const k = Math.min(1, 1200 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); ok(c.toDataURL('image/webp', 0.82)); }; img.onerror = () => fail(new Error('Não consegui ler essa imagem.')); img.src = url; });
+      if (window.FDT_SERVER.server) { const r = await fetch('/api/admin/uploads', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-FDT': '1' }, body: JSON.stringify({ dataUrl }) }); const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Falha ao enviar a foto.'); set({ image: j.url }); } else set({ image: dataUrl });
+    } catch (x) { window.FDT_SERVER.toast(x.message, true); }
+  };
   const descLen = f.description.length;
   const tips = ['Ingrediente principal', 'Recheio e cobertura', 'Para quantas pessoas', 'Ocasião (aniversário, café, presente)'];
   return (

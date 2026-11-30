@@ -4,6 +4,7 @@ const PROMO_CSS = `
 .pc{position:relative;border-radius:28px;background:var(--surface-card);border:1px solid var(--border-soft);box-shadow:var(--shadow-xs);overflow:hidden;isolation:isolate}
 .pc-stitch{position:absolute;inset:9px;width:calc(100% - 18px);height:calc(100% - 18px);pointer-events:none;overflow:visible}
 .pc-stitch rect{stroke-dasharray:7 6;}
+.pc h3{padding-right:92px}
 .pc-tag{position:absolute;top:-4px;right:34px;transform-origin:50% 0;z-index:3}
 .pc-photo{transition:transform .8s cubic-bezier(.16,1,.3,1)}
 .pc:hover .pc-photo.a{transform:rotate(-5deg) translateX(-3px)}.pc:hover .pc-photo.b{transform:rotate(4.5deg) translateX(3px) translateY(14px)}

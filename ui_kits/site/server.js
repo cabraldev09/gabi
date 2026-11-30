@@ -53,7 +53,7 @@
     items: (cart) => cart.map((i) => (i.id === 'caixa' ? { id: 'caixa', qty: i.qty, giftbox: i.giftbox, gift: i.gift } : { id: i.id, size: i.size, flavor: i.flavor, qty: i.qty })),
     async placeOrder(payload) { const r = await post('/api/orders', payload); remember(r.order.code, r.token); mergeOrder(r.order); return r.order; },
     async applyCoupon(payload) { return post('/api/coupons/apply', payload); },
-    async review(code, stars, text) { const t = (mine().find((x) => x.code === code) || {}).token; const r = await post(`/api/orders/${code}/review`, { t, stars, text }); await refreshMine(); return r; },
+    async review(code, stars, text, show) { const t = (mine().find((x) => x.code === code) || {}).token; const r = await post(`/api/orders/${code}/review`, { t, stars, text, show: !!show }); await refreshMine(); return r; },
     async demoPay(code) { const t = (mine().find((x) => x.code === code) || {}).token; await post(`/api/orders/${code}/demo-pay`, { t }); await refreshMine(); },
     refreshMine,
     // abre o link "/pedido/FT-1046?t=..." (vem do WhatsApp/e-mail): confere o token e guarda o pedido neste aparelho

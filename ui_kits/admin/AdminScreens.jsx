@@ -74,6 +74,7 @@ function AdminOrders({ store }) {
             <div style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}>
               {o.items.map((i, k) => <span key={k}>{i.qty}× {i.name}{i.size ? ' · ' + i.size : ''}{i.flavor ? ' · ' + i.flavor : ''}</span>)}
               <span style={{ color: 'var(--text-muted)' }}>{o.mode}{o.address ? ' · ' + o.address : ''}{o.mode === 'Entrega' && o.fee ? ' · entrega ' + window.FDT_brl(o.fee) : ''}{o.ifood ? ' · iFood: ' + ({ REQUESTED: 'solicitado', ASSIGN_DRIVER: 'motoboy a caminho do ateliê', ARRIVED_AT_ORIGIN: 'motoboy no ateliê', DISPATCHED: 'a caminho da cliente', ARRIVED_AT_DESTINATION: 'chegando', CONCLUDED: 'entregue', CANCELLED: 'cancelado' }[o.ifood.status] || o.ifood.status) : ''} · {o.date}{o.coupon ? ' · cupom ' + o.coupon : ''}</span>
+              {window.FDT_SERVER && window.FDT_SERVER.server && o.status === 'entregue' && window.AdminReviewBox ? <window.AdminReviewBox code={o.code} /> : null}
               {o.gift ? <span style={{ color: 'var(--magenta-700)', fontWeight: 700 }}>Presente para {o.gift.to || '—'}{o.gift.msg ? ': “' + o.gift.msg + '”' : ' (sem cartão)'}</span> : null}
             </div>
             <StatusTimeline order={o} />
@@ -302,7 +303,7 @@ function AdminMessages({ store }) {
                 <button type="button" onClick={() => wrap('_')} title="Itálico (selecione o texto)" style={{ width: 32, height: 32, borderRadius: 8, border: '1px solid var(--border-soft)', background: 'var(--surface-page)', fontStyle: 'italic', fontFamily: 'var(--font-serif)', fontSize: 16, cursor: 'pointer' }}>I</button>
               </div>
             </div>
-            <textarea ref={ref} value={cur.wa} onChange={(e) => setTpl({ wa: e.target.value })} rows={9} style={{ ...ad.input, height: 'auto', padding: 12, lineHeight: 1.5, resize: 'vertical', fontSize: 14.5 }} />
+            <textarea ref={ref} aria-label="Texto da mensagem" value={cur.wa} onChange={(e) => setTpl({ wa: e.target.value })} rows={9} style={{ ...ad.input, height: 'auto', padding: 12, lineHeight: 1.5, resize: 'vertical', fontSize: 14.5 }} />
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: 'var(--text-muted)' }}><span>{cur.wa.length} caracteres</span>{unknown.length ? <span style={{ color: 'var(--magenta-700)', fontWeight: 700 }}>Campo desconhecido: {unknown.join(', ')}</span> : null}</div>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

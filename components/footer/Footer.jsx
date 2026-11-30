@@ -39,7 +39,7 @@ export function Footer({
         </div>
         {links.length ? (
           <nav style={{ marginTop: 36, display: 'flex', gap: 22, flexWrap: 'wrap' }}>
-            {links.map((l) => <a key={l.label} href="#" onClick={(e) => { e.preventDefault(); l.onClick && l.onClick(); }} style={{ color: '#fff', fontFamily: 'var(--font-sans)', fontWeight: 700, fontSize: 14, textDecoration: 'underline', textUnderlineOffset: 4 }}>{l.label}</a>)}
+            {links.map((l) => <a key={l.label} href="#" onClick={(e) => { e.preventDefault(); l.onClick && l.onClick(); }} style={{ color: '#fff', fontFamily: 'var(--font-sans)', fontWeight: 700, fontSize: 14, textDecoration: 'underline', textUnderlineOffset: 4, minHeight: 44, display: 'inline-flex', alignItems: 'center' }}>{l.label}</a>)}
           </nav>
         ) : null}
         <div style={{ marginTop: 28, paddingTop: 18, borderTop: '1px solid rgba(255,255,255,.28)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontFamily: 'var(--font-sans)', fontSize: 13, color: 'var(--creme-100)' }}>

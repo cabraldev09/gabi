@@ -11,11 +11,11 @@ function ProductScreen({ id, go, addToCart }) {
   const brl = (n) => 'R$ ' + n.toFixed(2).replace('.', ',');
   return (
     <main style={{ maxWidth: 'var(--container-max)', margin: '0 auto', padding: '28px var(--gutter) 80px', boxSizing: 'border-box' }}>
-      <button onClick={() => go('catalog', p.cat)} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, border: 'none', background: 'none', color: 'var(--magenta-500)', fontFamily: 'var(--font-sans)', fontWeight: 700, fontSize: 14, cursor: 'pointer', padding: 0, marginBottom: 20 }}><PdIcon name="chevron-left" size={16} />{p.cat}</button>
+      <button onClick={() => go('catalog', p.cat)} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, border: 'none', background: 'none', color: 'var(--magenta-500)', fontFamily: 'var(--font-sans)', fontWeight: 700, fontSize: 14, cursor: 'pointer', padding: 0, minHeight: 44, marginBottom: 8 }}><PdIcon name="chevron-left" size={16} />{p.cat}</button>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 48, alignItems: 'start' }}>
         <PdPhoto alt={p.name} ratio="1 / 1" radius="var(--radius-lg)" />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          {p.badges.length ? <div style={{ display: 'flex', gap: 8 }}>{p.badges.map((b, i) => <PdBadge key={i} variant={b.variant} date={b.date} />)}</div> : null}
+          {p.badges.length ? <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{p.badges.map((b, i) => <PdBadge key={i} variant={b.variant} date={b.date} />)}</div> : null}
           <div>
             <h1 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 44, lineHeight: 1.1, color: 'var(--text-strong)' }}>{p.name}</h1>
             <p style={{ margin: '10px 0 0', fontSize: 17, lineHeight: 1.6 }}>{p.description}</p>

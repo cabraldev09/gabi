@@ -16,9 +16,9 @@ function IntegCard({ id, name, mark, color, desc, fields, value, onSave, docs })
   const disconnect = () => window.confirmSave({ title: 'Desconectar ' + name + '?', confirm: 'Desconectar', tone: 'danger', saved: name + ' desconectado' }, () => onSave({ ...integDefaults[id] }));
   return (
     <div style={{ ...ad.card, padding: 0, overflow: 'hidden' }}>
-      <button onClick={() => setOpen(!open)} aria-expanded={open} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 14, padding: 16, border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'var(--font-sans)', textAlign: 'left' }}>
+      <button onClick={() => setOpen(!open)} aria-expanded={open} style={{ width: '100%', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14, padding: 16, border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'var(--font-sans)', textAlign: 'left' }}>
         <span style={{ width: 44, height: 44, borderRadius: 12, background: color, color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 900, fontSize: 13, flex: 'none' }}>{mark}</span>
-        <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block', fontSize: 16, color: 'var(--text-strong)' }}>{name}</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{desc}</span></span>
+        <span style={{ flex: '1 1 200px', minWidth: 0 }}><b style={{ display: 'block', fontSize: 16, color: 'var(--text-strong)' }}>{name}</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{desc}</span></span>
         <span style={{ fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: status[1], color: status[2], whiteSpace: 'nowrap' }}>{status[0]}{value.ok && value.env ? ' · ' + (value.env === 'Produção' ? 'produção' : 'testes') : ''}</span>
         <StIcon name="chevron-down" size={18} style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .3s ease' }} />
       </button>
@@ -50,9 +50,9 @@ function IfoodConnection() {
   const st = live ? ['Conectado · produção', 'var(--oliva-100)', 'var(--oliva-700)'] : m === 'mock' ? ['Modo simulado (servidor)', 'var(--creme-200)', 'var(--text-muted)'] : ['Modo simulado (navegador)', 'var(--creme-200)', 'var(--text-muted)'];
   return (
     <div style={{ ...ad.card, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
         <span style={{ width: 44, height: 44, borderRadius: 12, background: '#EA1D2C', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 900, fontSize: 13, flex: 'none' }}>iFood</span>
-        <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block', fontSize: 16, color: 'var(--text-strong)' }}>iFood Entrega Fácil</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Motoboy do iFood para os pedidos do site; o valor da entrega vem da cotação do iFood</span></span>
+        <span style={{ flex: '1 1 200px', minWidth: 0 }}><b style={{ display: 'block', fontSize: 16, color: 'var(--text-strong)' }}>iFood Entrega Fácil</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Motoboy do iFood para os pedidos do site; o valor da entrega vem da cotação do iFood</span></span>
         <span style={{ fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: st[1], color: st[2], whiteSpace: 'nowrap' }}>{st[0]}</span>
       </div>
       {live ? <span style={{ fontSize: 14 }}>O servidor está autenticado no iFood. As chaves ficam só no servidor e nunca chegam ao navegador.</span> : (
@@ -78,9 +78,9 @@ function WhatsappConnection() {
   const st = live ? ['Conectado · WhatsApp Cloud API', 'var(--oliva-100)', 'var(--oliva-700)'] : h && h.whatsapp === 'mock' ? ['Modo simulado (servidor)', 'var(--creme-200)', 'var(--text-muted)'] : ['Servidor desligado', 'var(--creme-200)', 'var(--text-muted)'];
   return (
     <div style={{ ...ad.card, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
         <span style={{ width: 44, height: 44, borderRadius: 12, background: '#1F8A5B', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 900, fontSize: 13, flex: 'none' }}>WA</span>
-        <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block', fontSize: 16, color: 'var(--text-strong)' }}>WhatsApp</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Mensagens automáticas a cada etapa do pedido, só para quem aceitou no checkout</span></span>
+        <span style={{ flex: '1 1 200px', minWidth: 0 }}><b style={{ display: 'block', fontSize: 16, color: 'var(--text-strong)' }}>WhatsApp</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Mensagens automáticas a cada etapa do pedido, só para quem aceitou no checkout</span></span>
         <span style={{ fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: st[1], color: st[2], whiteSpace: 'nowrap' }}>{st[0]}</span>
       </div>
       {live ? <span style={{ fontSize: 14 }}>O servidor está enviando pela API oficial. O token fica só no servidor. Acompanhe cada envio na aba <b>Envios</b>.</span> : (

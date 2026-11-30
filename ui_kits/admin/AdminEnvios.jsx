@@ -67,4 +67,22 @@ function AdminEnvios() {
   );
 }
 
+// Avaliação do pedido (no detalhe de Pedidos): a cliente só aparece no site se aceitou E você aprovar
+function AdminReviewBox({ code }) {
+  const [r, setR] = React.useState(undefined);
+  const load = React.useCallback(() => fetch('/api/admin/reviews/' + code, { credentials: 'same-origin' }).then((x) => (x.ok ? x.json() : { review: null })).then((j) => setR(j.review)).catch(() => setR(null)), [code]);
+  React.useEffect(() => { setR(undefined); load(); }, [code]);
+  if (!r) return null;
+  const set = (v) => fetch('/api/admin/reviews/' + code, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-FDT': '1' }, body: JSON.stringify({ approved: v }) }).then(load);
+  return (
+    <div style={{ padding: 12, borderRadius: 12, background: 'var(--creme-200)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <b style={{ fontSize: 14, color: 'var(--text-strong)' }}>Avaliação da cliente: {'★'.repeat(r.stars)}{'☆'.repeat(5 - r.stars)}</b>
+      {r.text ? <span style={{ fontSize: 14 }}>“{r.text}”</span> : null}
+      <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{r.public ? 'A cliente aceitou aparecer no site.' : 'A cliente NÃO quis aparecer no site.'}</span>
+      {r.public && r.stars >= 4 ? <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14, fontWeight: 700 }}><input type="checkbox" checked={!!r.approved} onChange={(e) => set(e.target.checked)} style={{ width: 18, height: 18 }} />Mostrar no site (na home)</label> : null}
+    </div>
+  );
+}
+
 window.AdminEnvios = AdminEnvios;
+window.AdminReviewBox = AdminReviewBox;

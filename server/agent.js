@@ -226,7 +226,13 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
   // ---------- rotas do admin ----------
   async function adminRoute(req, res, url, { readBody, parseJson, send, user }) {
     const p = url.pathname, M = req.method; let m;
-    if (M === 'GET' && p === '/api/admin/agent') return send(res, 200, { config: getConfig(), defaults: DEFAULT_CONFIG, models: MODELS, mode: hasKey ? 'claude' : 'sem-chave', repliesToday: repliesToday(), examples: q('SELECT id, question, answer, active, created_at FROM agent_examples ORDER BY id DESC LIMIT 100').all(), fixedRules: FIXED_RULES, tools: TOOLS.map((t) => ({ name: t.name, description: t.description })) });
+    if (M === 'GET' && p === '/api/admin/agent') return send(res, 200, { config: getConfig(), defaults: DEFAULT_CONFIG, models: MODELS, mode: hasKey ? 'claude' : 'sem-chave', whatsapp: whatsapp.name, repliesToday: repliesToday(), examples: q('SELECT id, question, answer, active, created_at FROM agent_examples ORDER BY id DESC LIMIT 100').all(), fixedRules: FIXED_RULES, tools: TOOLS.map((t) => ({ name: t.name, description: t.description })) });
+    // só no modo simulado do WhatsApp: injeta uma mensagem recebida para demonstrar a conversa de ponta a ponta
+    if (M === 'POST' && p === '/api/admin/agent/simulate') {
+      if (whatsapp.name !== 'mock') throw httpError(403, 'Disponível apenas com o WhatsApp simulado.');
+      const b = parseJson(await readBody(req, 5e3)); const from = orders.normPhone(b.from).digits; if (!orders.normPhone(from).valid) throw httpError(400, 'Telefone inválido.');
+      await handleInbound({ from, text: String(b.text || '').slice(0, 1000), id: 'sim.' + Date.now() + '.' + Math.random().toString(36).slice(2, 7) }); return send(res, 200, { ok: true });
+    }
     if (M === 'PUT' && p === '/api/admin/agent/config') { const b = parseJson(await readBody(req, 60e3)); return send(res, 200, { config: saveConfig(b.config || {}, user.username) }); }
     if (M === 'GET' && p === '/api/admin/agent/history') return send(res, 200, { items: q('SELECT id, author, created_at, config FROM agent_config_history ORDER BY id DESC LIMIT 30').all().map((r) => ({ ...r, config: JSON.parse(r.config) })) });
     if (M === 'POST' && p === '/api/admin/agent/restore') { const b = parseJson(await readBody(req, 2e3)); const r = q('SELECT config FROM agent_config_history WHERE id = ?').get(Number(b.id)); if (!r) throw httpError(404, 'Versão não encontrada.'); return send(res, 200, { config: saveConfig(JSON.parse(r.config), user.username) }); }
