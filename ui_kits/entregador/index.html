@@ -179,7 +179,7 @@ function App() {
       </header>
       <main style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
         {o ? <Delivery o={o} back={() => setSel(null)} toast={toast} /> : (<>
-          <div className="dr-in" style={{ display: 'flex', alignItems: 'center', gap: 16, padding: 18, borderRadius: 24, background: 'linear-gradient(135deg, var(--magenta-500), var(--magenta-800))', color: '#fff', boxShadow: 'var(--shadow-md)' }}>
+          <div className="dr-in" style={{ display: 'flex', alignItems: 'center', gap: 16, padding: 18, borderRadius: 24, background: 'var(--magenta-700)', color: '#fff', boxShadow: 'var(--shadow-md)' }}>
             <Ring value={list.length ? (list.length - pending.length) / list.length : 0} label={(list.length - pending.length) + '/' + list.length} sub="entregues" />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <b style={{ fontSize: 20 }}>{pending.length ? pending.length + ' parada' + (pending.length > 1 ? 's' : '') + ' hoje' : 'Rota concluída!'}</b>

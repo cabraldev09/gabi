@@ -20,7 +20,7 @@ function AdminConfirmHost() {
   return (
     <>
       {req ? (
-        <div role="dialog" aria-modal="true" aria-labelledby="cf-t" onClick={() => done(false)} style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(74,44,24,.32)', backdropFilter: 'blur(2px)', display: 'grid', placeItems: 'center', padding: 16, animation: 'cfFade .25s ease both' }}>
+        <div role="dialog" aria-modal="true" aria-labelledby="cf-t" onClick={() => done(false)} style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(74,44,24,.32)', display: 'grid', placeItems: 'center', padding: 16, animation: 'cfFade .25s ease both' }}>
           <div onClick={(e) => e.stopPropagation()} style={{ width: 'min(440px, 100%)', background: 'var(--creme-50)', borderRadius: 22, boxShadow: 'var(--shadow-lg)', padding: 24, display: 'flex', flexDirection: 'column', gap: 14, animation: 'cfPop .35s cubic-bezier(.16,1,.3,1) both' }}>
             <span style={{ width: 44, height: 44, borderRadius: 999, display: 'grid', placeItems: 'center', background: danger ? 'var(--magenta-50)' : 'var(--oliva-100)', color: danger ? 'var(--magenta-700)' : 'var(--oliva-700)' }}><CfIcon name={danger ? 'trash-2' : 'check'} size={20} strokeWidth={2.2} /></span>
             <b id="cf-t" style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 24, color: 'var(--text-strong)', lineHeight: 1.15 }}>{req.title || 'Salvar alterações?'}</b>
