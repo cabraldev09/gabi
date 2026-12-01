@@ -108,7 +108,6 @@ function App() {
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--surface-page)' }}>
       <AppHeader nav={store.categories} active={route.name === 'catalog' ? route.arg : undefined} cartCount={count} cartTotal={count ? window.FDT_brl(cart.reduce((s, i) => s + i.price * i.qty, 0)) : undefined} onAccount={() => go('tracking')} onCart={() => go('cart')} onLogo={() => go('home')} onOrder={() => go('catalog', 'Bolos')} onNavigate={(n) => go('catalog', n)}
-        announcementAction={<button onClick={toggleSeason} style={btnChip}>{season === 'natal' ? 'Ver identidade base' : 'Ver camada de Natal'}</button>}
         announcement={season === 'natal' ? (daysLeft > 0 ? `Faltam ${daysLeft} dias para encerrar as encomendas de Natal (20/12)` : 'Encomendas de Natal encerradas') : 'Encomendas com 48 h de antecedência · entregamos em toda Porto Velho'} />
       <div key={route.name + (route.arg || '')} className="fdt-page" style={{ flex: 1, paddingBottom: mobile ? 76 : 0 }}>{screen}</div>
       <div className="fdt-footer-edge" aria-hidden="true"></div>
