@@ -113,7 +113,7 @@ function App() {
       <div className="fdt-footer-edge" aria-hidden="true"></div>
       <AppFooter whatsapp={window.FDT_CONFIG.whatsapp} instagram={window.FDT_CONFIG.instagram} deliveryArea="Entrega em Porto Velho por motoboy do iFood" pickup={'Retirada grátis no ' + window.FDT_ATELIE.nome + ', ' + window.FDT_ATELIE.endereco}
         links={[{ label: 'Meus pedidos', onClick: () => go('tracking') }, { label: 'Monte sua caixa', onClick: () => go('gift') }, { label: 'Como pedir e entregas', onClick: () => go('info') }, { label: 'Área da confeitaria', onClick: () => { location.href = '../admin/index.html'; } }]} />
-      {toast ? (
+      {toast && route.name !== 'cart' ? (
         <div role="status" style={{ position: 'fixed', left: '50%', bottom: mobile ? 88 : 24, transform: 'translateX(-50%)', zIndex: 60, display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px 12px 18px', borderRadius: 999, background: 'var(--marrom-900)', color: '#fff', boxShadow: 'var(--shadow-lg)', animation: 'fdtToast .35s cubic-bezier(.22,.8,.32,1) both', fontFamily: 'var(--font-sans)', fontSize: 14, maxWidth: 'calc(100vw - 32px)' }}>
           <WaIcon name="check" size={18} color="var(--tangerina-300)" strokeWidth={2.4} /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0, flex: '1 1 auto' }}>{toast} na sacola</span>
           <button onClick={() => { setToast(null); go('cart'); }} style={{ flex: 'none', minHeight: 36, padding: '0 14px', borderRadius: 999, border: 'none', background: 'var(--magenta-500)', color: '#fff', fontWeight: 800, cursor: 'pointer', fontFamily: 'var(--font-sans)' }}>Ver sacola</button>
