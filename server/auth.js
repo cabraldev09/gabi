@@ -27,17 +27,18 @@ function passwordProblem(pw, username) {
 
 function create(db, limiter, env = process.env) {
   const q = (sql) => db.prepare(sql);
+  const iso = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
 
   // Cria o primeiro admin. Produção exige ADMIN_USER + ADMIN_PASSWORD; em desenvolvimento usa uma senha padrão e obriga a trocar.
   async function ensureAdmin() {
     if ((await q('SELECT COUNT(*) n FROM admin_users').get()).n > 0) return { created: false };
     if (env.ADMIN_USER && env.ADMIN_PASSWORD) {
       const bad = passwordProblem(env.ADMIN_PASSWORD, env.ADMIN_USER); if (bad) throw new Error('ADMIN_PASSWORD recusada: ' + bad);
-      await q('INSERT INTO admin_users(username, password_hash, must_change) VALUES (?,?,0)').run(env.ADMIN_USER, hashPassword(env.ADMIN_PASSWORD));
+      await q('INSERT INTO admin_users(username, password_hash, must_change, created_at) VALUES (?,?,0,?)').run(env.ADMIN_USER, hashPassword(env.ADMIN_PASSWORD), iso());
       return { created: true, dev: false };
     }
     if (PROD) throw new Error('Defina ADMIN_USER e ADMIN_PASSWORD (mín. 10 caracteres) antes de iniciar em produção.');
-    await q('INSERT INTO admin_users(username, password_hash, must_change) VALUES (?,?,1)').run('flor', hashPassword('tangerina'));
+    await q('INSERT INTO admin_users(username, password_hash, must_change, created_at) VALUES (?,?,1,?)').run('flor', hashPassword('tangerina'), iso());
     return { created: true, dev: true };
   }
 
@@ -51,7 +52,7 @@ function create(db, limiter, env = process.env) {
     if (!ok) { await limiter.hit(kIp, 1e9, 10 * 60e3); throw httpError(401, 'Usuário ou senha incorretos.'); }
     await limiter.clear(kIp);
     const t = token(32);
-    await q('INSERT INTO sessions(token_hash, user_id, expires_at) VALUES (?,?,?)').run(sha256(t), u.id, Date.now() + SESSION_MS);
+    await q('INSERT INTO sessions(token_hash, user_id, expires_at, created_at) VALUES (?,?,?,?)').run(sha256(t), u.id, Date.now() + SESSION_MS, iso());
     return { token: t, user: { id: u.id, username: u.username }, mustChange: !!u.must_change, maxAge: SESSION_MS };
   }
 

@@ -20,6 +20,12 @@ let initPromise = null;
 function init() {
   if (initPromise) return initPromise;
   initPromise = (async () => {
+    try { return await initOnce(); } catch (e) { initPromise = null; throw e; }   // falhou: não fica preso em erro para sempre nesta instância
+  })();
+  return initPromise;
+}
+async function initOnce() {
+  {
     if (!CONNECTION_STRING) throw new Error('Defina DATABASE_URL (connection string do Postgres/Supabase).');
     const db = await require('./db').open(CONNECTION_STRING);
     const limiter = H.rateLimiter(db);
@@ -333,8 +339,7 @@ function init() {
     }
 
     return { requestHandler, db, outbox, orders, whatsapp, auth, checkout, quote, agent, boot, simulatedPayments, liveIfood, emailer, reconcileDeliveries };
-  })();
-  return initPromise;
+  }
 }
 
 if (require.main === module) {
