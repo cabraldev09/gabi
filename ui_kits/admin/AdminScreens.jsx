@@ -66,6 +66,9 @@ const ORD_CSS = `
 .ord-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,440px);gap:20px;align-items:start}
 .ord-panel{position:sticky;top:24px;max-height:calc(100vh - 48px);overflow-y:auto}
 .ord-row{cursor:pointer;transition:background .15s}.ord-row:hover{background:var(--surface-page)}.ord-row.is-on{background:var(--magenta-50)}
+.ord-cards{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.ord-card{width:100%;display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-radius:16px;border:1px solid var(--border-soft);background:var(--surface-card);text-align:left;font-family:var(--font-sans);color:var(--text-body);cursor:pointer;transition:transform .12s}
+.ord-card:active{transform:scale(.99)}
 .ord-search{position:relative;flex:1 1 260px;max-width:420px}.ord-search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-muted);pointer-events:none}
 @media (max-width:1080px){.ord-grid{grid-template-columns:minmax(0,1fr)}.ord-panel{display:none}}
 `;
@@ -147,6 +150,7 @@ function OrderDetail({ o, setStatus, onClose }) {
 function AdminOrders({ store }) {
   React.useEffect(() => { if (document.getElementById('ord-css')) return; const el = document.createElement('style'); el.id = 'ord-css'; el.textContent = ORD_CSS; document.head.appendChild(el); }, []);
   const wide = useWide(1081);
+  const roomy = useWide(821);
   const [sel, setSel] = React.useState(null);
   const [filter, setFilter] = React.useState('Todos');
   const [q, setQ] = React.useState('');
@@ -166,13 +170,26 @@ function AdminOrders({ store }) {
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
         <label className="ord-search">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por pedido, nome, telefone ou e-mail" aria-label="Buscar pedidos" style={{ ...ad.input, paddingLeft: 38 }} />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar pedido, nome ou telefone" aria-label="Buscar pedidos" style={{ ...ad.input, paddingLeft: 38 }} />
         </label>
         <div role="radiogroup" aria-label="Filtrar pedidos" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {opts.map((k) => <button key={k} type="button" role="radio" aria-checked={filter === k} onClick={() => setFilter(k)} style={{ minHeight: 40, padding: '0 14px', borderRadius: 999, border: '1px solid ' + (filter === k ? 'var(--magenta-500)' : 'var(--border-soft)'), background: filter === k ? 'var(--magenta-50)' : 'var(--surface-card)', color: filter === k ? 'var(--magenta-800)' : 'var(--text-body)', font: '700 14px var(--font-sans)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>{k}<span style={{ fontSize: 12, color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>{counts[k]}</span></button>)}
         </div>
       </div>
       <div className="ord-grid">
+        {list.length && !roomy ? (
+          <ul className="ord-cards" aria-label="Lista de pedidos">
+            {list.map((x) => (
+              <li key={x.code}>
+                <button type="button" className="ord-card" onClick={() => setSel(x.code)} aria-label={'Abrir ' + x.code + ', ' + x.customer.name}>
+                  <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}><b style={{ fontSize: 16, color: 'var(--text-strong)' }}>{x.code}</b><b style={{ fontSize: 16, color: 'var(--text-price)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{window.FDT_brl(x.total)}</b></span>
+                  <span style={{ fontSize: 15, color: 'var(--text-strong)' }}>{x.customer.name} · {x.date}</span>
+                  <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}><span style={{ fontSize: 13, color: 'var(--text-muted)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.mode === 'Entrega' ? window.FDT_WHERE(x) : 'Retirada'}</span><OrderStatus order={x} /></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
         <div style={{ ...ad.card, padding: 0, overflow: 'auto' }}>
           {list.length ? (
             <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--font-sans)' }}>
@@ -197,6 +214,7 @@ function AdminOrders({ store }) {
             </div>
           )}
         </div>
+        )}
         {wide && shownSel ? <aside className="ord-panel" style={ad.card} aria-label={'Detalhes do ' + shownSel.code}><OrderDetail o={shownSel} setStatus={setStatus} /></aside> : null}
       </div>
       {!wide && shownSel ? ReactDOM.createPortal(
