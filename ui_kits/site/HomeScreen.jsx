@@ -1,10 +1,14 @@
-const { Button: KitButton, Icon: KitIcon, GiftTag: KitGiftTag } = window.FlorDeTangerinaDesignSystem_d2b2d4;
+const { Button: KitButton, Icon: KitIcon, GiftTag: KitGiftTag, Logo: KitLogo } = window.FlorDeTangerinaDesignSystem_d2b2d4;
 
 const HOME_CSS = `
 .hm{display:flex;flex-direction:column;gap:clamp(56px,8vw,104px);padding:clamp(16px,3vw,32px) 0 clamp(56px,8vw,96px)}
 .hm-sec{width:100%;max-width:var(--container-max);margin:0 auto;padding:0 var(--gutter);box-sizing:border-box}
 .hm-hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center;border-radius:28px;padding:clamp(20px,4vw,56px)}
-.hm-hero-img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:20px;display:block;max-height:560px}
+.hm-hero-media{position:relative}.hm-hero-img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:20px;display:block;max-height:560px}
+.hm-seal{position:absolute;left:-34px;bottom:-30px;filter:drop-shadow(0 12px 22px rgba(0,0,0,.3));transform:rotate(-8deg);animation:hmSeal .9s cubic-bezier(.16,1,.3,1) .2s both;pointer-events:none}
+.hm-seal span{width:clamp(108px,12vw,150px)!important;height:auto!important}
+@keyframes hmSeal{from{opacity:0;transform:rotate(-24deg) scale(.8)}to{opacity:1;transform:rotate(-8deg) scale(1)}}
+@media (prefers-reduced-motion:reduce){.hm-seal{animation:none}}
 .hm-h1{margin:0;font-family:var(--font-serif);font-weight:500;font-size:clamp(38px,5.4vw,64px);line-height:1.02;letter-spacing:-.01em;text-wrap:balance}
 .hm-script{display:block;font-family:var(--font-script);font-weight:400;font-size:clamp(46px,6.6vw,80px);line-height:1.05;margin-top:2px}
 .hm-h2{margin:0;font-family:var(--font-serif);font-weight:500;font-size:clamp(28px,3.4vw,40px);line-height:1.1;color:var(--text-strong)}
@@ -12,7 +16,7 @@ const HOME_CSS = `
 .hm-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
 .hm-steps li{display:flex;flex-direction:column;gap:6px;padding-top:16px;border-top:1px solid var(--border-strong)}
 .hm-num{font-family:var(--font-serif);font-size:44px;line-height:1;color:var(--magenta-500)}
-@media (max-width:860px){.hm-hero{grid-template-columns:1fr;border-radius:24px}.hm-hero-media{order:-1}.hm-hero-img{aspect-ratio:4/3}.hm-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:860px){.hm-hero{grid-template-columns:1fr;border-radius:24px}.hm-hero-media{order:-1}.hm-hero-img{aspect-ratio:4/3}.hm-seal{left:auto;right:-6px;bottom:-26px}.hm-seal span{width:96px!important}.hm-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:480px){.hm-steps{grid-template-columns:1fr}}
 `;
 
@@ -54,7 +58,8 @@ function Hero({ season, go, photo, daysLeft }) {
         </div>
         {natal && daysLeft > 0 ? <span style={{ fontSize: 14, color: soft, display: 'inline-flex', alignItems: 'center', gap: 8 }}><KitIcon name="clock" size={16} color={accent} />Encomendas de Natal fecham em {daysLeft} {daysLeft === 1 ? 'dia' : 'dias'}</span> : null}
       </div>
-      {photo ? <div className="hm-hero-media"><img className="hm-hero-img" src={photo.image} alt={photo.name} fetchpriority="high" /></div> : null}
+      {photo ? <div className="hm-hero-media"><img className="hm-hero-img" src={photo.image} alt={photo.name} fetchpriority="high" />{natal ? <div className="hm-seal" aria-hidden="true"><KitLogo variant="selo-natal" height={150} /></div> : null}</div>
+        : natal ? <div style={{ display: 'grid', placeItems: 'center' }}><div style={{ filter: 'drop-shadow(0 12px 22px rgba(0,0,0,.3))', transform: 'rotate(-6deg)' }}><KitLogo variant="selo-natal" height={220} /></div></div> : null}
     </section>
   );
 }
