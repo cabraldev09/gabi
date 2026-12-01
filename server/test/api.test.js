@@ -571,3 +571,22 @@ test('pronta entrega: cadastro no painel, vitrine pública, reserva sem vender d
   adm = (await call('GET', '/api/admin/ready')).json.items.find((x) => x.id === pe.id); assert.equal(adm.qty, 1, 'pedido pago não devolve'); assert.equal(adm.soldToday, 1);
   assert.equal((await call('DELETE', '/api/admin/ready/' + pe.id)).status, 200);
 });
+
+test('fotos: excluir foto solta, recusar foto em uso e limpar foto esquecida', async () => {
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const up = async () => (await call('POST', '/api/admin/uploads', { dataUrl: png })).json.url;
+  const a = await up(); const id = a.split('/').pop();
+  assert.equal((await call('DELETE', '/api/admin/uploads/' + id, undefined, { auth: false })).status, 401);
+  assert.equal((await call('DELETE', '/api/admin/uploads/' + id)).status, 200);
+  assert.equal((await call('GET', a, undefined, { auth: false })).status, 404, 'arquivo apagado');
+  const b = await up(); const bid = b.split('/').pop();
+  const prods = (await call('GET', '/api/admin/state')).json.state.products;
+  await call('PUT', '/api/admin/state/products', { value: prods.map((p, i) => (i === 0 ? { ...p, image: b } : p)) });
+  assert.equal((await call('DELETE', '/api/admin/uploads/' + bid)).status, 409, 'foto de produto salvo não some');
+  const c = await up(); const cid = c.split('/').pop();
+  await app.db.prepare("UPDATE uploads SET created_at = '2000-01-01T00:00:00Z' WHERE id IN (?, ?)").run(cid, bid);
+  assert.equal(await app.purgeOrphanUploads(), 1, 'só a esquecida');
+  assert.equal((await call('GET', b, undefined, { auth: false })).status, 200);
+  assert.equal((await call('GET', c, undefined, { auth: false })).status, 404);
+  await call('PUT', '/api/admin/state/products', { value: prods });
+});

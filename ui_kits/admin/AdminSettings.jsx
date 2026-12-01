@@ -99,40 +99,131 @@ function WhatsappConnection() {
   );
 }
 
+const ST_CSS = `
+.st-wrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;align-items:start;max-width:1080px}
+.st-nav{position:sticky;top:24px;display:flex;flex-direction:column;gap:4px;padding:8px;background:var(--surface-card);border:1px solid var(--border-soft);border-radius:18px;box-shadow:0 1px 2px rgba(40,28,18,.04),0 6px 20px rgba(40,28,18,.04)}
+.st-tab{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 12px;border:0;border-radius:12px;background:none;cursor:pointer;font:600 14.5px var(--font-sans);color:var(--text-body);text-align:left;transition:background .15s,color .15s}
+.st-tab:hover{background:#F4F0EB;color:var(--text-strong)}
+.st-tab.is-on{background:var(--magenta-50);color:var(--magenta-800);font-weight:800}
+.st-tab .st-ic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:#F4F0EB;color:var(--text-muted);flex:none;transition:background .15s,color .15s}
+.st-tab.is-on .st-ic{background:#fff;color:var(--magenta-500);box-shadow:0 2px 6px rgba(194,24,91,.15)}
+.st-tab small{display:block;font-size:12px;font-weight:600;color:var(--text-muted);margin-top:1px}
+.st-panel{display:flex;flex-direction:column;gap:16px;min-width:0;animation:fdtPop .25s cubic-bezier(.22,.8,.32,1) both}
+.st-head{display:flex;flex-direction:column;gap:4px;margin-bottom:2px}
+.st-head h2{margin:0;font-size:20px;font-weight:800;color:var(--text-strong);letter-spacing:-.01em}
+.st-head p{margin:0;font-size:14px;color:var(--text-muted);line-height:1.5}
+.st-card{background:var(--surface-card);border:1px solid var(--border-soft);border-radius:18px;box-shadow:0 1px 2px rgba(40,28,18,.04),0 6px 20px rgba(40,28,18,.04);overflow:hidden}
+.st-row{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:16px 28px;padding:18px 22px;align-items:start}
+.st-row+.st-row{border-top:1px solid var(--border-soft)}
+.st-row b{display:block;font-size:14.5px;color:var(--text-strong)}
+.st-row span.st-desc{display:block;margin-top:3px;font-size:13px;line-height:1.45;color:var(--text-muted)}
+.st-save{position:sticky;bottom:16px;z-index:20;display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;padding:12px 14px 12px 18px;border-radius:16px;background:#2B1B12;color:#fff;box-shadow:0 12px 32px rgba(43,27,18,.28);animation:fdtPop .25s cubic-bezier(.22,.8,.32,1) both}
+.st-chips{display:flex;gap:8px;flex-wrap:wrap}
+.st-chip{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:999px;background:var(--surface-card);border:1px solid var(--border-soft);font-size:13px;font-weight:700;color:var(--text-body)}
+.st-chip i{width:8px;height:8px;border-radius:999px;background:#C9BBAA}
+.st-chip.is-ok i{background:#3f9b4f;box-shadow:0 0 0 3px rgba(63,155,79,.18)}
+@media (max-width:900px){.st-wrap{grid-template-columns:minmax(0,1fr);gap:16px}.st-nav{position:static;flex-direction:row;overflow-x:auto;scrollbar-width:none;padding:6px}.st-nav::-webkit-scrollbar{display:none}.st-tab{flex:none;min-height:42px;padding:0 12px 0 6px}.st-tab small{display:none}.st-tab .st-ic{width:30px;height:30px}.st-row{grid-template-columns:minmax(0,1fr);gap:10px;padding:16px}}
+@media (max-width:820px){.st-save{bottom:calc(84px + env(safe-area-inset-bottom))}}
+`;
+const stSvg = (d) => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: d }} />;
+const ST_ICONS = {
+  loja: '<path d="M3 9.5 4.5 4h15L21 9.5"/><path d="M3 9.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8M10 20v-5h4v5"/>',
+  sobre: '<path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14l-4-3H6a2 2 0 0 1-2-2Z"/><path d="M8 8h8M8 12h5"/>',
+  seguranca: '<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6Z"/><path d="m9 12 2 2 4-4"/>',
+  integracoes: '<path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0Z"/><path d="M12 16v5"/>',
+};
+function StRow({ title, desc, children }) {
+  return <div className="st-row"><div><b>{title}</b>{desc ? <span className="st-desc">{desc}</span> : null}</div><div style={{ minWidth: 0 }}>{children}</div></div>;
+}
+
 function AdminSettings({ store }) {
+  React.useEffect(() => { if (document.getElementById('st-css')) return; const el = document.createElement('style'); el.id = 'st-css'; el.textContent = ST_CSS; document.head.appendChild(el); }, []);
   const [integ, setInteg] = React.useState(loadInteg);
   const saveInteg = (id, v) => { const next = { ...integ, [id]: v }; setInteg(next); localStorage.setItem(INTEG_KEY, JSON.stringify(next)); };
   const shop = store.shop || { name: 'Flor de Tangerina', address: 'Total Ville 2, Aeroclube · Porto Velho', closed: 'Domingo e segunda', hours: '9h às 18h', cutoff: '20/12' };
   const [s, setS] = React.useState(shop);
+  React.useEffect(() => { setS(store.shop || shop); }, [JSON.stringify(store.shop || {})]);
   const dirty = JSON.stringify(s) !== JSON.stringify(shop);
   const saveShop = () => window.confirmSave({ title: 'Salvar dados da loja?', changes: [s.address, 'Atendimento: ' + s.hours, s.whatsapp ? 'WhatsApp: ' + s.whatsapp : 'Sem WhatsApp no site'], saved: 'Dados da loja salvos' }, () => window.FDT_STORE.save((x) => ({ ...x, shop: s })));
   const [ifLive, setIfLive] = React.useState(false);
   React.useEffect(() => { window.FDT_SERVER.admin.health().then((h) => setIfLive(!!h && h.ifood === 'ifood')); }, []);
+  const [me, setMe] = React.useState(null);
+  React.useEffect(() => { if (window.FDT_SERVER.server) fetch('/api/auth/me', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => setMe(j.user)).catch(() => {}); }, []);
   const connected = Object.entries(integ).filter(([k, x]) => (k === 'ifood' ? ifLive : x.ok)).length;
+  const owner = !window.FDT_SERVER.user || window.FDT_SERVER.user.role !== 'cozinha';
+  const initial = (() => { try { return sessionStorage.getItem('fdt-st-tab') || 'loja'; } catch (e) { return 'loja'; } })();
+  const [tab, setTabRaw] = React.useState(initial);
+  const setTab = (t) => { setTabRaw(t); try { sessionStorage.setItem('fdt-st-tab', t); } catch (e) { /* privado */ } };
+  const tabs = [
+    ['loja', 'Loja e contato', 'endereço, horário, WhatsApp'],
+    ['sobre', 'Página Sobre', 'a história da confeitaria'],
+    ...(window.FDT_SERVER.server ? [['seguranca', 'Segurança e acesso', 'duas etapas e pessoas']] : []),
+    ['integracoes', 'Integrações', connected + ' de 4 conectadas'],
+  ];
+  const cur = tabs.some((t) => t[0] === tab) ? tab : 'loja';
+  const field = (k, props = {}) => <input style={ad.input} value={s[k] || ''} onChange={(e) => setS({ ...s, [k]: props.clean ? props.clean(e.target.value) : e.target.value })} {...{ placeholder: props.placeholder, inputMode: props.inputMode, 'aria-label': props.label }} />;
+  const waOk = String(shop.whatsapp || '').replace(/\D/g, '').length >= 10;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 24, maxWidth: 880 }}>
-      <div><h1 style={ad.h1}>Configurações</h1><span style={{ fontSize: 14, color: 'var(--text-muted)' }}>{connected} de 4 integrações conectadas.</span></div>
-      {window.SecuritySection ? <window.SecuritySection /> : null}
-      <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <b style={{ fontSize: 17, color: 'var(--text-strong)' }}>Integrações</b>
-        <IntegCard id="efi" name="Efí Bank" mark="efi" desc="Pix e cartão de crédito no checkout" value={integ.efi} onSave={(v) => saveInteg('efi', v)} docs="docs/pagamentos-efi.md" fields={[{ k: 'clientId', label: 'Client ID', req: true }, { k: 'secret', label: 'Client Secret', secret: true, req: true }, { k: 'pixKey', label: 'Chave Pix', req: true, ph: 'e-mail, CNPJ ou chave aleatória' }, { k: 'cert', label: 'Enviar certificado .p12', type: 'file', accept: '.p12,.pem', req: true }]} />
-        <IfoodConnection />
-        <WhatsappConnection />
-        <IntegCard id="email" name="E-mail" mark="email" desc="Confirmação e acompanhamento por e-mail" value={integ.email} onSave={(v) => saveInteg('email', v)} fields={[{ k: 'from', label: 'Remetente', req: true }, { k: 'apiKey', label: 'Chave do serviço (Resend)', secret: true, req: true }]} />
-      </section>
-      <section style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <b style={{ fontSize: 17, color: 'var(--text-strong)' }}>Loja</b>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 12 }}>
-          <AdField label="Endereço de saída"><input style={ad.input} value={s.address} onChange={(e) => setS({ ...s, address: e.target.value })} /></AdField>
-          <AdField label="Horário de atendimento"><input style={ad.input} value={s.hours} onChange={(e) => setS({ ...s, hours: e.target.value })} /></AdField>
-          <AdField label="WhatsApp da loja (com DDD)"><input style={ad.input} inputMode="tel" placeholder="(69) 99999-0000" value={s.whatsapp || ''} onChange={(e) => setS({ ...s, whatsapp: e.target.value.replace(/[^\d() -]/g, '').slice(0, 16) })} /></AdField>
-          <AdField label="Instagram"><input style={ad.input} placeholder="@flordetangerina" value={s.instagram || ''} onChange={(e) => setS({ ...s, instagram: e.target.value.replace(/\s/g, '').slice(0, 31) })} /></AdField>
-          <AdField label="Dias de atendimento"><button onClick={() => window.adminGo && window.adminGo('agenda')} style={{ ...ad.input, textAlign: 'left', cursor: 'pointer', color: 'var(--magenta-700)', fontWeight: 700 }}>Abrir a Agenda →</button></AdField>
-          <AdField label="Último dia de encomendas de Natal"><input style={ad.input} value={s.cutoff} onChange={(e) => setS({ ...s, cutoff: e.target.value.replace(/[^\d/]/g, '').slice(0, 5) })} /></AdField>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><h1 style={ad.h1}>Configurações</h1><span style={{ fontSize: 14, color: 'var(--text-muted)' }}>Dados da loja, segurança do painel e conexões com Pix, iFood, WhatsApp e e-mail.</span></div>
+        <div className="st-chips">
+          <span className={'st-chip' + (waOk ? ' is-ok' : '')}><i></i>WhatsApp {waOk ? 'no site' : 'não informado'}</span>
+          {me ? <span className={'st-chip' + (me.totp ? ' is-ok' : '')}><i></i>Duas etapas {me.totp ? 'ligada' : 'desligada'}</span> : null}
+          <span className={'st-chip' + (connected ? ' is-ok' : '')}><i></i>{connected} de 4 integrações</span>
         </div>
-        <AdField label="Texto da página Sobre (deixe em branco para usar o texto padrão)"><textarea style={{ ...ad.input, height: 'auto', padding: 12, lineHeight: 1.5, resize: 'vertical' }} rows={5} maxLength={2000} value={s.about || ''} onChange={(e) => setS({ ...s, about: e.target.value })} placeholder={window.ABOUT_DEFAULT || 'Conte a história da confeitaria'} /></AdField>
-        <div><StButton icon="check" disabled={!dirty} onClick={saveShop}>Salvar</StButton></div>
-      </section>
+      </div>
+      <div className="st-wrap">
+        <nav className="st-nav" aria-label="Seções das configurações">
+          {tabs.map(([id, label, sub]) => (
+            <button key={id} type="button" className={'st-tab' + (cur === id ? ' is-on' : '')} aria-current={cur === id ? 'page' : undefined} onClick={() => setTab(id)}>
+              <span className="st-ic">{stSvg(ST_ICONS[id])}</span><span style={{ minWidth: 0 }}>{label}<small>{sub}</small></span>
+            </button>
+          ))}
+        </nav>
+        <div className="st-panel" key={cur}>
+          {cur === 'loja' ? <>
+            <div className="st-head"><h2>Loja e contato</h2><p>Aparece no site, nas mensagens e no cálculo da entrega.</p></div>
+            <div className="st-card">
+              <StRow title="Endereço de saída" desc="De onde o motoboy busca. Também é o endereço da retirada.">{field('address', { label: 'Endereço de saída' })}</StRow>
+              <StRow title="Horário de atendimento" desc="Ex.: 9h às 18h. Os dias abertos ficam na Agenda.">
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}><div style={{ flex: '1 1 160px' }}>{field('hours', { label: 'Horário de atendimento' })}</div><StButton size="sm" variant="ghost" iconRight="arrow-right" onClick={() => window.adminGo && window.adminGo('agenda')}>Abrir a Agenda</StButton></div>
+              </StRow>
+              <StRow title="WhatsApp da loja" desc="Faz aparecer o botão de WhatsApp no site e no chat.">{field('whatsapp', { label: 'WhatsApp da loja', placeholder: '(69) 99999-0000', inputMode: 'tel', clean: (v) => v.replace(/[^\d() -]/g, '').slice(0, 16) })}</StRow>
+              <StRow title="Instagram" desc="Vai no rodapé do site.">{field('instagram', { label: 'Instagram', placeholder: '@flordetangerina', clean: (v) => v.replace(/\s/g, '').slice(0, 31) })}</StRow>
+              <StRow title="Último dia das encomendas de Natal" desc="Formato dia/mês. Depois dele, os itens de Natal fecham.">{field('cutoff', { label: 'Último dia de Natal', placeholder: '20/12', clean: (v) => v.replace(/[^\d/]/g, '').slice(0, 5) })}</StRow>
+            </div>
+          </> : null}
+          {cur === 'sobre' ? <>
+            <div className="st-head"><h2>Página Sobre</h2><p>Conte quem faz os doces e por que tangerina. Gente compra de gente. Em branco, o site usa o texto padrão.</p></div>
+            <div className="st-card" style={{ padding: 18 }}>
+              <textarea aria-label="Texto da página Sobre" style={{ ...ad.input, height: 'auto', minHeight: 220, padding: 14, lineHeight: 1.6, resize: 'vertical', fontSize: 15 }} rows={9} maxLength={2000} value={s.about || ''} onChange={(e) => setS({ ...s, about: e.target.value })} placeholder={window.ABOUT_DEFAULT || 'Conte a história da confeitaria'} />
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 8, fontSize: 12.5, color: 'var(--text-muted)', flexWrap: 'wrap' }}><span>Parágrafos separados por uma linha em branco.</span><span>{(s.about || '').length}/2000</span></div>
+            </div>
+          </> : null}
+          {cur === 'seguranca' ? <>
+            <div className="st-head"><h2>Segurança e acesso</h2><p>Proteja o painel com um código no celular e decida quem mais entra.</p></div>
+            {window.TwoFactor ? <window.TwoFactor /> : null}
+            {owner && window.UsersCard ? <window.UsersCard /> : null}
+          </> : null}
+          {cur === 'integracoes' ? <>
+            <div className="st-head"><h2>Integrações</h2><p>As chaves ficam guardadas com segurança. Enquanto não conectar, o site funciona em modo simulado.</p></div>
+            <IntegCard id="efi" name="Efí Bank" mark="efi" desc="Pix e cartão de crédito no checkout" value={integ.efi} onSave={(v) => saveInteg('efi', v)} docs="docs/pagamentos-efi.md" fields={[{ k: 'clientId', label: 'Client ID', req: true }, { k: 'secret', label: 'Client Secret', secret: true, req: true }, { k: 'pixKey', label: 'Chave Pix', req: true, ph: 'e-mail, CNPJ ou chave aleatória' }, { k: 'cert', label: 'Enviar certificado .p12', type: 'file', accept: '.p12,.pem', req: true }]} />
+            <IfoodConnection />
+            <WhatsappConnection />
+            <IntegCard id="email" name="E-mail" mark="email" desc="Confirmação e acompanhamento por e-mail" value={integ.email} onSave={(v) => saveInteg('email', v)} fields={[{ k: 'from', label: 'Remetente', req: true }, { k: 'apiKey', label: 'Chave do serviço (Resend)', secret: true, req: true }]} />
+          </> : null}
+          {dirty ? (
+            <div className="st-save" role="status">
+              <span style={{ fontSize: 14, fontWeight: 700 }}>Você tem alterações não salvas</span>
+              <span style={{ display: 'flex', gap: 8 }}>
+                <button type="button" onClick={() => setS(shop)} style={{ minHeight: 40, padding: '0 14px', borderRadius: 999, border: '1px solid rgba(255,255,255,.3)', background: 'transparent', color: '#fff', font: '700 14px var(--font-sans)', cursor: 'pointer' }}>Descartar</button>
+                <StButton size="sm" icon="check" onClick={saveShop}>Salvar</StButton>
+              </span>
+            </div>
+          ) : null}
+        </div>
+      </div>
     </div>
   );
 }

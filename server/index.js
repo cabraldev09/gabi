@@ -102,6 +102,15 @@ async function initOnce() {
       }
     }
 
+    // fotos enviadas: em uso se algum dado salvo (produtos, promoções, loja...) aponta para elas
+    const uploadInUse = async (id) => !!(await db.prepare("SELECT 1 x FROM app_state WHERE value LIKE ? LIMIT 1").get('%/media/' + id + '%'));
+    async function purgeOrphanUploads(hours = 24) {   // foto escolhida e nunca publicada (ou trocada) some sozinha depois de 1 dia
+      const cut = new Date(Date.now() - hours * 3600e3).toISOString().replace(/\.\d+Z$/, 'Z');
+      const rows = await db.prepare('SELECT id FROM uploads WHERE created_at < ?').all(cut); let n = 0;
+      for (const r of rows) if (!(await uploadInUse(r.id))) { await db.prepare('DELETE FROM uploads WHERE id = ?').run(r.id); n++; }
+      return n;
+    }
+
     // ---------- estado público e do admin ----------
     async function publicState() {
       const today = catalog.todayISO();
@@ -150,7 +159,7 @@ async function initOnce() {
       if (M === 'GET' && p === '/api/health') return send(res, 200, { ok: true });
 
       // tarefas de fundo: sem timer em serverless, então aproveitamos chamadas frequentes (estado público) para adiantar o essencial
-      if (M === 'GET' && (p === '/api/public/state' || p === '/api/health')) { outbox.tick().catch(() => {}); reconcileDeliveries().catch(() => {}); limiter.hit('maint:purge', 1, 12 * 3600e3).then((go) => go && Promise.all([agent.purgeOld(), leads.purgeOld(), rewards.releaseStale()])).catch((e) => console.error('limpeza:', e.message)); limiter.hit('maint:ready', 1, 5 * 60e3).then((go) => go && ready.releaseStale()).catch((e) => console.error('pronta entrega:', e.message)); }
+      if (M === 'GET' && (p === '/api/public/state' || p === '/api/health')) { outbox.tick().catch(() => {}); reconcileDeliveries().catch(() => {}); limiter.hit('maint:purge', 1, 12 * 3600e3).then((go) => go && Promise.all([agent.purgeOld(), leads.purgeOld(), rewards.releaseStale(), purgeOrphanUploads()])).catch((e) => console.error('limpeza:', e.message)); limiter.hit('maint:ready', 1, 5 * 60e3).then((go) => go && ready.releaseStale()).catch((e) => console.error('pronta entrega:', e.message)); }
 
       // ----- webhooks (assinatura própria) -----
       if (M === 'POST' && p === '/api/ifood/webhook') {
@@ -322,6 +331,11 @@ async function initOnce() {
           await db.prepare('INSERT INTO uploads(id, mime, bytes, data, created_at) VALUES (?,?,?,?,?)').run(id, 'image/' + (ext === 'jpg' ? 'jpeg' : ext), buf.length, buf, new Date().toISOString().replace(/\.\d+Z$/, 'Z'));
           return send(res, 201, { url: '/media/' + id });
         }
+        const um = /^\/api\/admin\/uploads\/([a-f0-9]{24}\.(?:jpg|png|webp))$/.exec(p);
+        if (M === 'DELETE' && um) {   // apaga a foto do servidor, desde que nenhum produto (ou outra configuração) ainda use
+          if (await uploadInUse(um[1])) throw httpError(409, 'Esta foto ainda está em um produto salvo. Tire do produto e salve antes.');
+          await db.prepare('DELETE FROM uploads WHERE id = ?').run(um[1]); return send(res, 200, { ok: true });
+        }
         if (M === 'GET' && p === '/api/admin/pulse') {   // leve, para o aviso de pedido novo com o painel em segundo plano
           const last = await db.prepare('SELECT code, created_at FROM orders ORDER BY created_at DESC, code DESC LIMIT 1').get();
           const fresh = (await db.prepare("SELECT COUNT(*) n FROM leads WHERE status='novo'").get()).n;
@@ -399,7 +413,7 @@ async function initOnce() {
       }
     }
 
-    return { requestHandler, db, outbox, orders, whatsapp, auth, checkout, quote, ready, agent, boot, simulatedPayments, liveIfood, emailer, reconcileDeliveries };
+    return { requestHandler, db, outbox, orders, whatsapp, auth, checkout, quote, ready, purgeOrphanUploads, agent, boot, simulatedPayments, liveIfood, emailer, reconcileDeliveries };
   }
 }
 

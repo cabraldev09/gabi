@@ -104,4 +104,4 @@ function SecuritySection() {
   return <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}><h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: 'var(--text-strong)' }}>Segurança</h2><TwoFactor />{owner ? <UsersCard /> : null}</section>;
 }
 
-window.SecuritySection = SecuritySection;
+Object.assign(window, { SecuritySection, TwoFactor, UsersCard });

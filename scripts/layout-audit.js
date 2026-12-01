@@ -84,7 +84,7 @@ function inspect(W) {
     if (PASS) {
       await pg.goto(BASE + '/ui_kits/admin/', { waitUntil: 'networkidle' }); await snap('admin · entrar');
       await pg.fill('input >> nth=0', 'flor'); await pg.fill('input[type=password]', PASS); await pg.click('button:has-text("Entrar")'); await pg.waitForTimeout(1500);
-      for (const t of ['Visão geral', 'Pedidos', 'Produção', 'Agenda', 'Produtos', 'Pronta entrega', 'Estoque', 'Motoboy iFood', 'Promoções e cupons', 'Mensagens', 'Envios', 'Atendente IA', 'Pagamentos', 'Configurações']) { if (await click(`button:has-text("${t}")`)) await snap('admin · ' + t); }
+      for (const t of ['Visão geral', 'Pedidos', 'Produção', 'Agenda', 'Produtos', 'Pronta entrega', 'Estoque', 'Motoboy iFood', 'Promoções e cupons', 'Mensagens', 'Envios', 'Atendente IA', 'Pagamentos', 'Configurações', 'Fidelidade e vales', 'Orçamentos e avisos']) { if (await click(`button:has-text("${t}")`)) await snap('admin · ' + t); }
     }
     await ctx.close();
   }
