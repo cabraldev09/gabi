@@ -40,7 +40,7 @@ function toSqliteSyntax(sql) {
   return sql.replace(/SUBSTRING\(([\w.]+)\s+FROM\s+(\d+)\)/gi, 'SUBSTR($1,$2)').replace(/string_agg\(/gi, 'group_concat(');
 }
 // migrações depois do esquema inicial: cada uma roda uma vez no Postgres (e sempre no SQLite dos testes)
-const EXTRA_MIGRATIONS = [['flor_v2_leads', '002_leads.sql'], ['flor_v3_rewards', '003_rewards.sql'], ['flor_v4_ready', '004_ready.sql'], ['flor_v5_errors', '005_errors.sql']];
+const EXTRA_MIGRATIONS = [['flor_v2_leads', '002_leads.sql'], ['flor_v3_rewards', '003_rewards.sql'], ['flor_v4_ready', '004_ready.sql'], ['flor_v5_errors', '005_errors.sql'], ['flor_v6_nfse', '006_nfse.sql']];
 function toSqliteSchema(sql) {
   sql = sql.split('\n').filter((l) => !/--\s*pg-only\s*$/.test(l)).join('\n').replace(/ADD COLUMN IF NOT EXISTS/gi, 'ADD COLUMN');   // SQLite (testes) não altera CHECK nem aceita IF NOT EXISTS em coluna
   return sql.replace(/\bBIGSERIAL PRIMARY KEY\b/gi, 'INTEGER PRIMARY KEY AUTOINCREMENT').replace(/\bBIGINT\b/gi, 'INTEGER').replace(/\bDOUBLE PRECISION\b/gi, 'REAL').replace(/\bBYTEA\b/gi, 'BLOB');
