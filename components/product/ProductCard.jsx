@@ -48,7 +48,7 @@ export function ProductCard({ image, name, description, sizes = [], flavors = []
             {current && current.serves ? <span style={{ fontFamily: 'var(--font-sans)', fontSize: 12, color: 'var(--text-muted)' }}>{current.serves}</span> : null}
             <span style={{ whiteSpace: 'nowrap', fontFamily: 'var(--font-sans)', fontWeight: 800, fontSize: 20, color: soldOut ? 'var(--text-muted)' : 'var(--text-price)' }}>{current ? formatBRL(current.price) : ''}</span>
           </div>
-          <Button size="sm" icon={soldOut ? null : 'plus'} disabled={soldOut} onClick={() => onAdd && onAdd({ name, size: current && current.label, flavor, price: current && current.price })}>{soldOut ? 'Esgotado' : 'Adicionar'}</Button>
+          <Button size="sm" style={{ minHeight: 44 }} icon={soldOut ? null : 'plus'} disabled={soldOut} onClick={() => onAdd && onAdd({ name, size: current && current.label, flavor, price: current && current.price })}>{soldOut ? 'Esgotado' : 'Adicionar'}</Button>
         </div>
       </div>
     </article>

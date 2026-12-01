@@ -432,7 +432,7 @@ function OptionChips({
     style: {
       display: 'flex',
       flexWrap: 'wrap',
-      gap: 6
+      gap: 10
     }
   }, options.map(o => {
     const opt = typeof o === 'string' ? {
@@ -448,8 +448,9 @@ function OptionChips({
       disabled: disabled || opt.disabled,
       onClick: () => onChange && onChange(opt.value),
       style: {
-        minHeight: 32,
-        padding: '0 12px',
+        minHeight: 44,
+        minWidth: 44,
+        padding: '0 14px',
         borderRadius: 'var(--radius-pill)',
         cursor: 'pointer',
         fontFamily: 'var(--font-sans)',
@@ -1494,6 +1495,7 @@ function ProductCard({
     }
   }, current ? formatBRL(current.price) : '')), /*#__PURE__*/React.createElement(__ds_scope.Button, {
     size: "sm",
+    style: { minHeight: 44 },
     icon: soldOut ? null : 'plus',
     disabled: soldOut,
     onClick: () => onAdd && onAdd({
