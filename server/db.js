@@ -33,7 +33,42 @@ function makeStatement(pool, sql) {
   };
 }
 
+// ---------- modo de teste: SQLite em memória, sem rede ----------
+// Mesma forma (prepare/exec/tx assíncronos), mas sem precisar de um Postgres de verdade: os testes automáticos
+// usam isto (DATABASE_URL="sqlite::memory:"). Nunca usado em produção (lá a connection string é sempre postgresql://).
+function toSqliteSyntax(sql) {
+  return sql.replace(/SUBSTRING\(([\w.]+)\s+FROM\s+(\d+)\)/gi, 'SUBSTR($1,$2)').replace(/string_agg\(/gi, 'group_concat(');
+}
+function toSqliteSchema(sql) {
+  return sql.replace(/\bBIGSERIAL PRIMARY KEY\b/gi, 'INTEGER PRIMARY KEY AUTOINCREMENT').replace(/\bBIGINT\b/gi, 'INTEGER').replace(/\bDOUBLE PRECISION\b/gi, 'REAL').replace(/\bBYTEA\b/gi, 'BLOB');
+}
+function makeStatementSqlite(sqlite, sql) {
+  const stmt = sqlite.prepare(toSqliteSyntax(sql));
+  return {
+    async get(...params) { return stmt.get(...params) || undefined; },
+    async all(...params) { return stmt.all(...params); },
+    async run(...params) { const r = stmt.run(...params); return { changes: r.changes, lastInsertRowid: r.lastInsertRowid != null ? Number(r.lastInsertRowid) : undefined }; },
+  };
+}
+function openSqlite(file) {
+  const { DatabaseSync } = require('node:sqlite');
+  const sqlite = new DatabaseSync(file || ':memory:');
+  sqlite.exec('PRAGMA foreign_keys = ON;');
+  sqlite.exec(toSqliteSchema(fs.readFileSync(path.join(__dirname, 'pg', 'schema.sql'), 'utf8')));
+
+  const db = { prepare: (sql) => makeStatementSqlite(sqlite, sql), async exec(sql) { sqlite.exec(sql); } };
+  let depth = 0;
+  db.tx = async (fn) => {
+    const sp = 'sp' + depth;
+    sqlite.exec(depth === 0 ? 'BEGIN' : 'SAVEPOINT ' + sp); depth++;
+    try { const r = await fn(); depth--; sqlite.exec(depth === 0 ? 'COMMIT' : 'RELEASE ' + sp); return r; }
+    catch (e) { depth--; sqlite.exec(depth === 0 ? 'ROLLBACK' : 'ROLLBACK TO ' + sp); if (depth > 0) sqlite.exec('RELEASE ' + sp); throw e; }
+  };
+  return db;
+}
+
 async function open(connectionString) {
+  if (connectionString && connectionString.startsWith('sqlite:')) return openSqlite(connectionString.slice('sqlite:'.length));
   const pool = new Pool({ connectionString, ssl: { rejectUnauthorized: false } });
 
   const db = {

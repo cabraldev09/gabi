@@ -5,8 +5,8 @@ const { open } = require('../db');
 const outboxMod = require('../outbox');
 const ordersMod = require('../orders');
 
-function setup(sendImpl) {
-  const db = open(':memory:');
+async function setup(sendImpl) {
+  const db = await open('sqlite::memory:');
   const sent = [];
   const provider = { name: 'fake', async send(m) { sent.push(m); return sendImpl ? sendImpl(m, sent.length) : { id: 'wamid.' + sent.length }; } };
   const outbox = outboxMod.create(db, { whatsapp: provider, email: { name: 'fake-mail', async send() { return { id: 'mail.1' }; } } });
@@ -19,8 +19,8 @@ const order = (over = {}) => ({
 });
 
 test('pedido novo com consentimento gera uma mensagem; o telefone vira E.164 (55 + DDD)', async () => {
-  const { orders, outbox, sent } = setup();
-  const r = orders.syncOrder(order());
+  const { orders, outbox, sent } = await setup();
+  const r = await orders.syncOrder(order());
   assert.ok(r.queued);
   await outbox.tick();
   assert.equal(sent.length, 1);
@@ -32,43 +32,43 @@ test('pedido novo com consentimento gera uma mensagem; o telefone vira E.164 (55
 });
 
 test('sem consentimento ou com telefone inválido: não envia, e registra o motivo', async () => {
-  const a = setup(); a.orders.syncOrder(order({ customer: { ...order().customer, optin: false } })); await a.outbox.tick();
+  const a = await setup(); await a.orders.syncOrder(order({ customer: { ...order().customer, optin: false } })); await a.outbox.tick();
   assert.equal(a.sent.length, 0);
-  assert.equal(a.outbox.list({ channel: 'whatsapp' })[0].skip_reason, 'sem consentimento da cliente');
-  const b = setup(); b.orders.syncOrder(order({ customer: { ...order().customer, whatsapp: '123' } })); await b.outbox.tick();
+  assert.equal((await a.outbox.list({ channel: 'whatsapp' }))[0].skip_reason, 'sem consentimento da cliente');
+  const b = await setup(); await b.orders.syncOrder(order({ customer: { ...order().customer, whatsapp: '123' } })); await b.outbox.tick();
   assert.equal(b.sent.length, 0);
-  assert.equal(b.outbox.list({ channel: 'whatsapp' })[0].skip_reason, 'telefone inválido');
+  assert.equal((await b.outbox.list({ channel: 'whatsapp' }))[0].skip_reason, 'telefone inválido');
 });
 
 test('não repete: sincronizar o mesmo pedido/etapa de novo não gera outra mensagem', async () => {
-  const { orders, outbox, sent } = setup();
-  orders.syncOrder(order()); orders.syncOrder(order()); orders.syncOrder(order());
+  const { orders, outbox, sent } = await setup();
+  await orders.syncOrder(order()); await orders.syncOrder(order()); await orders.syncOrder(order());
   await outbox.tick();
   assert.equal(sent.length, 1);
 });
 
 test('cada mudança de etapa gera uma mensagem; "voltar etapa" e avançar de novo não reenvia', async () => {
-  const { orders, outbox, sent } = setup();
-  orders.syncOrder(order());
-  for (const s of ['confirmado', 'producao', 'confirmado', 'producao']) orders.syncOrder(order({ status: s }));
+  const { orders, outbox, sent } = await setup();
+  await orders.syncOrder(order());
+  for (const s of ['confirmado', 'producao', 'confirmado', 'producao']) await orders.syncOrder(order({ status: s }));
   await outbox.tick(20);
-  assert.deepEqual(outbox.list({ channel: 'whatsapp' }).map((m) => m.status_key).reverse(), ['recebido', 'confirmado', 'producao']);
+  assert.deepEqual((await outbox.list({ channel: 'whatsapp' })).map((m) => m.status_key).reverse(), ['recebido', 'confirmado', 'producao']);
   assert.equal(sent.length, 3);
 });
 
 test('carga inicial (baseline) grava os pedidos sem mandar nada e não altera o que já existe', async () => {
-  const { orders, outbox, sent, db } = setup();
-  orders.syncOrder(order({ status: 'producao' }), { baseline: true });
-  orders.syncOrder(order({ status: 'recebido' }), { baseline: true });
+  const { orders, outbox, sent, db } = await setup();
+  await orders.syncOrder(order({ status: 'producao' }), { baseline: true });
+  await orders.syncOrder(order({ status: 'recebido' }), { baseline: true });
   await outbox.tick();
   assert.equal(sent.length, 0);
-  assert.equal(db.prepare('SELECT status FROM orders WHERE code=?').get('FT-1').status, 'producao');
+  assert.equal((await db.prepare('SELECT status FROM orders WHERE code=?').get('FT-1')).status, 'producao');
 });
 
 test('modelo editado no admin é usado; canal desligado não gera mensagem', async () => {
-  const { orders, outbox, sent } = setup();
-  orders.saveTemplates({ templates: { recebido: { wa: 'Oi {nome}, pedido {pedido} anotado!' }, confirmado: { wa: 'x' } }, notify: { confirmado: { wa: false } } });
-  orders.syncOrder(order()); orders.syncOrder(order({ status: 'confirmado' }));
+  const { orders, outbox, sent } = await setup();
+  await orders.saveTemplates({ templates: { recebido: { wa: 'Oi {nome}, pedido {pedido} anotado!' }, confirmado: { wa: 'x' } }, notify: { confirmado: { wa: false } } });
+  await orders.syncOrder(order()); await orders.syncOrder(order({ status: 'confirmado' }));
   await outbox.tick();
   assert.equal(sent.length, 1);
   assert.equal(sent[0].body, 'Oi Maria, pedido FT-1 anotado!');
@@ -76,76 +76,76 @@ test('modelo editado no admin é usado; canal desligado não gera mensagem', asy
 
 test('erro temporário: tenta de novo com espera; erro permanente falha na hora', async () => {
   let n = 0;
-  const { orders, outbox, db } = setup(() => { n++; throw Object.assign(new Error('timeout'), { permanent: false }); });
-  orders.syncOrder(order()); await outbox.tick();
-  let row = outbox.list({ channel: 'whatsapp' })[0];
+  const { orders, outbox, db } = await setup(() => { n++; throw Object.assign(new Error('timeout'), { permanent: false }); });
+  await orders.syncOrder(order()); await outbox.tick();
+  let row = (await outbox.list({ channel: 'whatsapp' }))[0];
   assert.equal(row.state, 'pending'); assert.equal(row.attempts, 1); assert.ok(row.next_attempt_at > Date.now());
   await outbox.tick(); assert.equal(n, 1, 'ainda não venceu a espera');
-  db.prepare('UPDATE message_outbox SET next_attempt_at = 0').run();
+  await db.prepare('UPDATE message_outbox SET next_attempt_at = 0').run();
   await outbox.tick(); assert.equal(n, 2);
 
-  const p = setup(() => { throw Object.assign(new Error('número inválido'), { permanent: true }); });
-  p.orders.syncOrder(order()); await p.outbox.tick();
-  assert.equal(p.outbox.list({ channel: 'whatsapp' })[0].state, 'failed');
-  assert.ok(p.outbox.retry(p.outbox.list({ channel: 'whatsapp' })[0].id));
+  const p = await setup(() => { throw Object.assign(new Error('número inválido'), { permanent: true }); });
+  await p.orders.syncOrder(order()); await p.outbox.tick();
+  assert.equal((await p.outbox.list({ channel: 'whatsapp' }))[0].state, 'failed');
+  assert.ok(await p.outbox.retry((await p.outbox.list({ channel: 'whatsapp' }))[0].id));
 });
 
 test('após 4 falhas temporárias a mensagem fica como falha definitiva', async () => {
-  const { orders, outbox, db } = setup(() => { throw new Error('fora do ar'); });
-  orders.syncOrder(order());
-  for (let i = 0; i < 4; i++) { db.prepare('UPDATE message_outbox SET next_attempt_at = 0').run(); await outbox.tick(); }
-  assert.equal(outbox.list({ channel: 'whatsapp' })[0].state, 'failed');
-  assert.equal(outbox.list({ channel: 'whatsapp' })[0].attempts, 4);
+  const { orders, outbox, db } = await setup(() => { throw new Error('fora do ar'); });
+  await orders.syncOrder(order());
+  for (let i = 0; i < 4; i++) { await db.prepare('UPDATE message_outbox SET next_attempt_at = 0').run(); await outbox.tick(); }
+  assert.equal((await outbox.list({ channel: 'whatsapp' }))[0].state, 'failed');
+  assert.equal((await outbox.list({ channel: 'whatsapp' }))[0].attempts, 4);
 });
 
 test('status do provedor só avança: sent -> delivered -> read, e lido nunca volta a entregue', async () => {
-  const { orders, outbox } = setup();
-  orders.syncOrder(order()); await outbox.tick();
-  assert.ok(outbox.onProviderStatus('wamid.1', 'delivered'));
-  assert.ok(outbox.onProviderStatus('wamid.1', 'read'));
-  assert.equal(outbox.onProviderStatus('wamid.1', 'delivered'), false);
-  assert.equal(outbox.list({ channel: 'whatsapp' })[0].state, 'read');
-  assert.ok(outbox.list({ channel: 'whatsapp' })[0].read_at);
+  const { orders, outbox } = await setup();
+  await orders.syncOrder(order()); await outbox.tick();
+  assert.ok(await outbox.onProviderStatus('wamid.1', 'delivered'));
+  assert.ok(await outbox.onProviderStatus('wamid.1', 'read'));
+  assert.equal(await outbox.onProviderStatus('wamid.1', 'delivered'), false);
+  assert.equal((await outbox.list({ channel: 'whatsapp' }))[0].state, 'read');
+  assert.ok((await outbox.list({ channel: 'whatsapp' }))[0].read_at);
 });
 
 test('evento do iFood leva o pedido adiante e manda a mensagem; o navegador não desfaz a etapa', async () => {
-  const { orders, outbox, sent, db } = setup();
-  orders.syncOrder(order({ status: 'pronto' }));
-  assert.equal(orders.applyDelivery('FT-1', 'DISPATCHED'), 'a_caminho');
-  orders.syncOrder(order({ status: 'pronto' }));                       // navegador desatualizado
-  assert.equal(db.prepare('SELECT status FROM orders WHERE code=?').get('FT-1').status, 'a_caminho');
+  const { orders, outbox, sent, db } = await setup();
+  await orders.syncOrder(order({ status: 'pronto' }));
+  assert.equal(await orders.applyDelivery('FT-1', 'DISPATCHED'), 'a_caminho');
+  await orders.syncOrder(order({ status: 'pronto' }));                       // navegador desatualizado
+  assert.equal((await db.prepare('SELECT status FROM orders WHERE code=?').get('FT-1')).status, 'a_caminho');
   await outbox.tick(20);
   assert.ok(sent.some((m) => m.body.includes('Saiu para entrega')));
-  assert.equal(orders.applyDelivery('FT-1', 'ASSIGN_DRIVER'), null);   // evento sem etapa de pedido
+  assert.equal(await orders.applyDelivery('FT-1', 'ASSIGN_DRIVER'), null);   // evento sem etapa de pedido
 });
 
 test('"chegando" não repete o tempo da corrida inteira', async () => {
-  const { orders, outbox, sent } = setup();
-  orders.syncOrder(order({ status: 'pronto', delivery: { eta: [27, 37] } }));
-  orders.applyDelivery('FT-1', 'DISPATCHED'); orders.applyDelivery('FT-1', 'ARRIVED_AT_DESTINATION');
+  const { orders, outbox, sent } = await setup();
+  await orders.syncOrder(order({ status: 'pronto', delivery: { eta: [27, 37] } }));
+  await orders.applyDelivery('FT-1', 'DISPATCHED'); await orders.applyDelivery('FT-1', 'ARRIVED_AT_DESTINATION');
   await outbox.tick(20);
   assert.match(sent.find((m) => m.body.includes('Saiu para entrega')).body, /37 min/);
   assert.match(sent.find((m) => m.body.includes('estamos chegando')).body, /poucos minutos/);
 });
 
 test('quem responde PARAR deixa de receber', async () => {
-  const { orders, outbox, sent, db } = setup();
-  orders.syncOrder(order()); await outbox.tick();
-  db.prepare("UPDATE customers SET opted_out_at='2026-12-01T00:00:00Z', optin_whatsapp=0").run();
-  orders.syncOrder(order({ status: 'confirmado' })); await outbox.tick();
+  const { orders, outbox, sent, db } = await setup();
+  await orders.syncOrder(order()); await outbox.tick();
+  await db.prepare("UPDATE customers SET opted_out_at='2026-12-01T00:00:00Z', optin_whatsapp=0").run();
+  await orders.syncOrder(order({ status: 'confirmado' })); await outbox.tick();
   assert.equal(sent.length, 1);
-  assert.equal(outbox.list({ channel: 'whatsapp' })[0].skip_reason, 'cliente pediu para parar');
+  assert.equal((await outbox.list({ channel: 'whatsapp' }))[0].skip_reason, 'cliente pediu para parar');
 });
 
-test('agenda: salva e devolve regra semanal, exceções e capacidade', () => {
-  const { orders } = setup();
-  orders.saveAgenda({ weekly: { 3: { open: false } }, days: { '2026-12-24': { open: false, note: 'Véspera de Natal' }, '2026-12-06': { open: true, capacity: 3, note: 'Domingo especial' } }, defaultCapacity: 6, hours: { open: '08:00', close: '17:00' } });
-  const a = orders.getAgenda();
+test('agenda: salva e devolve regra semanal, exceções e capacidade', async () => {
+  const { orders } = await setup();
+  await orders.saveAgenda({ weekly: { 3: { open: false } }, days: { '2026-12-24': { open: false, note: 'Véspera de Natal' }, '2026-12-06': { open: true, capacity: 3, note: 'Domingo especial' } }, defaultCapacity: 6, hours: { open: '08:00', close: '17:00' } });
+  const a = await orders.getAgenda();
   assert.equal(a.weekly[3].open, false); assert.equal(a.weekly[0].open, false); assert.equal(a.weekly[2].open, true);
   assert.equal(a.days['2026-12-24'].open, false); assert.equal(a.days['2026-12-06'].capacity, 3);
   assert.equal(a.defaultCapacity, 6); assert.equal(a.hours.close, '17:00');
-  orders.saveAgenda({ days: {} });                                     // apagar exceções
-  assert.deepEqual(orders.getAgenda().days, {});
+  await orders.saveAgenda({ days: {} });                                     // apagar exceções
+  assert.deepEqual((await orders.getAgenda()).days, {});
 });
 
 // ---- provedor real (Meta) contra um servidor falso ----
