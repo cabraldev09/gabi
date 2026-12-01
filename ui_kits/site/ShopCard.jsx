@@ -1,26 +1,26 @@
 const { Badge: ScBadge, Logo: ScLogo, Icon: ScIcon } = window.FlorDeTangerinaDesignSystem_d2b2d4;
 
 const SHOP_CSS = `
-.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:36px 22px}
-@media (max-width:560px){.shop-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 12px}}
-.shop-card{display:flex;flex-direction:column;gap:12px;min-width:0;height:100%}
-.shop-frame{position:relative}
-.shop-media{position:relative;display:block;width:100%;padding:0;border:0;background:var(--creme-200);border-radius:20px;overflow:hidden;cursor:pointer;aspect-ratio:4/5}
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:24px 20px}
+@media (max-width:560px){.shop-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+.shop-card{display:flex;flex-direction:column;min-width:0;height:100%;padding:8px;box-sizing:border-box;background:var(--surface-card);border-radius:24px;box-shadow:0 1px 2px rgba(74,44,24,.06),0 8px 24px rgba(74,44,24,.07);transition:transform .35s cubic-bezier(.16,1,.3,1),box-shadow .35s}
+@media (hover:hover){.shop-card:hover{transform:translateY(-3px);box-shadow:0 2px 4px rgba(74,44,24,.06),0 16px 36px rgba(74,44,24,.12)}.shop-card:hover .shop-media img{transform:scale(1.05)}}
+.shop-media{position:relative;display:block;width:100%;padding:0;border:0;background:var(--creme-200);border-radius:18px;overflow:hidden;cursor:pointer;aspect-ratio:1/1}
 .shop-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .8s cubic-bezier(.16,1,.3,1)}
-@media (hover:hover){.shop-card:hover .shop-media img{transform:scale(1.05)}}
 .shop-media:focus-visible,.shop-fab:focus-visible{outline:3px solid var(--magenta-500);outline-offset:3px}
-.shop-fab{position:absolute;right:10px;bottom:10px;width:48px;height:48px;border-radius:999px;border:0;background:var(--surface-card);color:var(--magenta-600,var(--magenta-500));display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 18px rgba(74,44,24,.18);transition:transform .2s cubic-bezier(.16,1,.3,1),background .2s,color .2s}
-.shop-fab:hover{background:var(--magenta-500);color:#fff;transform:translateY(-2px)}
+.shop-body{display:flex;flex-direction:column;gap:6px;padding:14px 8px 0;flex:1}
+.shop-name{margin:0;font-family:var(--font-serif);font-weight:600;font-size:clamp(18px,2vw,21px);line-height:1.15;color:var(--text-strong);cursor:pointer;text-wrap:balance}
+.shop-desc{margin:0;font-size:13.5px;line-height:1.45;color:var(--text-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.shop-foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 4px 4px 8px}
+.shop-price{display:flex;flex-direction:column;gap:2px;min-width:0}
+.shop-price small{font-size:11.5px;font-weight:700;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:15px;line-height:15px}
+.shop-price b{font-size:20px;font-weight:800;color:var(--text-strong);white-space:nowrap;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
+.shop-fab{flex:none;width:46px;height:46px;border-radius:999px;border:0;background:var(--magenta-500);color:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 16px rgba(194,24,91,.28);transition:transform .2s cubic-bezier(.16,1,.3,1),background .2s,box-shadow .2s}
+.shop-fab:hover{transform:translateY(-2px) scale(1.04);box-shadow:0 10px 22px rgba(194,24,91,.34)}
 .shop-fab:active{transform:scale(.94)}
-.shop-fab.is-done{background:var(--oliva-700,#4a5a26);color:#fff}
-.shop-name{margin:0;font-family:var(--font-serif);font-weight:600;font-size:clamp(18px,2.1vw,22px);line-height:1.15;color:var(--text-strong);cursor:pointer;text-wrap:balance}
-.shop-desc{margin:6px 0 0;font-size:14px;line-height:1.45;color:var(--text-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.shop-foot{margin-top:auto;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;padding-top:12px;border-top:1px solid var(--border-soft)}
-.shop-price{display:flex;flex-direction:column;gap:1px;min-width:0}
-.shop-price small{font-size:11.5px;font-weight:600;color:var(--text-muted);min-height:15px;line-height:15px}
-.shop-price b{font-size:19px;font-weight:800;color:var(--text-price);white-space:nowrap;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
-.shop-meta{font-size:12.5px;font-weight:700;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-bottom:3px;min-width:0}
-@media (max-width:560px){.shop-fab{width:44px;height:44px;right:8px;bottom:8px}.shop-price b{font-size:17px}.shop-meta{display:none}}
+.shop-fab.is-soft{background:var(--magenta-50);color:var(--magenta-700);box-shadow:none}
+.shop-fab.is-done{background:var(--oliva-700,#4a5a26);box-shadow:none}
+@media (max-width:560px){.shop-x{display:none}.shop-card{padding:6px;border-radius:20px}.shop-media{border-radius:15px}.shop-body{padding:10px 6px 0;gap:4px}.shop-desc{font-size:12.5px}.shop-foot{padding:12px 2px 2px 6px;gap:6px}.shop-price b{font-size:16.5px}.shop-fab{width:42px;height:42px}}
 `;
 
 function useShopCss() {
@@ -52,24 +52,23 @@ function ShopCard({ product: p, onOpen, onAdd }) {
     setDone(true); clearTimeout(timer.current); timer.current = setTimeout(() => setDone(false), 1400);
   };
   const label = p.soldOut ? 'Avise-me quando ' + p.name + ' voltar' : choose ? 'Escolher tamanho e sabor de ' + p.name : 'Adicionar ' + p.name + ' à sacola';
+  const lead = p.soldOut ? 'esgotado' : sizes.length > 1 ? 'a partir de' : '';
+  const extra = !p.soldOut && meta ? meta : '';
   return (
     <article className="shop-card">
-      <div className="shop-frame">
-        <button type="button" className="shop-media" onClick={onOpen} aria-label={'Ver ' + p.name} style={{ filter: p.soldOut ? 'grayscale(.6)' : 'none' }}>
-          <ShopPhoto src={p.image} alt={p.name} />
-          {badge ? <span style={{ position: 'absolute', top: 10, left: 10, maxWidth: 'calc(100% - 20px)', overflow: 'hidden', borderRadius: 999 }}><ScBadge size="sm" variant={badge.variant} date={badge.date}>{badge.label}</ScBadge></span> : null}
-        </button>
-        <button type="button" className={'shop-fab' + (done ? ' is-done' : '')} onClick={add} aria-label={done ? p.name + ' adicionado' : label} title={p.soldOut ? 'Avise-me' : choose ? 'Escolher' : 'Adicionar'}>
-          {done ? <ScIcon name="check" size={22} /> : p.soldOut ? SC_BELL : choose ? <ScIcon name="arrow-right" size={20} /> : <ScIcon name="plus" size={22} />}
-        </button>
-      </div>
-      <div>
+      <button type="button" className="shop-media" onClick={onOpen} aria-label={'Ver ' + p.name} style={{ filter: p.soldOut ? 'grayscale(.6)' : 'none' }}>
+        <ShopPhoto src={p.image} alt={p.name} />
+        {badge ? <span style={{ position: 'absolute', top: 10, left: 10, maxWidth: 'calc(100% - 20px)', overflow: 'hidden', borderRadius: 999 }}><ScBadge size="sm" variant={badge.variant} date={badge.date}>{badge.label}</ScBadge></span> : null}
+      </button>
+      <div className="shop-body">
         <h3 className="shop-name" onClick={onOpen}>{p.name}</h3>
         {p.description ? <p className="shop-desc">{p.description}</p> : null}
       </div>
       <div className="shop-foot">
-        <span className="shop-price"><small>{p.soldOut ? 'esgotado' : sizes.length > 1 ? 'a partir de' : '\u00a0'}</small><b>{shopBRL(min)}</b></span>
-        {meta ? <span className="shop-meta">{meta}</span> : null}
+        <span className="shop-price"><small>{lead}{lead && extra ? <span className="shop-x"> · {extra}</span> : extra ? <span className="shop-x">{extra}</span> : null}{!lead && !extra ? '\u00a0' : null}</small><b>{shopBRL(min)}</b></span>
+        <button type="button" className={'shop-fab' + (done ? ' is-done' : p.soldOut ? ' is-soft' : '')} onClick={add} aria-label={done ? p.name + ' adicionado' : label} title={p.soldOut ? 'Avise-me' : choose ? 'Escolher' : 'Adicionar'}>
+          {done ? <ScIcon name="check" size={22} /> : p.soldOut ? SC_BELL : choose ? <ScIcon name="arrow-right" size={20} /> : <ScIcon name="plus" size={22} />}
+        </button>
       </div>
     </article>
   );
