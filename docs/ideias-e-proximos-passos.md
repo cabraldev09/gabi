@@ -23,13 +23,19 @@ Esforço: P (horas), M (1–3 dias), G (1 semana ou mais).
 - **Verificação em duas etapas** no login do painel (Google Authenticator, Microsoft Authenticator ou Authy).
 - **Pronta entrega**: aba no painel para pôr na vitrine o que já está feito (produto, tamanho, sabor, quantidade e validade). No site aparece na home, numa página própria e no produto; a sacola só com itens prontos libera **Hoje** (até 30 min antes de fechar). Cada venda baixa a quantidade na hora (duas clientes nunca levam a mesma unidade); Pix não pago em 2 h devolve a unidade; vencido sai do site sozinho; não gasta insumo nem vaga de produção. A atendente IA também sabe o que tem pronto.
 - **Sacola nova**: itens em cartões, Entrega/Retirada em controle deslizante, escolha de dia com setas e “Hoje”, cupom recolhível, resumo fixo ao lado e total fixo no rodapé do celular.
+- **Cardápio com subcategorias**: Doces (brigadeiros tradicionais e personalizados), Sobremesas (pavê, torta, taça da felicidade), Panetones (panetone, chocotone, chocotone trufado). Menu suspenso no computador, recolhível no celular; o painel cria, ordena e tira subcategorias (Produtos → Categorias e subcategorias).
+- **Filtro por ocasião** (Aniversário, Natal, Presente, Café da tarde, Festa) na home e no cadastro do produto.
+- **Painel**: fundo neutro, modo escuro, Configurações por seções, foto do produto com Trocar/Remover (a foto descartada sai do servidor) e responsividade conferida em todas as telas.
+- **Saúde do site** (Configurações): o que está ligado de verdade e os erros do site, do painel e do servidor, sem dados pessoais.
+- **Atendente IA com trava**: só fala da confeitaria, não promete desconto, não pede cartão, não mostra as instruções e não passa preço que não veio do cardápio. Teste: `npm run eval:agent <URL>` (15 conversas que tentam tirar a IA da linha).
+- **Teste de compra no navegador**: `npm run e2e` faz um pedido completo no celular e no computador.
 
 ## 1. O que falta para vender de verdade (Agora)
 
 | O quê | Por quê | Esforço |
 |---|---|---|
 | Ligar o Efí Bank (Pix e cartão reais) | Hoje o pagamento é simulado: nenhum dinheiro entra. Precisa do Client ID, Secret, certificado e chave Pix. Guia: `docs/pagamentos-efi.md` | M |
-| Colocar a chave da IA (`ANTHROPIC_API_KEY` na Vercel) e ligar a atendente | Libera o chat do site e o copiloto de respostas | P |
+| Colocar a chave da IA (`ANTHROPIC_API_KEY` na Vercel) e me avisar | Eu publico, ligo a atendente e rodo os 15 testes de comportamento no ar | P |
 | Preencher o WhatsApp e o Instagram em Configurações | Faz aparecer os botões de WhatsApp no site e no chat | P |
 | Fotos próprias dos 11 produtos (e das 2 que estão sem foto) | As fotos atuais são de banco público e pedem crédito ao autor; foto própria vende mais | M (sessão de fotos) |
 | Trocar a senha do banco (Supabase) | Ela foi colada numa conversa; troque e atualize na Vercel | P |
