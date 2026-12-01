@@ -137,6 +137,8 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
   // ---------- chamada ao Claude (SDK oficial, laço manual de ferramentas) ----------
   async function think(cfg, history, ctx) {
     const messages = history.map((m) => ({ role: m.role === 'customer' ? 'user' : 'assistant', content: m.body }));
+    while (messages.length && messages[0].role !== 'user') messages.shift();   // a API exige começar pela cliente (o recorte das últimas 20 pode cortar no meio)
+    if (!messages.length) return { handoff: 'Conversa sem mensagem da cliente.', tools: [], usage: { in: 0, out: 0, cache: 0 } };
     const system = [{ type: 'text', text: systemPrompt(cfg, ctx.conv), cache_control: { type: 'ephemeral' } }];
     const used = []; let usage = { in: 0, out: 0, cache: 0 };
     for (let turn = 0; turn < 5; turn++) {

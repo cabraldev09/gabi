@@ -85,7 +85,7 @@ function AdminOverview({ store, go }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
-        <div><span style={ad.label}>{['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][window.FDT_TODAY.getDay()]}, {String(window.FDT_TODAY.getDate()).padStart(2, '0')}/{String(window.FDT_TODAY.getMonth() + 1).padStart(2, '0')}</span><h1 style={ad.h1}>Bom dia! Vamos ver a semana.</h1></div>
+        <div><span style={ad.label}>{['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][window.FDT_TODAY.getDay()]}, {String(window.FDT_TODAY.getDate()).padStart(2, '0')}/{String(window.FDT_TODAY.getMonth() + 1).padStart(2, '0')}</span><h1 style={ad.h1}>{(() => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; })()}! Vamos ver a semana.</h1></div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <PyButton size="sm" icon="plus" onClick={() => go('products')}>Produto</PyButton>
           <PyButton size="sm" variant="secondary" icon="star" onClick={() => go('promos')}>Promoção</PyButton>
@@ -101,6 +101,7 @@ function AdminOverview({ store, go }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 16, alignItems: 'start' }}>
         <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 14 }}>
           <b style={{ color: 'var(--text-strong)' }}>Vendas dos últimos 7 dias</b>
+          {!vals.some(Boolean) && <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Ainda sem vendas nesta semana. Os pedidos pagos aparecem aqui.</span>}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 8, alignItems: 'end', height: 150 }}>
             {vals.map((v, i) => <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, height: '100%', justifyContent: 'flex-end' }}><span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>{v ? Math.round(v) : ''}</span><div title={window.FDT_brl(v)} style={{ width: '100%', height: Math.max(4, (v / max) * 110), borderRadius: '8px 8px 3px 3px', background: i === 6 ? 'var(--magenta-500)' : v ? 'var(--magenta-200)' : 'var(--creme-300)', transition: 'height .8s cubic-bezier(.16,1,.3,1)' }}></div><span style={{ fontSize: 12, fontWeight: 700 }}>{days[i]}</span></div>)}
           </div>
