@@ -50,6 +50,8 @@ async function initOnce() {
     orders.setOnPaid(rewards.onPaid);
     const ready = require('./ready').create({ db, orders, catalog });
     const errors = require('./errors').create({ db });
+    const nfseCerts = require('./nfse-cert').create({ db });
+    const nfse = require('./nfse').create({ db, orders, certs: nfseCerts });
     const checkout = require('./checkout').create({ db, orders, quote, simulated: simulatedPayments, rewards, ready });
 
     // ---------- iFood ----------
@@ -357,6 +359,7 @@ async function initOnce() {
         if (p.startsWith('/api/admin/agent')) return agent.adminRoute(req, res, url, { readBody, parseJson, send, httpError, user: u });
         if (p.startsWith('/api/admin/leads')) return leads.adminRoute(req, res, url, { readBody, parseJson, send });
         if (p.startsWith('/api/admin/rewards')) return rewards.adminRoute(req, res, url, { send });
+        if (p === '/api/admin/nfse' || p.startsWith('/api/admin/nfse/')) return nfse.adminRoute(req, res, url, { readBody, parseJson, send });
         if (p === '/api/admin/errors') {
           if (M === 'GET') return send(res, 200, { items: await errors.list() });
           if (M === 'DELETE') { await errors.clear(); return send(res, 200, { items: [] }); }
@@ -424,7 +427,7 @@ async function initOnce() {
       }
     }
 
-    return { requestHandler, db, outbox, orders, whatsapp, auth, checkout, quote, ready, errors, purgeOrphanUploads, agent, boot, simulatedPayments, liveIfood, emailer, reconcileDeliveries };
+    return { requestHandler, db, outbox, orders, whatsapp, auth, checkout, quote, ready, errors, nfse, nfseCerts, purgeOrphanUploads, agent, boot, simulatedPayments, liveIfood, emailer, reconcileDeliveries };
   }
 }
 

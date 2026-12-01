@@ -54,6 +54,7 @@
 <script type="text/babel" src="AdminLeads.jsx"></script>
 <script type="text/babel" src="AdminRewards.jsx"></script>
 <script type="text/babel" src="AdminReady.jsx"></script>
+<script type="text/babel" src="AdminNfse.jsx"></script>
 <script type="text/babel" src="AdminSecurity.jsx"></script>
 <script type="text/babel">
 const { Logo: AppLogo, Icon: AppIcon, Button: AppButton } = window.FlorDeTangerinaDesignSystem_d2b2d4;
@@ -77,6 +78,7 @@ const NAV_ICONS = {
   ready: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18M9 13l2 2 4-4"/>',
   moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  nota: '<path d="M14 2.5H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-11Z"/><path d="M14 2.5v6h6M8 13h8M8 17h5"/>',
   more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
   out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
   site: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
@@ -95,7 +97,7 @@ function NavIcon({ name, size = 20 }) {
 }
 const NAV_GROUPS = [
   ['Operação', [['overview', 'Visão geral', 'dashboard'], ['orders', 'Pedidos', 'receipt'], ['production', 'Produção', 'clipboard'], ['agenda', 'Agenda', 'calendar'], ['ifood', 'Motoboy iFood', 'truck']]],
-  ['Vendas', [['leads', 'Orçamentos e avisos', 'inbox'], ['payments', 'Pagamentos', 'card'], ['promos', 'Promoções e cupons', 'tag'], ['rewards', 'Fidelidade e vales', 'heart']]],
+  ['Vendas', [['leads', 'Orçamentos e avisos', 'inbox'], ['payments', 'Pagamentos', 'card'], ['promos', 'Promoções e cupons', 'tag'], ['rewards', 'Fidelidade e vales', 'heart'], ['nfse', 'Notas fiscais', 'nota']]],
   ['Cardápio', [['products', 'Produtos', 'cake'], ['ready', 'Pronta entrega', 'ready'], ['stock', 'Estoque', 'archive']]],
   ['Atendimento', [['messages', 'Mensagens', 'message'], ['envios', 'Envios', 'send'], ['agent', 'Atendente IA', 'bot']]],
   ['Sistema', [['settings', 'Configurações', 'sliders']]],
@@ -151,7 +153,7 @@ function Admin() {
   const role = roleOf(); const GROUPS = groupsFor(role);
   const TABBAR = role === 'cozinha' ? ['orders', 'production', 'agenda', 'stock'] : ['overview', 'orders', 'production', 'products'];
   React.useEffect(() => { if (authed && role === 'cozinha' && !KITCHEN_TABS.includes(tab)) { history.replaceState({ tab: 'production' }, '', '#/production'); setTabRaw('production'); } }, [authed, role, tab]);
-  let view = tab === 'overview' ? <AdminOverview store={store} go={setTab} /> : tab === 'products' ? <AdminProducts store={store} /> : tab === 'stock' ? <AdminStock store={store} /> : tab === 'production' ? <AdminProduction store={store} /> : tab === 'settings' ? <AdminSettings store={store} /> : tab === 'ifood' ? <AdminIfood store={store} /> : tab === 'agenda' ? <AdminAgenda store={store} /> : tab === 'envios' ? <AdminEnvios /> : tab === 'agent' ? <AdminAgente /> : tab === 'promos' ? <AdminPromos store={store} /> : tab === 'payments' ? <AdminPayments store={store} /> : tab === 'messages' ? <AdminMessages store={store} /> : tab === 'leads' ? <AdminLeads /> : tab === 'rewards' ? <AdminRewards /> : tab === 'ready' ? <AdminReady store={store} /> : <AdminOrders store={store} />;
+  let view = tab === 'overview' ? <AdminOverview store={store} go={setTab} /> : tab === 'products' ? <AdminProducts store={store} /> : tab === 'stock' ? <AdminStock store={store} /> : tab === 'production' ? <AdminProduction store={store} /> : tab === 'settings' ? <AdminSettings store={store} /> : tab === 'ifood' ? <AdminIfood store={store} /> : tab === 'agenda' ? <AdminAgenda store={store} /> : tab === 'envios' ? <AdminEnvios /> : tab === 'agent' ? <AdminAgente /> : tab === 'promos' ? <AdminPromos store={store} /> : tab === 'payments' ? <AdminPayments store={store} /> : tab === 'messages' ? <AdminMessages store={store} /> : tab === 'leads' ? <AdminLeads /> : tab === 'rewards' ? <AdminRewards /> : tab === 'ready' ? <AdminReady store={store} /> : tab === 'nfse' ? <AdminNfse /> : <AdminOrders store={store} />;
   if (!authed) return <AdminLogin onOk={() => setAuthed(true)} />;
   const count = (id) => (id === 'orders' && open ? <span className="adm-count">{open}</span> : id === 'leads' && pulse.leadsNew ? <span className="adm-count">{pulse.leadsNew}</span> : null);
   const item = ([id, label, ic]) => (

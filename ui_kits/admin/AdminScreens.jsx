@@ -135,6 +135,7 @@ function OrderDetail({ o, setStatus, onClose }) {
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         <AdButton disabled={idx >= steps.length - 1} iconRight="arrow-right" onClick={() => setStatus(o.code, steps[idx + 1].id)}>{idx < steps.length - 1 ? 'Avançar: ' + steps[idx + 1].label : 'Concluído'}</AdButton>
         {idx > 0 ? <AdButton variant="ghost" onClick={() => setStatus(o.code, steps[idx - 1].id)}>Voltar etapa</AdButton> : null}
+        {window.EmitNfseButton && o.status !== 'recebido' && o.mode !== 'Digital' ? <window.EmitNfseButton order={o} /> : null}
       </div>
       {window.FDT_SERVER && window.FDT_SERVER.server && o.status === 'entregue' && window.AdminReviewBox ? <window.AdminReviewBox code={o.code} /> : null}
       <div style={block}>
