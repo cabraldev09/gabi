@@ -29,7 +29,7 @@ CREATE TABLE coupons (
 CREATE TABLE orders (
   code           TEXT PRIMARY KEY,
   customer_id    BIGINT NOT NULL REFERENCES customers(id),
-  mode           TEXT NOT NULL CHECK (mode IN ('Entrega','Retirada no ateliê','Retirada')),
+  mode           TEXT NOT NULL CHECK (mode IN ('Entrega','Retirada no ateliê','Retirada','Digital')),
   status         TEXT NOT NULL,
   date_label     TEXT,
   address        TEXT,

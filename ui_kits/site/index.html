@@ -78,6 +78,7 @@ body{background-color:var(--surface-page)}
 <script type="text/babel" src="InfoScreen.jsx"></script>
 <script type="text/babel" src="CustomScreen.jsx"></script>
 <script type="text/babel" src="InfoPages.jsx"></script>
+<script type="text/babel" src="RewardsUI.jsx"></script>
 <script type="text/babel" src="ChatWidget.jsx"></script>
 <script type="text/babel">
 const { Header: AppHeader, Footer: AppFooter, Icon: WaIcon } = window.FlorDeTangerinaDesignSystem_d2b2d4;
@@ -90,7 +91,7 @@ function useReveal(dep) {
     return () => io.disconnect();
   }, [dep]);
 }
-const FDT_ROUTES = ['home', 'catalog', 'product', 'gift', 'cart', 'checkout', 'confirmed', 'tracking', 'info', 'custom', 'about', 'privacy'];
+const FDT_ROUTES = ['home', 'catalog', 'product', 'gift', 'cart', 'checkout', 'confirmed', 'tracking', 'info', 'custom', 'about', 'privacy', 'vale', 'checkout-vale'];
 function routeFromHash() {
   const m = /^#\/([a-z]+)(?:\/([^?#]*))?/.exec(location.hash);
   if (!m || !FDT_ROUTES.includes(m[1])) return { name: 'home' };
@@ -117,6 +118,7 @@ function App() {
   const [date, setDate] = React.useState(null);
   const [checkout, setCheckout] = React.useState({});
   const [placed, setPlaced] = React.useState(null);
+  const [voucher, setVoucher] = React.useState(null);   // vale-presente: sacola própria, separada dos doces
   const [toast, setToast] = React.useState(null);
   const [bump, setBump] = React.useState(0);
   const [mobile, setMobile] = React.useState(window.innerWidth < 720);
@@ -144,6 +146,8 @@ function App() {
   else if (route.name === 'tracking') screen = <TrackingScreen code={route.arg} go={go} reorder={reorder} />;
   else if (route.name === 'info') screen = <InfoScreen go={go} />;
   else if (route.name === 'custom') screen = <CustomScreen go={go} />;
+  else if (route.name === 'vale') screen = <GiftCardScreen go={go} onBuy={(it) => { setVoucher([it]); go('checkout-vale'); }} />;
+  else if (route.name === 'checkout-vale') screen = voucher ? <CheckoutScreen cart={voucher} date={null} checkout={{ mode: 'Digital', fee: 0, discount: 0, coupon: '', subtotal: voucher[0].price * voucher[0].qty, total: voucher[0].price * voucher[0].qty }} go={go} onPlaced={(o) => { setPlaced(o); setVoucher(null); go('confirmed', undefined, { replace: true }); }} /> : <GiftCardScreen go={go} onBuy={(it) => { setVoucher([it]); go('checkout-vale'); }} />;
   else if (route.name === 'about') screen = <AboutScreen go={go} />;
   else if (route.name === 'privacy') screen = <PrivacyScreen go={go} />;
   else screen = <HomeScreen go={go} addToCart={addToCart} season={season} />;
@@ -155,7 +159,7 @@ function App() {
       <div key={route.name + (route.arg || '')} className="fdt-page" style={{ flex: 1, paddingBottom: mobile ? 76 : 0 }}>{screen}</div>
       <div className="fdt-footer-edge" aria-hidden="true"></div>
       <AppFooter whatsapp={window.FDT_CONFIG.whatsapp} instagram={window.FDT_CONFIG.instagram} deliveryArea="Entrega em Porto Velho por motoboy do iFood" pickup={'Retirada grátis no ' + window.FDT_ATELIE.nome + ', ' + window.FDT_ATELIE.endereco}
-        links={[{ label: 'Meus pedidos', onClick: () => go('tracking') }, { label: 'Encomenda especial', onClick: () => go('custom') }, { label: 'Monte sua caixa', onClick: () => go('gift') }, { label: 'Como pedir e entregas', onClick: () => go('info') }, { label: 'Sobre nós', onClick: () => go('about') }, { label: 'Privacidade e termos', onClick: () => go('privacy') }, { label: 'Área da confeitaria', onClick: () => { location.href = '../admin/index.html'; } }]} />
+        links={[{ label: 'Meus pedidos', onClick: () => go('tracking') }, { label: 'Encomenda especial', onClick: () => go('custom') }, ...(!window.FDT_REWARDS || window.FDT_REWARDS.giftcard ? [{ label: 'Vale-presente', onClick: () => go('vale') }] : []), { label: 'Monte sua caixa', onClick: () => go('gift') }, { label: 'Como pedir e entregas', onClick: () => go('info') }, { label: 'Sobre nós', onClick: () => go('about') }, { label: 'Privacidade e termos', onClick: () => go('privacy') }, { label: 'Área da confeitaria', onClick: () => { location.href = '../admin/index.html'; } }]} />
       {toast && route.name !== 'cart' ? (
         <div role="status" style={{ position: 'fixed', left: '50%', bottom: mobile ? 88 : 24, transform: 'translateX(-50%)', zIndex: 60, display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px 12px 18px', borderRadius: 999, background: 'var(--marrom-900)', color: '#fff', boxShadow: 'var(--shadow-lg)', animation: 'fdtToast .35s cubic-bezier(.22,.8,.32,1) both', fontFamily: 'var(--font-sans)', fontSize: 14, maxWidth: 'calc(100vw - 32px)' }}>
           <WaIcon name="check" size={18} color="var(--tangerina-300)" strokeWidth={2.4} /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0, flex: '1 1 auto' }}>{toast} na sacola</span>

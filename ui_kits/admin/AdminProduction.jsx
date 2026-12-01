@@ -45,12 +45,12 @@ function AdminProduction({ store }) {
   const S = window.FDT_STORE;
   const today = window.FDT_TODAY;
   // abre no primeiro dia (a partir de hoje) que tem pedido em aberto; sem pedido, abre hoje
-  const firstBusy = React.useMemo(() => { for (let i = 0; i < 30; i++) { const d = new Date(today); d.setDate(d.getDate() + i); const k = pdKey(d); if (store.orders.some((o) => o.status !== 'entregue' && (o.date || '').includes(k))) return d; } return today; }, []);
+  const firstBusy = React.useMemo(() => { for (let i = 0; i < 30; i++) { const d = new Date(today); d.setDate(d.getDate() + i); const k = pdKey(d); if (store.orders.some((o) => o.mode !== 'Digital' && o.status !== 'entregue' && (o.date || '').includes(k))) return d; } return today; }, []);
   const [start, setStart] = React.useState(() => { const d = new Date(firstBusy); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; });
   const [sel, setSel] = React.useState(pdKey(firstBusy));
   const [sheet, setSheet] = React.useState(null);
   const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
-  const open = store.orders.filter((o) => o.status !== 'entregue');
+  const open = store.orders.filter((o) => o.status !== 'entregue' && o.mode !== 'Digital');
   const byDay = (k) => open.filter((o) => o.date === k || (o.date || '').includes(k));
   const dayOrders = byDay(sel);
   const totals = {};
@@ -116,12 +116,13 @@ function AdminLogin({ onOk }) {
   const [step, setStep] = React.useState(S.server && S.user && S.mustChange ? 'change' : 'login');
   const [n1, setN1] = React.useState('');
   const [n2, setN2] = React.useState('');
+  const [code, setCode] = React.useState(''); const [needCode, setNeedCode] = React.useState(false);
   const go = async (e) => {
     e.preventDefault(); setErr('');
     if (!S.server) { if (u.trim().toLowerCase() === 'flor' && p === 'tangerina') { sessionStorage.setItem(ADMIN_PASS_KEY, '1'); onOk(); } else setErr('Usuário ou senha incorretos.'); return; }
     setBusy(true);
-    try { const r = await S.admin.login(u.trim(), p); if (r.mustChange) setStep('change'); else onOk(); }
-    catch (x) { setErr(x.message); } finally { setBusy(false); }
+    try { const r = await S.admin.login(u.trim(), p, needCode ? code : undefined); if (r.mustChange) setStep('change'); else onOk(); }
+    catch (x) { if (x.code === 'TOTP') { if (needCode) setErr(x.message); setNeedCode(true); setCode(''); } else setErr(x.message); } finally { setBusy(false); }
   };
   const change = async (e) => {
     e.preventDefault(); setErr('');
@@ -136,6 +137,7 @@ function AdminLogin({ onOk }) {
         {step === 'login' ? (<>
           <AdField label="Usuário"><input style={ad.input} value={u} onChange={(e) => setU(e.target.value)} autoComplete="username" autoFocus /></AdField>
           <AdField label="Senha"><input style={ad.input} type="password" value={p} onChange={(e) => setP(e.target.value)} autoComplete="current-password" /></AdField>
+          {needCode ? <AdField label="Código do aplicativo autenticador"><input style={{ ...ad.input, letterSpacing: '.3em', fontSize: 20, textAlign: 'center' }} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="000000" autoFocus aria-describedby="totp-hint" /><span id="totp-hint" style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Abra o Google Authenticator (ou Authy) e digite os 6 números de Flor de Tangerina.</span></AdField> : null}
         </>) : (<>
           <span style={{ fontSize: 14 }}><b>Crie a sua senha.</b> A senha padrão só vale para o primeiro acesso.</span>
           <AdField label="Nova senha (mín. 10 caracteres)"><input style={ad.input} type="password" value={n1} onChange={(e) => setN1(e.target.value)} autoComplete="new-password" autoFocus /></AdField>

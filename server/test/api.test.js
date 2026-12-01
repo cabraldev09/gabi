@@ -380,6 +380,121 @@ test('LGPD: conversas paradas há mais de 180 dias são apagadas', async () => {
   assert.equal((await e.db.prepare('SELECT COUNT(*) n FROM chat_messages').get()).n, 0);
 });
 
+// ---------- fidelidade, indicação e vale-presente ----------
+const rewardsOf = async (order) => (await call('GET', `/api/public/rewards?code=${order.code}&t=${order.token}`, undefined, { auth: false })).json;
+const placeAs = async (body) => { const r = await call('POST', '/api/orders', body, { auth: false }); return { ...r, order: r.json && r.json.order, token: r.json && r.json.token }; };
+
+test('vale-presente: compra digital, código só depois de pago, uso parcial e saldo', async () => {
+  const buyer = customer({ whatsapp: '(69) 98101-1111', cpf: '248.438.500-55', email: 'b@exemplo.com' });
+  const mixed = await placeAs({ customer: buyer, items: [{ id: 'vale', value: 100, qty: 1 }, { id: 'brownie', size: '6 un', qty: 1 }], mode: 'Digital', pay: 'Pix' });
+  assert.equal(mixed.status, 400, 'vale não se mistura com doces');
+  assert.equal((await placeAs({ customer: buyer, items: [{ id: 'vale', value: 77, qty: 1 }], mode: 'Digital', pay: 'Pix' })).status, 400, 'só os valores fixos');
+  const v = await placeAs({ customer: buyer, items: [{ id: 'vale', value: 100, qty: 1, giftcard: { to: 'Lu', msg: 'Feliz aniversário' } }], mode: 'Digital', pay: 'Pix' });
+  assert.equal(v.status, 201); assert.equal(v.order.status, 'recebido'); assert.equal(v.order.date, 'Vale digital');
+  let rw = await rewardsOf({ code: v.order.code, token: v.token });
+  assert.equal(rw.giftcards.length, 0, 'sem pagamento, sem código');
+  assert.equal((await call('POST', `/api/orders/${v.order.code}/demo-pay`, { t: v.token }, { auth: false })).status, 200);
+  rw = await rewardsOf({ code: v.order.code, token: v.token });
+  assert.equal(rw.giftcards.length, 1); const g = rw.giftcards[0];
+  assert.match(g.code, /^VALE-[A-Z2-9]{4}-[A-Z2-9]{4}$/); assert.equal(g.balance, 100); assert.equal(g.to, 'Lu');
+  assert.equal(rw.loyalty.spent, 0, 'comprar vale não conta como gasto de fidelidade');
+  const prev = await call('POST', '/api/coupons/apply', { coupon: g.code, items: [{ id: 'bolo', size: 'P', flavor: 'Tradicional', qty: 1 }], mode: 'Retirada no ateliê' }, { auth: false });
+  assert.equal(prev.json.ok, true); assert.equal(prev.json.discount, 89);
+  const use = await placeAs({ customer: customer({ whatsapp: '(69) 98102-2222', cpf: '390.533.447-05', email: 'c@exemplo.com' }), items: [{ id: 'bolo', size: 'P', flavor: 'Tradicional', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(40), pay: 'Pix', coupon: g.code.toLowerCase() });
+  assert.equal(use.status, 201); assert.equal(use.order.total, 0); assert.equal(use.order.status, 'confirmado', 'o vale cobriu tudo: já está pago');
+  assert.equal(use.order.reward.kind, 'vale');
+  rw = await rewardsOf({ code: v.order.code, token: v.token });
+  assert.equal(rw.giftcards[0].balance, 11, 'R$ 100 - R$ 89 = R$ 11 de saldo');
+  const again = await placeAs({ customer: buyer, items: [{ id: 'vale', value: 50, qty: 1 }], mode: 'Digital', pay: 'Pix', coupon: g.code });
+  assert.equal(again.status, 409, 'vale não compra outro vale');
+});
+
+test('fidelidade: a cada R$ 300 pagos, cupom de R$ 20 preso ao WhatsApp, uma vez só', async () => {
+  const fiel = customer({ whatsapp: '(69) 98103-3333', cpf: '871.203.553-09', email: 'f@exemplo.com' });
+  const o = await placeAs({ customer: fiel, items: [{ id: 'bolo', size: 'M', flavor: 'Tradicional', qty: 3 }], mode: 'Retirada no ateliê', date: openDay(41), pay: 'Cartão de crédito', installments: 1, card: { brand: 'Visa', last4: '4242' } });
+  assert.equal(o.status, 201); assert.equal(o.order.status, 'confirmado');
+  const rw = await rewardsOf({ code: o.order.code, token: o.token });
+  assert.equal(rw.loyalty.spent, 417); assert.equal(rw.loyalty.toNext, 183);
+  assert.equal(rw.coupons.length, 1); assert.match(rw.coupons[0].code, /^FID-/); assert.equal(rw.coupons[0].value, 20);
+  const other = await placeAs({ customer: customer({ whatsapp: '(69) 98104-0000', cpf: '462.307.189-87', email: 'x@exemplo.com' }), items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(42), pay: 'Pix', coupon: rw.coupons[0].code });
+  assert.equal(other.status, 409, 'cupom pessoal não serve para outro WhatsApp');
+  const mine = await placeAs({ customer: fiel, items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(43), pay: 'Pix', coupon: rw.coupons[0].code });
+  assert.equal(mine.status, 201); assert.equal(mine.order.discount, 20); assert.equal(mine.order.total, 34);
+  const twice = await placeAs({ customer: fiel, items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(44), pay: 'Pix', coupon: rw.coupons[0].code });
+  assert.equal(twice.status, 409, 'cupom usado uma vez só');
+});
+
+test('indique uma amiga: 10% na primeira compra da amiga e R$ 15 para quem indicou', async () => {
+  const ana = customer({ whatsapp: '(69) 98105-4444', cpf: '613.920.481-09', email: 'ana@exemplo.com' });
+  const first = await placeAs({ customer: ana, items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(45), pay: 'Cartão de crédito', installments: 1, card: { brand: 'Visa', last4: '1111' } });
+  const code = (await rewardsOf({ code: first.order.code, token: first.token })).referralCode;
+  assert.match(code, /^AMIGA-[A-Z2-9]{5}$/);
+  const self = await placeAs({ customer: ana, items: [{ id: 'bolo', size: 'P', flavor: 'Tradicional', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(46), pay: 'Pix', coupon: code });
+  assert.equal(self.status, 409, 'o próprio código não vale');
+  const bia = customer({ name: 'Bia Lima', whatsapp: '(69) 98106-5555', cpf: '702.815.364-90', email: 'bia@exemplo.com' });
+  const f = await placeAs({ customer: bia, items: [{ id: 'bolo', size: 'M', flavor: 'Tradicional', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(47), pay: 'Cartão de crédito', installments: 1, card: { brand: 'Visa', last4: '2222' }, coupon: code });
+  assert.equal(f.status, 201); assert.equal(f.order.discount, 13.9); assert.equal(f.order.reward.kind, 'amiga');
+  const anaNow = await rewardsOf({ code: first.order.code, token: first.token });
+  assert.ok(anaNow.coupons.some((c) => /^IND-/.test(c.code) && c.value === 15), 'quem indicou ganhou R$ 15');
+  const again = await placeAs({ customer: bia, items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(48), pay: 'Pix', coupon: code });
+  assert.equal(again.status, 409, 'só na primeira compra');
+  const adm = await call('GET', '/api/admin/rewards');
+  assert.ok(adm.json.referrals.length >= 1 && adm.json.giftcards.length >= 1 && adm.json.coupons.length >= 2);
+  assert.equal((await call('GET', '/api/admin/rewards', undefined, { auth: false })).status, 401);
+});
+
+// ---------- perfis do painel e verificação em duas etapas ----------
+const loginAs = async (username, password, code) => { await app.db.prepare("DELETE FROM rate_hits WHERE key LIKE 'login:%'").run(); const r = await call('POST', '/api/auth/login', { username, password, code }, { auth: false }); const c = (r.headers.get('set-cookie') || '').split(';')[0]; return { ...r, cookie: c }; };
+const as = (ck) => async (method, url, body) => { const r = await fetch(base + url, { method, headers: { 'Content-Type': 'application/json', Cookie: ck, 'X-FDT': '1' }, body: body === undefined ? undefined : JSON.stringify(body) }); let json = null; try { json = await r.json(); } catch { /* */ } return { status: r.status, json }; };
+
+test('perfil cozinha: troca a senha, vê produção e é barrada no resto', async () => {
+  const created = await call('POST', '/api/admin/users', { username: 'cozinha1', password: 'Massa-Fresca-2026', role: 'cozinha' });
+  assert.equal(created.status, 201);
+  assert.equal((await call('POST', '/api/admin/users', { username: 'cozinha1', password: 'Massa-Fresca-2026', role: 'cozinha' })).status, 409);
+  assert.equal((await call('POST', '/api/admin/users', { username: 'X', password: 'curta', role: 'dono' })).status, 400);
+  let k = await loginAs('cozinha1', 'Massa-Fresca-2026'); assert.equal(k.status, 200); assert.equal(k.json.mustChange, true); assert.equal(k.json.user.role, 'cozinha');
+  let K = as(k.cookie);
+  assert.equal((await K('GET', '/api/admin/state')).status, 403, 'primeiro troca a senha');
+  assert.equal((await K('POST', '/api/auth/password', { current: 'Massa-Fresca-2026', next: 'Forno-Quente-2026' })).status, 200);
+  const st = await K('GET', '/api/admin/state'); assert.equal(st.status, 200);
+  assert.ok(Array.isArray(st.json.state.orders)); assert.equal(st.json.state.coupons, undefined); assert.equal(st.json.state.integrations, undefined);
+  for (const [m, u] of [['GET', '/api/admin/leads'], ['GET', '/api/admin/users'], ['GET', '/api/admin/rewards'], ['PUT', '/api/admin/state/coupons'], ['GET', '/api/admin/agent'], ['POST', '/api/admin/uploads']]) assert.equal((await K(m, u, m === 'GET' ? undefined : { value: [] })).status, 403, m + ' ' + u);
+  assert.equal((await K('GET', '/api/admin/pulse')).status, 200);
+  const ord = (await K('GET', '/api/admin/state')).json.state.orders.find((o) => o.status === 'confirmado' && o.mode !== 'Digital');
+  if (ord) {
+    const before = ord.total;
+    assert.equal((await K('PUT', '/api/admin/orders/' + ord.code, { order: { ...ord, total: 1, status: 'producao' } })).status, 200);
+    const after = (await call('GET', '/api/admin/state')).json.state.orders.find((o) => o.code === ord.code);
+    assert.equal(after.status, 'producao'); assert.equal(after.total, before, 'a cozinha muda a etapa, não o valor');
+  }
+  const list = (await call('GET', '/api/admin/users')).json; const me = list.items.find((x) => x.id === list.me);
+  assert.equal((await call('DELETE', '/api/admin/users/' + me.id)).status, 400, 'não apaga a própria conta');
+  assert.equal((await call('PATCH', '/api/admin/users/' + me.id, { role: 'cozinha' })).status, 400, 'não tira o próprio acesso de dona');
+  const kid = list.items.find((x) => x.username === 'cozinha1').id;
+  assert.equal((await call('PATCH', '/api/admin/users/' + kid, { password: 'Nova-Senha-2026' })).status, 200);
+  assert.equal((await K('GET', '/api/admin/pulse')).status, 401, 'senha redefinida derruba a sessão aberta');
+  assert.equal((await call('DELETE', '/api/admin/users/' + kid)).status, 200);
+});
+
+test('verificação em duas etapas: sem código não entra, código repetido não entra, código atual entra', async () => {
+  const { totpAt } = require('../auth');
+  assert.equal((await call('POST', '/api/admin/users', { username: 'dona2', password: 'Laranja-Doce-2026', role: 'dono' })).status, 201);
+  let d = await loginAs('dona2', 'Laranja-Doce-2026'); const D0 = as(d.cookie);
+  assert.equal((await D0('POST', '/api/auth/password', { current: 'Laranja-Doce-2026', next: 'Laranjeira-Azul-2026' })).status, 200);
+  const setup = (await D0('POST', '/api/admin/2fa/setup')).json; assert.match(setup.otpauth, /^otpauth:\/\/totp\//);
+  const step = Math.floor(Date.now() / 30000);
+  assert.equal((await D0('POST', '/api/admin/2fa/enable', { code: '000000' })).status, 400);
+  assert.equal((await D0('POST', '/api/admin/2fa/enable', { code: totpAt(setup.secret, step) })).status, 200);
+  const noCode = await loginAs('dona2', 'Laranjeira-Azul-2026'); assert.equal(noCode.status, 401); assert.equal(noCode.json.code, 'TOTP');
+  assert.equal((await loginAs('dona2', 'Laranjeira-Azul-2026', totpAt(setup.secret, step))).status, 401, 'o mesmo código não vale duas vezes');
+  const ok = await loginAs('dona2', 'Laranjeira-Azul-2026', totpAt(setup.secret, step + 1)); assert.equal(ok.status, 200);
+  const me = await fetch(base + '/api/auth/me', { headers: { Cookie: ok.cookie } }).then((r) => r.json()); assert.equal(me.user.totp, true);
+  const D = as(ok.cookie);
+  assert.equal((await D('POST', '/api/admin/2fa/disable', { password: 'errada', code: totpAt(setup.secret, step + 1) })).status, 403);
+  assert.equal((await D('POST', '/api/admin/2fa/disable', { password: 'Laranjeira-Azul-2026', code: totpAt(setup.secret, step + 1) })).status, 200);
+  assert.equal((await loginAs('dona2', 'Laranjeira-Azul-2026')).status, 200, 'desligado: entra só com a senha');
+});
+
 // ---------- regressões da revisão de segurança ----------
 const post = (over, base) => call('POST', '/api/orders', { customer: customer({ whatsapp: '(69) 91111-2222' }), items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(7), pay: 'Pix', ...over }, { auth: false });
 

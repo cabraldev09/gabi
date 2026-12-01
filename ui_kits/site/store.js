@@ -11,6 +11,7 @@
     { id: 'entregue', label: 'Entregue', icon: 'heart' },
   ];
   const STATUS_RETIRADA = STATUS.filter((s) => !['a_caminho', 'chegando'].includes(s.id)).map((s) => s.id === 'entregue' ? { ...s, label: 'Retirado' } : s.id === 'pronto' ? { ...s, label: 'Pronto para retirar' } : s);
+  const STATUS_DIGITAL = STATUS.filter((s) => ['recebido', 'confirmado', 'entregue'].includes(s.id)).map((s) => s.id === 'recebido' ? { ...s, label: 'Aguardando pagamento' } : s.id === 'confirmado' ? { ...s, label: 'Vale liberado' } : { ...s, label: 'Concluído' });
   const defaults = () => ({
     products: (window.FDT_PRODUCTS || []).map((p) => ({ active: true, ...p })),
     coupons: [
@@ -140,7 +141,7 @@
     defaults: () => defaults(),
     attach: (o) => { persist = o.persist !== false; hook = o.hook || null; },
     replace: (patch) => { state = { ...state, ...patch }; persistNow(); listeners.forEach((f) => f(state)); }, isReturning, STATUS, STATUS_RETIRADA, applyCoupon, messages, fill, VARS, DEFAULT_TEMPLATES,
-    statusesFor: (o) => (o.mode === 'Entrega' ? STATUS : STATUS_RETIRADA),
+    statusesFor: (o) => (o.mode === 'Entrega' ? STATUS : o.mode === 'Digital' ? STATUS_DIGITAL : STATUS_RETIRADA),
     subscribe: (f) => { listeners.add(f); return () => listeners.delete(f); },
     reset: () => save(defaults()),
     newCode: () => { const c = 'FT-' + state.seq; save((s) => ({ ...s, seq: s.seq + 1 })); return c; },

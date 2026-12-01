@@ -78,10 +78,10 @@ function CartScreen({ cart, setQty, remove, go, date, setDate, checkout, setChec
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={ctLabel}>Cupom</span>
             <div style={{ display: 'flex', gap: 8 }}>
-              <input value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); setCp(null); }} placeholder="Ex.: BEMVINDA" style={{ ...ctInput, flex: '1 1 auto', minWidth: 0 }} />
+              <input value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); setCp(null); }} placeholder="Cupom, vale ou código de amiga" style={{ ...ctInput, flex: '1 1 auto', minWidth: 0 }} />
               <CtButton variant="secondary" onClick={() => (srv ? window.FDT_SERVER.site.applyCoupon({ coupon: code, items: window.FDT_SERVER.site.items(cart), mode, cep, address, quoteToken: quote && quote.quoteToken }).then((r) => setCp(r.ok ? r : { ok: false, msg: r.msg })).catch((e) => setCp({ ok: false, msg: e.message })) : setCp(window.FDT_STORE.applyCoupon(code, sub, baseFee)))}>Aplicar</CtButton>
             </div>
-            {cp ? <span style={{ fontSize: 13, fontWeight: 700, color: cp.ok ? 'var(--oliva-700)' : 'var(--magenta-700)' }}>{cp.msg}{cp.ok && cp.pendingFirst ? ' Válido na primeira compra: confirmamos com seu CPF no próximo passo.' : ''}</span> : null}
+            {cp ? <span style={{ fontSize: 13, fontWeight: 700, color: cp.ok ? 'var(--oliva-700)' : 'var(--magenta-700)' }}>{cp.msg}{cp.ok && cp.pendingFirst ? ' Válido na primeira compra: confirmamos com seu CPF no próximo passo.' : ''}{cp.ok && cp.pendingOwner ? ' Cupom pessoal: confirmamos com o seu WhatsApp no próximo passo.' : ''}</span> : null}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 15, paddingTop: 12, borderTop: '1px solid var(--border-soft)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Subtotal</span><span>{brl(sub)}</span></div>

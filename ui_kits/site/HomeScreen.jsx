@@ -116,6 +116,7 @@ function HomeScreen({ go, addToCart, season }) {
             <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
               <KitButton icon="gift" onClick={() => go('gift')}>Montar minha caixa</KitButton>
               <button type="button" className="hm-link" style={{ color: 'var(--magenta-700)' }} onClick={() => go('custom')}>Bolo com tema? Peça um orçamento</button>
+              {!window.FDT_REWARDS || window.FDT_REWARDS.giftcard ? <button type="button" className="hm-link" style={{ color: 'var(--magenta-700)' }} onClick={() => go('vale')}>Dar um vale-presente</button> : null}
             </div>
           </div>
           <div style={{ display: 'flex', justifyContent: 'center' }}><KitGiftTag to="Ana" from="Bia" season={season} width={150} /></div>

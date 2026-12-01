@@ -40,6 +40,7 @@
     window.FDT_STORE.replace(patch);
     window.FDT_PAYMENTS_SIMULATED = !!ps.paymentsSimulated;
     window.FDT_CHAT = !!ps.chat;
+    window.FDT_REWARDS = ps.rewards || { loyalty: true, referral: true, giftcard: true };
     const shop = ps.shop || {}; const wa = String(shop.whatsapp || '').replace(/\D/g, '');
     if (wa.length >= 10) { window.FDT_WA = wa.length <= 11 ? '55' + wa : wa; window.FDT_CONFIG.whatsapp = wa.length === 11 ? '(' + wa.slice(0, 2) + ') ' + wa.slice(2, 7) + '-' + wa.slice(7) : shop.whatsapp; }
     if (shop.instagram) window.FDT_CONFIG.instagram = '@' + String(shop.instagram).replace(/^@/, '');
@@ -54,10 +55,12 @@
 
   const site = {
     // o navegador só diz O QUE (id, tamanho, sabor, quantidade); o preço o servidor calcula
-    items: (cart) => cart.map((i) => (i.id === 'caixa' ? { id: 'caixa', qty: i.qty, giftbox: i.giftbox, gift: i.gift } : { id: i.id, size: i.size, flavor: i.flavor, qty: i.qty })),
+    items: (cart) => cart.map((i) => (i.id === 'vale' ? { id: 'vale', value: i.value, qty: i.qty, giftcard: i.giftcard } : i.id === 'caixa' ? { id: 'caixa', qty: i.qty, giftbox: i.giftbox, gift: i.gift } : { id: i.id, size: i.size, flavor: i.flavor, qty: i.qty })),
     async placeOrder(payload) { const r = await post('/api/orders', payload); remember(r.order.code, r.token); mergeOrder(r.order); return r.order; },
     async applyCoupon(payload) { return post('/api/coupons/apply', payload); },
     async review(code, stars, text, show) { const t = (mine().find((x) => x.code === code) || {}).token; const r = await post(`/api/orders/${code}/review`, { t, stars, text, show: !!show }); await refreshMine(); return r; },
+    // benefícios da cliente: usa o token de um pedido deste aparelho (o do código pedido, ou o mais recente)
+    async rewards(code) { const l = mine(); const o = (code && l.find((x) => x.code === code)) || l[0]; if (!o) return null; return j(`/api/public/rewards?code=${encodeURIComponent(o.code)}&t=${encodeURIComponent(o.token)}`); },
     async lead(payload) { return post('/api/public/leads', payload); },
     async chat(text) { return post('/api/public/chat', { text, own: mine().map((x) => ({ code: x.code, t: x.token })) }); },
     async demoPay(code) { const t = (mine().find((x) => x.code === code) || {}).token; await post(`/api/orders/${code}/demo-pay`, { t }); await refreshMine(); },
@@ -128,7 +131,7 @@
   }
   let healthP = null;
   const admin = {
-    async login(username, password) { const r = await post('/api/auth/login', { username, password }); S.user = r.user; S.mustChange = r.mustChange; if (!r.mustChange) await adminHydrate(); return r; },
+    async login(username, password, code) { const r = await post('/api/auth/login', { username, password, code: code || undefined }); S.user = r.user; S.mustChange = r.mustChange; if (!r.mustChange) await adminHydrate(); return r; },
     async changePassword(current, next) { await post('/api/auth/password', { current, next }); S.mustChange = false; await adminHydrate(); },
     async logout() { try { await post('/api/auth/logout'); } catch (e) { /* já saiu */ } location.reload(); },
     health() { if (!healthP) healthP = j('/api/admin/health').catch(() => null); return healthP; },

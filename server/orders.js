@@ -17,9 +17,11 @@ function normPhone(raw) {
 }
 
 // chaves do estado do admin que o servidor guarda (o resto é recusado)
-const STATE_KEYS = ['products', 'coupons', 'promos', 'categories', 'templates', 'notify', 'ingredients', 'recipes', 'stockAuto', 'stockLog', 'purchases', 'suppliers', 'shop', 'seq', 'agenda', 'integrations', 'agent'];
+const STATE_KEYS = ['products', 'coupons', 'promos', 'categories', 'templates', 'notify', 'ingredients', 'recipes', 'stockAuto', 'stockLog', 'purchases', 'suppliers', 'shop', 'seq', 'agenda', 'integrations', 'agent', 'rewards'];
 
 function create(db, outbox) {
+  let onPaid = null;   // recompensas (fidelidade, indicação, vale): ligado pelo index depois de criar o módulo
+  const setOnPaid = (fn) => { onPaid = fn; };
   const q = (sql) => db.prepare(sql);
 
   // ---------- estado do admin (JSON por chave, com versão) ----------
@@ -112,6 +114,7 @@ function create(db, outbox) {
       for (const it of o.items || []) await q('INSERT INTO order_items(order_code, product_id, name, size, flavor, qty, price_cents) VALUES (?,?,?,?,?,?,?)').run(o.code, it.id || null, it.name, it.size || null, it.flavor || null, it.qty, cents(it.price) || 0);
       const changed = !prev || prev.status !== status;
       if (changed) await q('INSERT INTO order_status_log(order_code, status, source, at) VALUES (?,?,?,?)').run(o.code, status, source, iso());
+      if (onPaid && !baseline && status !== 'recebido' && (!prev || prev.status === 'recebido')) await onPaid({ ...o, status });   // virou "pago": dentro da mesma transação
       const queued = changed && !baseline ? await queueStatusMessages({ ...o, status }, cust, status, tok) : [];
       return { code: o.code, status, changed, queued, trackToken: tok };
     });
@@ -144,7 +147,7 @@ function create(db, outbox) {
       code: r.code, status: r.status, createdAt: o.createdAt, date: o.date, mode: o.mode, address: o.address, cep: o.cep, items: o.items, subtotal: o.subtotal, fee: o.fee, discount: o.discount, coupon: o.coupon, total: o.total, deposit: o.deposit,
       gift: o.gift, notes: o.notes, deliveryCode: ['a_caminho', 'chegando'].includes(r.status) ? o.deliveryCode : undefined, pay: o.pay, payment: { method: (o.payment || {}).method, status: (o.payment || {}).status, brand: (o.payment || {}).brand, last4: (o.payment || {}).last4 },
       customer: { name: (o.customer || {}).name, whatsapp: phone ? '••••' + phone.slice(-4) : '', email: ((e) => (e ? e.replace(/^(.).*(@.*)$/, '$1•••$2') : ''))((o.customer || {}).email) },
-      ifood: d ? { status: d.status, driver: drv ? { name: drv.name, vehicle: drv.vehicle, plate: drv.plate } : null } : undefined, track: track || undefined, review: rev || undefined,
+      ifood: d ? { status: d.status, driver: drv ? { name: drv.name, vehicle: drv.vehicle, plate: drv.plate } : null } : undefined, track: track || undefined, review: rev || undefined, reward: o.reward || undefined,
     };
   }
   async function addReview(code, tok, stars, text, show) {
@@ -160,7 +163,7 @@ function create(db, outbox) {
   const publicReviews = async () => (await q("SELECT r.stars, r.text, r.created_at, u.name, (SELECT name FROM order_items WHERE order_code = r.order_code ORDER BY id LIMIT 1) AS item FROM reviews r JOIN orders o ON o.code = r.order_code JOIN customers u ON u.id = o.customer_id WHERE r.public = 1 AND r.approved = 1 AND r.stars >= 4 AND length(COALESCE(r.text, '')) >= 10 ORDER BY r.created_at DESC LIMIT 9").all()).map((r) => ({ stars: r.stars, text: r.text, name: String(r.name || '').trim().split(/\s+/)[0] || 'Cliente', item: r.item || '', at: r.created_at }));
   const reviewOf = async (code) => (await q('SELECT stars, text, public, approved, created_at FROM reviews WHERE order_code = ?').get(code)) || null;
   const setApproved = async (code, v) => { if (!(await reviewOf(code))) throw httpError(404, 'Avaliação não encontrada.'); await q('UPDATE reviews SET approved = ? WHERE order_code = ?').run(v ? 1 : 0, code); };
-  const returning = async ({ cpf, phone }) => { const c = digits(cpf), p = normPhone(phone).digits; if (c.length < 11 && p.length < 12) return null; return !!(await q("SELECT 1 FROM orders o JOIN customers u ON u.id = o.customer_id WHERE o.status <> 'recebido' AND ((? <> '' AND u.cpf = ?) OR (? <> '' AND u.phone = ?)) LIMIT 1").get(c.length === 11 ? c : '', c, p, p)); };
+  const returning = async ({ cpf, phone }) => { const c = digits(cpf), p = normPhone(phone).digits; if (c.length < 11 && p.length < 12) return null; return !!(await q("SELECT 1 FROM orders o JOIN customers u ON u.id = o.customer_id WHERE o.status <> 'recebido' AND o.mode <> 'Digital' AND ((? <> '' AND u.cpf = ?) OR (? <> '' AND u.phone = ?)) LIMIT 1").get(c.length === 11 ? c : '', c, p, p)); };
 
   // ---------- modelos ----------
   async function saveTemplates({ templates = {}, notify = {} }) {
@@ -194,7 +197,7 @@ function create(db, outbox) {
   // Pedido ainda "recebido" (aguardando pagamento) segura a vaga por 30 min; depois solta, senão qualquer um lotaria a agenda sem pagar.
   const takenByDate = async (fromISO) => Object.fromEntries((await q("SELECT delivery_date d, COUNT(*) n FROM orders WHERE delivery_date >= ? AND delivery_date IS NOT NULL AND (status <> 'recebido' OR created_at >= ?) GROUP BY delivery_date").all(fromISO, new Date(Date.now() - 30 * 60e3).toISOString().slice(0, 16))).map((r) => [r.d, Number(r.n)]));
 
-  return { syncOrder, applyDelivery, getState, putState, revOf, saveTemplates, getAgenda, saveAgenda, takenByDate, orderByToken, publicOrder, addReview, publicReviews, reviewOf, setApproved, returning, normPhone, reoptIn, optOut, emailOptOut, PIPELINE, STATE_KEYS };
+  return { setOnPaid, syncOrder, applyDelivery, getState, putState, revOf, saveTemplates, getAgenda, saveAgenda, takenByDate, orderByToken, publicOrder, addReview, publicReviews, reviewOf, setApproved, returning, normPhone, reoptIn, optOut, emailOptOut, PIPELINE, STATE_KEYS };
 }
 
 module.exports = { create, normPhone, PIPELINE, STATE_KEYS };

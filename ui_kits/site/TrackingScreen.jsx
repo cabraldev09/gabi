@@ -32,7 +32,7 @@ function TrackingScreen({ code, go, reorder }) {
     return (
       <main style={{ maxWidth: 640, margin: '0 auto', padding: '16px var(--gutter) 80px', display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div><BackBar go={go} to="home" /></div>
-        <h1 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 42, color: 'var(--text-strong)' }}>Meus pedidos</h1>
+        <h1 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 'clamp(34px, 4.6vw, 44px)', color: 'var(--text-strong)' }}>Meus pedidos</h1>
         {srv ? (
           <p style={{ margin: 0, fontSize: 16 }}>{store.orders.length ? 'Os pedidos feitos neste aparelho ficam aqui.' : 'Você ainda não tem pedidos neste aparelho.'} Para ver um pedido feito em outro aparelho, abra o link que a gente mandou no seu WhatsApp ou e-mail.</p>
         ) : (<>
@@ -46,6 +46,7 @@ function TrackingScreen({ code, go, reorder }) {
             <span><b style={{ color: 'var(--text-strong)' }}>{o.code}</b> · {o.date}</span><span style={{ color: 'var(--magenta-700)', fontWeight: 700 }}>{window.FDT_STORE.statusesFor(o).find((s) => s.id === o.status).label}</span>
           </button>
         ))}
+        {srv && store.orders.length ? <BenefitsPanel /> : null}
       </main>
     );
   }
@@ -84,16 +85,17 @@ function TrackingScreen({ code, go, reorder }) {
                 {revErr ? <span role="alert" style={{ fontSize: 13, fontWeight: 700, color: 'var(--magenta-700)' }}>{revErr}</span> : null}
                 <div><TkButton disabled={!stars} onClick={() => (srv ? window.FDT_SERVER.site.review(order.code, stars, text, show).then(() => setSent(true)).catch((e) => setRevErr(e.message)) : setSent(true))}>Enviar avaliação</TkButton></div>
               </>) : <span style={{ fontSize: 15 }}>Seu cupom <b>VOLTEI10</b> (10% na próxima encomenda) já está no seu WhatsApp.</span>}
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}><TkButton variant="secondary" icon="shopping-bag" onClick={() => reorder(order)}>Pedir de novo</TkButton>{window.FDT_CONFIG.instagram ? <TkButton variant="ghost" icon="brand-instagram">Marcar no Instagram</TkButton> : null}</div>
+<div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>{order.mode === 'Digital' ? null : <TkButton variant="secondary" icon="shopping-bag" onClick={() => reorder(order)}>Pedir de novo</TkButton>}{window.FDT_CONFIG.instagram ? <TkButton variant="ghost" icon="brand-instagram">Marcar no Instagram</TkButton> : null}</div>
             </div>
           ) : null}
         </div>
         <aside style={{ display: 'flex', flexDirection: 'column', gap: 14, background: 'var(--surface-card)', border: '1px solid var(--border-soft)', borderRadius: 'var(--radius-lg)', padding: 22 }}>
+          <GiftCodes order={order} />
           <span style={ctLabel}>Resumo do pedido</span>
           {order.items.map((it, i) => <ItemLine key={i} item={it} size={52} />)}
           {order.fee ? <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15 }}><span>Entrega{order.bairro ? ' · ' + order.bairro : ''}</span><b style={{ color: 'var(--text-strong)' }}>{window.FDT_brl(order.fee)}</b></div> : null}
           <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 12, borderTop: '1px solid var(--border-soft)', fontSize: 17 }}><b style={{ color: 'var(--text-strong)' }}>Total</b><b style={{ color: 'var(--text-price)' }}>{window.FDT_brl(order.total)}</b></div>
-          <div style={{ fontSize: 14, color: 'var(--text-muted)', lineHeight: 1.5 }}>{order.mode === 'Entrega' ? 'Entrega' : 'Retirada no ateliê'} em {order.date}{order.mode === 'Entrega' && order.address ? ' · ' + order.address : ''}</div>
+          <div style={{ fontSize: 14, color: 'var(--text-muted)', lineHeight: 1.5 }}>{order.mode === 'Digital' ? 'Vale-presente digital' : (order.mode === 'Entrega' ? 'Entrega' : 'Retirada no ateliê') + ' em ' + order.date}{order.mode === 'Entrega' && order.address ? ' · ' + order.address : ''}</div>
           {window.FDT_WA ? <TkButton variant="whatsapp" href={'https://wa.me/' + window.FDT_WA}>Falar com a gente</TkButton> : null}
         </aside>
       </div>

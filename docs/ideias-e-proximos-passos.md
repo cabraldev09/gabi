@@ -15,6 +15,12 @@ Esforço: P (horas), M (1–3 dias), G (1 semana ou mais).
 - Site instalável como app (PWA): ícone na tela do celular e abre mesmo sem internet (cardápio).
 - React na versão de produção (site e painel mais leves) e prévia bonita do link quando compartilhado no WhatsApp.
 - Chat de dúvidas no site, copiloto de respostas e respostas prontas para o WhatsApp Business.
+- **Cartão fidelidade**: a cada R$ 300 em pedidos pagos, cupom de R$ 20 preso ao WhatsApp da cliente (90 dias).
+- **Indique uma amiga**: cada cliente tem um código AMIGA-xxxxx; a amiga ganha 10% na primeira compra e quem indicou ganha R$ 15 quando o pedido é pago.
+- **Vale-presente** de R$ 50, 100, 150 ou 300: comprado no site com Pix ou cartão, código liberado quando o pagamento confirma, saldo usado em um ou mais pedidos (1 ano); saldo de pedido não pago volta sozinho em 48 h.
+- "Seus benefícios" em Meus pedidos (progresso da fidelidade, cupons, código de amiga, vales) e aba **Fidelidade e vales** no painel, com liga/desliga de cada programa.
+- **Perfil Cozinha** no painel (pedidos, produção, agenda, estoque, motoboy; sem pagamentos, cupons, chaves, IA ou usuários, bloqueado também no servidor) e gestão de usuários pela dona.
+- **Verificação em duas etapas** no login do painel (Google Authenticator, Microsoft Authenticator ou Authy).
 
 ## 1. O que falta para vender de verdade (Agora)
 

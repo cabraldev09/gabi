@@ -38,6 +38,8 @@
 <script type="text/babel" src="AdminProduction.jsx"></script>
 <script type="text/babel" src="AdminSettings.jsx"></script>
 <script type="text/babel" src="AdminLeads.jsx"></script>
+<script type="text/babel" src="AdminRewards.jsx"></script>
+<script type="text/babel" src="AdminSecurity.jsx"></script>
 <script type="text/babel">
 const { Logo: AppLogo, Icon: AppIcon, Button: AppButton } = window.FlorDeTangerinaDesignSystem_d2b2d4;
 const NAV_ICONS = {
@@ -55,6 +57,7 @@ const NAV_ICONS = {
   bot: '<rect x="4" y="8" width="16" height="12" rx="2.5"/><path d="M12 8V4.5M9.5 4.5h5M2 13.5h2M20 13.5h2M9 13v2M15 13v2"/>',
   sliders: '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  heart: '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/>',
   inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1Z"/>',
   more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
   out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
@@ -67,13 +70,15 @@ function NavIcon({ name, size = 20 }) {
 }
 const NAV_GROUPS = [
   ['Operação', [['overview', 'Visão geral', 'dashboard'], ['orders', 'Pedidos', 'receipt'], ['production', 'Produção', 'clipboard'], ['agenda', 'Agenda', 'calendar'], ['ifood', 'Motoboy iFood', 'truck']]],
-  ['Vendas', [['leads', 'Orçamentos e avisos', 'inbox'], ['payments', 'Pagamentos', 'card'], ['promos', 'Promoções e cupons', 'tag']]],
+  ['Vendas', [['leads', 'Orçamentos e avisos', 'inbox'], ['payments', 'Pagamentos', 'card'], ['promos', 'Promoções e cupons', 'tag'], ['rewards', 'Fidelidade e vales', 'heart']]],
   ['Cardápio', [['products', 'Produtos', 'cake'], ['stock', 'Estoque', 'archive']]],
   ['Atendimento', [['messages', 'Mensagens', 'message'], ['envios', 'Envios', 'send'], ['agent', 'Atendente IA', 'bot']]],
   ['Sistema', [['settings', 'Configurações', 'sliders']]],
 ];
+const KITCHEN_TABS = ['orders', 'production', 'agenda', 'stock', 'ifood'];
+const roleOf = () => (window.FDT_SERVER.server && window.FDT_SERVER.user && window.FDT_SERVER.user.role) || 'dono';
+const groupsFor = (role) => (role === 'cozinha' ? NAV_GROUPS.map(([g, items]) => [g, items.filter(([id]) => KITCHEN_TABS.includes(id))]).filter(([, items]) => items.length) : NAV_GROUPS);
 const NAV = NAV_GROUPS.flatMap(([, items]) => items);
-const TABBAR = ['overview', 'orders', 'production', 'products'];
 function Admin() {
   const [authed, setAuthed] = React.useState(() => (window.FDT_SERVER.server ? !!window.FDT_SERVER.authed : sessionStorage.getItem('fdt-admin-session') === '1'));
   const store = useFdtStore();
@@ -118,7 +123,10 @@ function Admin() {
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', vis); };
   }, [authed]);
   const askNotif = () => Notification.requestPermission().then((p) => { setNotif(p); if (p === 'granted') window.FDT_SERVER.toast('Pronto: você vai ser avisada de pedidos novos, mesmo com o painel em outra aba.'); });
-  let view = tab === 'overview' ? <AdminOverview store={store} go={setTab} /> : tab === 'products' ? <AdminProducts store={store} /> : tab === 'stock' ? <AdminStock store={store} /> : tab === 'production' ? <AdminProduction store={store} /> : tab === 'settings' ? <AdminSettings store={store} /> : tab === 'ifood' ? <AdminIfood store={store} /> : tab === 'agenda' ? <AdminAgenda store={store} /> : tab === 'envios' ? <AdminEnvios /> : tab === 'agent' ? <AdminAgente /> : tab === 'promos' ? <AdminPromos store={store} /> : tab === 'payments' ? <AdminPayments store={store} /> : tab === 'messages' ? <AdminMessages store={store} /> : tab === 'leads' ? <AdminLeads /> : <AdminOrders store={store} />;
+  const role = roleOf(); const GROUPS = groupsFor(role);
+  const TABBAR = role === 'cozinha' ? ['orders', 'production', 'agenda', 'stock'] : ['overview', 'orders', 'production', 'products'];
+  React.useEffect(() => { if (authed && role === 'cozinha' && !KITCHEN_TABS.includes(tab)) { history.replaceState({ tab: 'production' }, '', '#/production'); setTabRaw('production'); } }, [authed, role, tab]);
+  let view = tab === 'overview' ? <AdminOverview store={store} go={setTab} /> : tab === 'products' ? <AdminProducts store={store} /> : tab === 'stock' ? <AdminStock store={store} /> : tab === 'production' ? <AdminProduction store={store} /> : tab === 'settings' ? <AdminSettings store={store} /> : tab === 'ifood' ? <AdminIfood store={store} /> : tab === 'agenda' ? <AdminAgenda store={store} /> : tab === 'envios' ? <AdminEnvios /> : tab === 'agent' ? <AdminAgente /> : tab === 'promos' ? <AdminPromos store={store} /> : tab === 'payments' ? <AdminPayments store={store} /> : tab === 'messages' ? <AdminMessages store={store} /> : tab === 'leads' ? <AdminLeads /> : tab === 'rewards' ? <AdminRewards /> : <AdminOrders store={store} />;
   if (!authed) return <AdminLogin onOk={() => setAuthed(true)} />;
   const count = (id) => (id === 'orders' && open ? <span className="adm-count">{open}</span> : id === 'leads' && pulse.leadsNew ? <span className="adm-count">{pulse.leadsNew}</span> : null);
   const item = ([id, label, ic]) => (
@@ -131,7 +139,7 @@ function Admin() {
       <aside className="adm-side">
         <div className="adm-brand"><span className="adm-brand-full"><AppLogo variant="logotipo" height={26} /><span>Área da confeitaria</span></span><span className="adm-brand-mini"><AppLogo variant="simbolo" height={34} /></span></div>
         <nav aria-label="Menu do painel" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          {NAV_GROUPS.map(([g, items]) => (
+          {GROUPS.map(([g, items]) => (
             <div key={g} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               <span className="adm-group">{g}</span>
               {items.map(item)}
@@ -159,7 +167,7 @@ function Admin() {
       {more ? (
         <div className="adm-sheet-bg" onClick={closeMore}>
           <div className="adm-sheet" role="dialog" aria-label="Todas as áreas" onClick={(e) => e.stopPropagation()}>
-            {NAV_GROUPS.map(([g, items]) => <div key={g} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}><span className="adm-group">{g}</span>{items.map(item)}</div>)}
+            {GROUPS.map(([g, items]) => <div key={g} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}><span className="adm-group">{g}</span>{items.map(item)}</div>)}
             {notif === 'default' ? <button type="button" className="adm-item" onClick={askNotif} style={{ color: 'var(--magenta-700)' }}><NavIcon name="bell" />Ativar avisos de pedido</button> : null}
             <button type="button" className="adm-item" onClick={() => window.adminLogout()}><NavIcon name="out" />Sair</button>
           </div>

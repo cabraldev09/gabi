@@ -8,7 +8,7 @@ const NAME = /^[\p{L}\p{M}][\p{L}\p{M} .'’-]{2,79}$/u;   // só letras: sem li
 const validDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;   // recusa 2027-02-30
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 
-function create({ db, orders, quote, simulated, now = () => Date.now() }) {
+function create({ db, orders, quote, simulated, rewards = null, now = () => Date.now() }) {
   async function nextCode() {
     const maxRow = await db.prepare("SELECT MAX(CAST(SUBSTRING(code FROM 4) AS INTEGER)) m FROM orders").get();
     const seq = Math.max(Number(await orders.getState('seq', 0)) || 0, (maxRow.m || 1000) + 1);
@@ -24,17 +24,22 @@ function create({ db, orders, quote, simulated, now = () => Date.now() }) {
     if (!cpfValid(cpf)) throw httpError(400, 'CPF inválido. Confira os números.');
     if (!orders.normPhone(c.whatsapp).valid) throw httpError(400, 'WhatsApp inválido. Use DDD + número.');
     if (!EMAIL.test(email)) throw httpError(400, 'E-mail inválido.');
-    const mode = b.mode === 'Entrega' ? 'Entrega' : b.mode === 'Retirada no ateliê' ? 'Retirada no ateliê' : null;
+    const mode = b.mode === 'Entrega' ? 'Entrega' : b.mode === 'Retirada no ateliê' ? 'Retirada no ateliê' : b.mode === 'Digital' ? 'Digital' : null;
     if (!mode) throw httpError(400, 'Escolha entrega ou retirada.');
     const pay = b.pay === 'Cartão de crédito' ? 'Cartão de crédito' : 'Pix';
 
     return db.tx(async () => {
       const state = { products: await orders.getState('products', []), recipes: await orders.getState('recipes', {}), ingredients: await orders.getState('ingredients', []), stockAuto: await orders.getState('stockAuto', true) };
       const items = priceItems(b.items, state);
+      const digital = items.every((i) => i.digital);
+      if (!digital && items.some((i) => i.digital)) throw httpError(400, 'O vale-presente é comprado separado dos doces.');
+      if (digital !== (mode === 'Digital')) throw httpError(400, digital ? 'Vale-presente é digital: não precisa de entrega.' : 'Escolha entrega ou retirada.');
+      if (digital && rewards && !(await rewards.config()).giftcard) throw httpError(409, 'A venda de vale-presente está pausada no momento.');
 
-      // data: precisa estar aberta, com vaga e respeitar o prazo de produção do item mais demorado
+      // data: precisa estar aberta, com vaga e respeitar o prazo de produção do item mais demorado (vale digital não tem data)
       const today = todayISO(now());
-      const date = String(b.date || '');
+      const date = digital ? today : String(b.date || '');
+      if (!digital) {
       if (!validDay(date)) throw httpError(400, 'Escolha o dia da entrega ou retirada.');
       const lead = Math.max(...items.map((i) => i.lead));
       if (date < addDays(today, lead)) throw httpError(409, `Esse dia não dá tempo: precisamos de ${lead} dias de antecedência.`, { code: 'DATE' });
@@ -48,6 +53,8 @@ function create({ db, orders, quote, simulated, now = () => Date.now() }) {
       const shop = await orders.getState('shop', {});
       if (items.some((i) => i.natal) && shop.cutoff) { const [d, m] = String(shop.cutoff).split('/').map(Number); if (d && m && today > `${today.slice(0, 4)}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`) throw httpError(409, `As encomendas de Natal fecharam em ${shop.cutoff}.`, { code: 'NATAL' }); }
 
+      }
+
       // taxa de entrega: só vale o preço que o iFood cotou (selo assinado), para este CEP e endereço
       const address = clean(b.address, 200), cep = String(b.cep || '').replace(/\D/g, '').slice(0, 8);
       let feeCents = 0, delivery = null;
@@ -59,8 +66,13 @@ function create({ db, orders, quote, simulated, now = () => Date.now() }) {
       }
 
       const subtotalCents = items.reduce((s, i) => s + i.priceCents * i.qty, 0);
-      let discountCents = 0, coupon = '';
-      if (b.coupon) {
+      let discountCents = 0, coupon = '', reward = null, rewardApply = null;
+      const rw = b.coupon && rewards ? await rewards.resolve(b.coupon, { phone: orders.normPhone(c.whatsapp).digits, returning: await orders.returning({ cpf, phone: c.whatsapp }), subtotalCents, feeCents, digitalOnly: digital }) : null;
+      if (rw) {   // vale-presente, cupom de fidelidade/indicação ou código de amiga
+        if (!rw.ok) throw httpError(409, rw.msg, { code: 'COUPON' });
+        discountCents = Math.min(rw.discountCents, subtotalCents + feeCents); reward = { kind: rw.kind, code: rw.code, value: reais(discountCents) }; rewardApply = rw.apply;
+      } else if (b.coupon) {
+        if (digital) throw httpError(409, 'Cupom não vale para vale-presente.', { code: 'COUPON' });
         const coupons = await orders.getState('coupons', []);
         const r = applyCoupon(b.coupon, { subtotalCents, feeCents, returning: await orders.returning({ cpf, phone: c.whatsapp }), coupons, today });
         if (!r.ok) throw httpError(409, r.msg, { code: 'COUPON' });
@@ -68,24 +80,26 @@ function create({ db, orders, quote, simulated, now = () => Date.now() }) {
         await orders.putState('coupons', coupons.map((x) => (x.code === coupon ? { ...x, used: (x.used || 0) + 1 } : x)));
       }
       const totalCents = Math.max(0, subtotalCents + feeCents - discountCents);
-      if (!Number.isInteger(totalCents) || totalCents <= 0) throw httpError(400, 'Pedido inválido.');
-      const split = !!b.split && totalCents >= 30000;
+      const paidByVale = totalCents === 0 && reward && reward.kind === 'vale';   // o vale cobriu tudo: não há o que pagar
+      if (!Number.isInteger(totalCents) || (totalCents <= 0 && !paidByVale)) throw httpError(400, 'Pedido inválido.');
+      const split = !digital && !!b.split && totalCents >= 30000;
       const depositCents = split ? Math.round(totalCents / 2) : null;
 
       // pagamento: enquanto o gateway real (Efí) não estiver ligado, só o modo simulado aprova cartão
       const inst = pay === 'Cartão de crédito' ? Math.min(12, Math.max(1, Number(b.installments) | 0 || 1)) : 1;
       const isCard = pay === 'Cartão de crédito';
       let payFee = 0; try { payFee = shared.FDT_PAY.fee(reais(totalCents), isCard ? 'card' : 'pix', inst); } catch { /* sem taxa */ }
-      const approved = simulated && isCard;
+      const approved = paidByVale || (simulated && isCard);
       const code = await nextCode();
+      if (rewardApply) await rewardApply(code);   // reserva o saldo do vale / marca o cupom pessoal / registra a indicação
       const order = {
         code, createdAt: new Date(now()).toISOString().slice(0, 16),
         customer: { name, cpf: c.cpf ? String(c.cpf).slice(0, 14) : '', whatsapp: String(c.whatsapp).slice(0, 20), email, optin: c.optin === true },
-        items: items.map(({ id, name: n, size, flavor, price, qty }) => ({ id, name: n, size, flavor, price, qty })),
+        items: items.map(({ id, name: n, size, flavor, price, qty, giftcard }) => ({ id, name: n, size, flavor, price, qty, ...(giftcard ? { giftcard } : {}) })),
         mode, addressBase: mode === 'Entrega' ? address : '', cep: mode === 'Entrega' ? cep : '', address: mode === 'Entrega' ? address + (clean(b.complement, 80) ? ' · ' + clean(b.complement, 80) : '') : '',
         delivery, subtotal: reais(subtotalCents), fee: reais(feeCents), discount: reais(discountCents), coupon, total: reais(totalCents), deposit: depositCents == null ? null : reais(depositCents),
-        date: dayLabel(date), dateISO: date, pay,
-        payment: { gateway: simulated ? 'simulado' : 'efi', method: isCard ? 'CREDIT_CARD' : 'PIX', installments: inst, brand: isCard ? clean(b.card && b.card.brand, 20) : '', last4: isCard ? String((b.card && b.card.last4) || '').replace(/\D/g, '').slice(-4) : '', fee: payFee, status: approved ? 'CONFIRMED' : 'PENDING' },
+        date: digital ? 'Vale digital' : dayLabel(date), dateISO: digital ? null : date, pay: paidByVale ? 'Vale-presente' : pay, reward,
+        payment: { gateway: paidByVale ? 'vale' : simulated ? 'simulado' : 'efi', method: paidByVale ? 'VALE' : isCard ? 'CREDIT_CARD' : 'PIX', installments: inst, brand: isCard ? clean(b.card && b.card.brand, 20) : '', last4: isCard ? String((b.card && b.card.last4) || '').replace(/\D/g, '').slice(-4) : '', fee: payFee, status: approved ? 'CONFIRMED' : 'PENDING' },
         notes: clean(b.notes, 300), status: approved ? 'confirmado' : 'recebido',
         gift: (items.find((i) => i.gift) || {}).gift || null, deliveryCode: String(crypto.randomInt(1000, 10000)),
       };

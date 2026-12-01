@@ -46,7 +46,9 @@ async function initOnce() {
     const catalog = require('./catalog');
     // o pagamento só é simulado se alguém pedir explicitamente (npm run dev); sem isso o padrão é o real, nunca aprova pedido sozinho
     const simulatedPayments = process.env.PAYMENTS_MODE === 'simulated';
-    const checkout = require('./checkout').create({ db, orders, quote, simulated: simulatedPayments });
+    const rewards = require('./rewards').create({ db, orders });
+    orders.setOnPaid(rewards.onPaid);
+    const checkout = require('./checkout').create({ db, orders, quote, simulated: simulatedPayments, rewards });
 
     // ---------- iFood ----------
     const cfg = { baseUrl: process.env.IFOOD_BASE_URL || 'https://merchant-api.ifood.com.br', clientId: process.env.IFOOD_CLIENT_ID, clientSecret: process.env.IFOOD_CLIENT_SECRET, merchantId: process.env.IFOOD_MERCHANT_ID, webhookSecret: process.env.IFOOD_WEBHOOK_SECRET };
@@ -111,7 +113,7 @@ async function initOnce() {
       });
       const promos = (await orders.getState('promos', [])).filter((x) => x.active);
       const agenda = await orders.getAgenda(); const taken = await orders.takenByDate(today);
-      return { now: Date.now(), today, products, categories: await orders.getState('categories', null), promos, shop: await orders.getState('shop', {}), agenda: { ...agenda, taken }, giftbox: catalog.shared.FDT_GIFTBOX, paymentsSimulated: simulatedPayments, chat: await agent.webChatOn() };
+      return { now: Date.now(), today, products, categories: await orders.getState('categories', null), promos, shop: await orders.getState('shop', {}), agenda: { ...agenda, taken }, giftbox: catalog.shared.FDT_GIFTBOX, paymentsSimulated: simulatedPayments, chat: await agent.webChatOn(), rewards: await rewards.config() };
     }
     async function adminState() {
       const state = {};
@@ -132,6 +134,10 @@ async function initOnce() {
       if (u.mustChange) throw httpError(403, 'Troque a senha padrão para continuar.', { code: 'MUST_CHANGE' });
       return u;
     };
+    // perfil "cozinha": vê pedidos, produção, agenda, estoque e motoboy; não mexe em dinheiro, cupons, chaves, IA nem usuários
+    const KITCHEN = [['GET', /^\/api\/admin\/(state|pulse|health)$/], ['PUT', /^\/api\/admin\/orders\/FT-\d+$/], ['PUT', /^\/api\/admin\/state\/(ingredients|stockLog)$/],
+      [null, /^\/api\/admin\/2fa\//], [null, /^\/api\/delivery\//], ['GET', /^\/api\/agenda$/]];
+    const kitchenOk = (M, p) => KITCHEN.some(([m, re]) => (!m || m === M) && re.test(p));
     const ip = (req) => H.clientIp(req);
     const enc = (s) => encodeURIComponent(s);
 
@@ -143,7 +149,7 @@ async function initOnce() {
       if (M === 'GET' && p === '/api/health') return send(res, 200, { ok: true });
 
       // tarefas de fundo: sem timer em serverless, então aproveitamos chamadas frequentes (estado público) para adiantar o essencial
-      if (M === 'GET' && (p === '/api/public/state' || p === '/api/health')) { outbox.tick().catch(() => {}); reconcileDeliveries().catch(() => {}); limiter.hit('maint:purge', 1, 12 * 3600e3).then((go) => go && Promise.all([agent.purgeOld(), leads.purgeOld()])).catch((e) => console.error('limpeza:', e.message)); }
+      if (M === 'GET' && (p === '/api/public/state' || p === '/api/health')) { outbox.tick().catch(() => {}); reconcileDeliveries().catch(() => {}); limiter.hit('maint:purge', 1, 12 * 3600e3).then((go) => go && Promise.all([agent.purgeOld(), leads.purgeOld(), rewards.releaseStale()])).catch((e) => console.error('limpeza:', e.message)); }
 
       // ----- webhooks (assinatura própria) -----
       if (M === 'POST' && p === '/api/ifood/webhook') {
@@ -185,13 +191,13 @@ async function initOnce() {
       if (M === 'POST' && p === '/api/auth/login') {
         const b = parseJson(await readBody(req, 5e3));
         let r;
-        try { r = await auth.login(b.username, b.password, ip(req)); }
+        try { r = await auth.login(b.username, b.password, ip(req), b.code); }
         catch (e) { if (e.status === 401) { const f = await limiter.count('login:ip:' + ip(req)); const base = process.env.LOGIN_DELAY_MS === undefined ? 500 : Number(process.env.LOGIN_DELAY_MS); if (f > 3 && base > 0) await new Promise((ok) => setTimeout(ok, Math.min(4000, (f - 3) * base))); } throw e; }   // cada erro seguido demora mais: força bruta fica inviável sem travar a dona da loja
         H.setCookie(res, req, auth.COOKIE, r.token, { maxAge: r.maxAge });
         return send(res, 200, { user: r.user, mustChange: r.mustChange });
       }
       if (M === 'POST' && p === '/api/auth/logout') { await auth.logout(H.parseCookies(req)[auth.COOKIE]); H.setCookie(res, req, auth.COOKIE, '', { clear: true }); return send(res, 200, { ok: true }); }
-      if (M === 'GET' && p === '/api/auth/me') { const u = await auth.userFromToken(H.parseCookies(req)[auth.COOKIE]); return send(res, 200, { user: u ? { username: u.username } : null, mustChange: !!(u && u.mustChange) }); }
+      if (M === 'GET' && p === '/api/auth/me') { const u = await auth.userFromToken(H.parseCookies(req)[auth.COOKIE]); return send(res, 200, { user: u ? { username: u.username, role: u.role, totp: u.totp } : null, mustChange: !!(u && u.mustChange) }); }
       if (M === 'POST' && p === '/api/auth/password') {
         const t = H.parseCookies(req)[auth.COOKIE], u = await auth.userFromToken(t);
         if (!u) throw httpError(401, 'Entre para continuar.'); if (req.headers['x-fdt'] !== '1') throw httpError(403, 'Requisição recusada.');
@@ -202,6 +208,14 @@ async function initOnce() {
       // ----- público: vitrine, cotação, cupom, pedido, acompanhamento -----
       if (M === 'GET' && p === '/api/public/state') return send(res, 200, await publicState());
       if (M === 'GET' && p === '/api/public/reviews') return send(res, 200, { items: await orders.publicReviews() });
+      // benefícios da cliente (fidelidade, cupons, código de amiga, vales comprados): quem prova é o token de um pedido dela
+      if (M === 'GET' && p === '/api/public/rewards') {
+        if (!(await limiter.hit('rewards:' + ip(req), 120, 10 * 60e3))) throw httpError(429, 'Muitas consultas.');
+        const r = await orders.orderByToken(String(url.searchParams.get('code') || ''), url.searchParams.get('t'));
+        if (!r) throw httpError(404, 'Pedido não encontrado.');
+        const ph = orders.normPhone((JSON.parse(r.data).customer || {}).whatsapp); if (!ph.valid) throw httpError(404, 'Pedido sem WhatsApp.');
+        return send(res, 200, await rewards.forPhone(ph.digits));
+      }
       // lista de espera e encomenda especial: entram como contato para a equipe responder pelo WhatsApp
       if (M === 'POST' && p === '/api/public/leads') {
         if (!(await limiter.hit('lead:' + ip(req), Number(process.env.LEAD_RATE_LIMIT) || 8, 3600e3))) throw httpError(429, 'Muitos envios deste aparelho. Fale com a gente pelo WhatsApp.');
@@ -227,6 +241,9 @@ async function initOnce() {
         const items = catalog.priceItems(b.items, { products: await orders.getState('products', []), recipes: {}, ingredients: [], stockAuto: false });
         const subtotalCents = items.reduce((s, i) => s + i.priceCents * i.qty, 0);
         const qv = b.mode === 'Entrega' ? quote.verify(b.quoteToken, { cep: b.cep, address: b.address }) : null;
+        const digitalOnly = items.length > 0 && items.every((i) => i.digital);
+        const rw = await rewards.resolve(b.coupon, { preview: true, subtotalCents, feeCents: qv ? qv.finalCents : 0, digitalOnly });
+        if (rw) return send(res, 200, rw.ok ? { ok: true, code: rw.code, type: rw.kind, reward: true, discount: catalog.reais(rw.discountCents), pendingFirst: !!rw.pendingFirst, pendingOwner: !!rw.pendingOwner, msg: rw.msg } : { ok: false, msg: rw.msg });
         const r = catalog.applyCoupon(b.coupon, { subtotalCents, feeCents: qv ? qv.finalCents : 0, returning: null, coupons: await orders.getState('coupons', []), today: catalog.todayISO() });   // CPF/telefone não entram aqui (senão virava consulta de "quem já comprou"); o pedido confere de verdade
         return send(res, 200, r.ok ? { ok: true, code: r.coupon.code, type: r.coupon.type, discount: catalog.reais(r.discountCents), pendingFirst: !!r.coupon.firstOnly, msg: r.msg } : { ok: false, msg: r.msg });
       }
@@ -261,7 +278,23 @@ async function initOnce() {
       if (p.startsWith('/api/admin/') || p === '/api/outbox' || p.startsWith('/api/outbox/') || p.startsWith('/api/delivery/') || p === '/api/agenda') {
         if (p === '/api/agenda' && M === 'GET') return send(res, 200, (await publicState()).agenda);   // agenda é pública (sem dado de cliente)
         const u = await mustAdmin(req);
-        if (M === 'GET' && p === '/api/admin/state') return send(res, 200, await adminState());
+        if (u.role === 'cozinha' && !kitchenOk(M, p)) throw httpError(403, 'O acesso da cozinha não inclui esta área.', { code: 'ROLE' });
+        if (M === 'GET' && p === '/api/admin/state') {
+          const st = await adminState();
+          if (u.role === 'cozinha') for (const k of ['coupons', 'promos', 'integrations', 'agent', 'rewards']) delete st.state[k];   // nada de chave, cupom ou configuração para a cozinha
+          return send(res, 200, st);
+        }
+        // verificação em duas etapas da própria pessoa
+        if (M === 'POST' && p === '/api/admin/2fa/setup') return send(res, 200, await auth.totpSetup(u.id));
+        if (M === 'POST' && p === '/api/admin/2fa/enable') { const b = parseJson(await readBody(req, 2e3)); await auth.totpEnable(u.id, b.code); return send(res, 200, { ok: true }); }
+        if (M === 'POST' && p === '/api/admin/2fa/disable') { const b = parseJson(await readBody(req, 2e3)); await auth.totpDisable(u.id, b.password, b.code); return send(res, 200, { ok: true }); }
+        // usuários do painel (a cozinha já foi barrada acima)
+        if (p === '/api/admin/users' && M === 'GET') return send(res, 200, { items: await auth.listUsers(), me: u.id });
+        if (p === '/api/admin/users' && M === 'POST') { const b = parseJson(await readBody(req, 2e3)); await auth.createUser(b); return send(res, 201, { items: await auth.listUsers() }); }
+        if ((m = p.match(/^\/api\/admin\/users\/(\d+)$/))) {
+          if (M === 'PATCH') { const b = parseJson(await readBody(req, 2e3)); await auth.updateUser(Number(m[1]), u.id, { role: b.role, password: b.password }); return send(res, 200, { items: await auth.listUsers() }); }
+          if (M === 'DELETE') { await auth.deleteUser(Number(m[1]), u.id); return send(res, 200, { items: await auth.listUsers() }); }
+        }
         if (M === 'POST' && p === '/api/admin/seed') {   // primeira carga do admin (só com o banco vazio)
           if (await orders.getState('products', null)) throw httpError(409, 'O banco já tem dados.');
           const b = parseJson(await readBody(req, 4e6));
@@ -272,7 +305,11 @@ async function initOnce() {
         m = p.match(/^\/api\/admin\/state\/(\w+)$/);
         if (M === 'PUT' && m) { const b = parseJson(await readBody(req, 4e6)); const rev = await orders.putState(m[1], b.value, b.rev); return send(res, 200, { rev }); }
         m = p.match(/^\/api\/admin\/orders\/(FT-\d+)$/);
-        if (M === 'PUT' && m) { const b = parseJson(await readBody(req, 200e3)); if (!b.order || b.order.code !== m[1]) throw httpError(400, 'Pedido inconsistente.'); const r = await orders.syncOrder(b.order, { source: 'admin' }); outbox.tick().catch(() => {}); return send(res, 200, { status: r.status }); }
+        if (M === 'PUT' && m) { const b = parseJson(await readBody(req, 200e3)); if (!b.order || b.order.code !== m[1]) throw httpError(400, 'Pedido inconsistente.');
+          if (u.role === 'cozinha') {   // a cozinha só muda a etapa: valores, itens e dados da cliente continuam os gravados
+            const cur = await db.prepare('SELECT data FROM orders WHERE code = ?').get(m[1]); if (!cur) throw httpError(404, 'Pedido não encontrado.');
+            b.order = { ...JSON.parse(cur.data), status: String(b.order.status || ''), stockDone: !!b.order.stockDone || !!JSON.parse(cur.data).stockDone };
+          } const r = await orders.syncOrder(b.order, { source: 'admin' }); outbox.tick().catch(() => {}); return send(res, 200, { status: r.status }); }
         if (M === 'POST' && p === '/api/admin/uploads') {
           const b = parseJson(await readBody(req, 5e6)); const r = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.dataUrl || ''));
           if (!r) throw httpError(400, 'Envie uma imagem JPG, PNG ou WebP.');
@@ -296,6 +333,7 @@ async function initOnce() {
         // agente de IA
         if (p.startsWith('/api/admin/agent')) return agent.adminRoute(req, res, url, { readBody, parseJson, send, httpError, user: u });
         if (p.startsWith('/api/admin/leads')) return leads.adminRoute(req, res, url, { readBody, parseJson, send });
+        if (p.startsWith('/api/admin/rewards')) return rewards.adminRoute(req, res, url, { send });
         // fila de envios
         if (M === 'GET' && p === '/api/outbox') return send(res, 200, { stats: await outbox.stats(), provider: whatsapp.name, email: emailer.name, items: await outbox.list({ state: url.searchParams.get('state') || undefined, channel: url.searchParams.get('channel') || undefined, limit: Number(url.searchParams.get('limit') || 100) }) });
         if (M === 'POST' && p === '/api/outbox/tick') return send(res, 200, { sent: await outbox.tick() });

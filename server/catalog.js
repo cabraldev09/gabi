@@ -48,6 +48,7 @@ const dayLabel = (iso) => `${WEEK[new Date(iso + 'T12:00:00Z').getUTCDay()]}, ${
 
 // ---------- itens ----------
 // Devolve [{id,name,size,flavor,price,qty,priceCents,lead,natal}] com preço do BANCO. Qualquer divergência vira erro.
+const VALE_VALUES = [50, 100, 150, 300];
 function priceItems(rawItems, state) {
   if (!Array.isArray(rawItems) || !rawItems.length) throw httpError(400, 'A sacola está vazia.');
   if (rawItems.length > 30) throw httpError(400, 'Itens demais no pedido.');
@@ -57,6 +58,14 @@ function priceItems(rawItems, state) {
   for (const it of rawItems) {
     const qty = Number(it && it.qty);
     if (!Number.isInteger(qty) || qty < 1 || qty > 50) throw httpError(400, 'Quantidade inválida.');
+    if (it.id === 'vale') {   // vale-presente: valores fixos, digital (sem produção nem data)
+      const value = Number(it.value);
+      if (!VALE_VALUES.includes(value)) throw httpError(400, 'Valor de vale-presente inválido.');
+      if (qty > 5) throw httpError(400, 'No máximo 5 vales por pedido.');
+      const priceCents = cents(value);
+      out.push({ id: 'vale', name: 'Vale-presente', size: 'R$ ' + value, flavor: '', price: reais(priceCents), priceCents, qty, lead: 0, natal: false, digital: true, giftcard: { to: clean(it.giftcard && it.giftcard.to, 40), msg: clean(it.giftcard && it.giftcard.msg, 200) } });
+      continue;
+    }
     if (it.id === 'caixa') {
       const G = shared.FDT_GIFTBOX, gb = it.giftbox && typeof it.giftbox === 'object' ? it.giftbox : {};
       const box = typeof gb.box === 'string' && Object.hasOwn(G.boxes, gb.box) ? G.boxes[gb.box] : null;   // hasOwn: 'constructor'/'__proto__' não são caixas
@@ -102,4 +111,4 @@ function applyCoupon(code, { subtotalCents, feeCents, returning, coupons, today 
   return { ok: true, coupon: c, discountCents, msg: c.type === 'frete' ? 'Entrega grátis aplicada.' : 'Desconto aplicado.' };
 }
 
-module.exports = { leadOf, shared, cents, reais, clean, capacity, sizeFactor, dayState, todayISO, addDays, dayLabel, priceItems, applyCoupon };
+module.exports = { VALE_VALUES, leadOf, shared, cents, reais, clean, capacity, sizeFactor, dayState, todayISO, addDays, dayLabel, priceItems, applyCoupon };

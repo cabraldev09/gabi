@@ -112,6 +112,7 @@ function AdminSettings({ store }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24, maxWidth: 880 }}>
       <div><h1 style={ad.h1}>Configurações</h1><span style={{ fontSize: 14, color: 'var(--text-muted)' }}>{connected} de 4 integrações conectadas.</span></div>
+      {window.SecuritySection ? <window.SecuritySection /> : null}
       <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <b style={{ fontSize: 17, color: 'var(--text-strong)' }}>Integrações</b>
         <IntegCard id="efi" name="Efí Bank" mark="efi" desc="Pix e cartão de crédito no checkout" value={integ.efi} onSave={(v) => saveInteg('efi', v)} docs="docs/pagamentos-efi.md" fields={[{ k: 'clientId', label: 'Client ID', req: true }, { k: 'secret', label: 'Client Secret', secret: true, req: true }, { k: 'pixKey', label: 'Chave Pix', req: true, ph: 'e-mail, CNPJ ou chave aleatória' }, { k: 'cert', label: 'Enviar certificado .p12', type: 'file', accept: '.p12,.pem', req: true }]} />

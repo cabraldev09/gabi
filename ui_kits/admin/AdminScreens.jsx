@@ -126,8 +126,9 @@ function OrderDetail({ o, setStatus, onClose }) {
         {o.gift ? <span style={{ color: 'var(--magenta-700)', fontWeight: 700 }}>Presente para {o.gift.to || '—'}{o.gift.msg ? ': “' + o.gift.msg + '”' : ' (sem cartão)'}</span> : null}
       </div>
       <div style={block}>
-        <span style={head}>{o.mode === 'Entrega' ? 'Entrega' : 'Retirada'} · {o.date}</span>
-        <span>{o.mode === 'Entrega' ? (o.address || '—') : 'Retirada no ateliê'}</span>
+        <span style={head}>{o.mode === 'Entrega' ? 'Entrega' : o.mode === 'Digital' ? 'Vale-presente' : 'Retirada'} · {o.date}</span>
+        <span>{o.mode === 'Entrega' ? (o.address || '—') : o.mode === 'Digital' ? 'Digital: o código sai sozinho quando o pagamento confirma' : 'Retirada no ateliê'}</span>
+        {o.reward ? <span style={{ color: 'var(--oliva-700)', fontWeight: 700 }}>{{ vale: 'Vale-presente', fidelidade: 'Cupom de fidelidade', indicacao: 'Cupom de indicação', amiga: 'Código de amiga' }[o.reward.kind] || 'Benefício'} {o.reward.code}: − {window.FDT_brl(o.reward.value)}</span> : null}
         {o.ifood ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><BrandTile brand="ifood" size={22} />{IFOOD_STATUS[o.ifood.status] || o.ifood.status}</span> : null}
       </div>
       <div style={block}><StatusTimeline order={o} /></div>
@@ -187,7 +188,7 @@ function AdminOrders({ store }) {
                 <button type="button" className="ord-card" onClick={() => openOrder(x.code)} aria-label={'Abrir ' + x.code + ', ' + x.customer.name}>
                   <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}><b style={{ fontSize: 16, color: 'var(--text-strong)' }}>{x.code}</b><b style={{ fontSize: 16, color: 'var(--text-price)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{window.FDT_brl(x.total)}</b></span>
                   <span style={{ fontSize: 15, color: 'var(--text-strong)' }}>{x.customer.name} · {x.date}</span>
-                  <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}><span style={{ fontSize: 13, color: 'var(--text-muted)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.mode === 'Entrega' ? window.FDT_WHERE(x) : 'Retirada'}</span><OrderStatus order={x} /></span>
+                  <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}><span style={{ fontSize: 13, color: 'var(--text-muted)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.mode === 'Entrega' ? window.FDT_WHERE(x) : x.mode === 'Digital' ? 'Vale-presente (digital)' : 'Retirada'}</span><OrderStatus order={x} /></span>
                 </button>
               </li>
             ))}
@@ -200,7 +201,7 @@ function AdminOrders({ store }) {
               <tbody>
                 {list.map((x) => (
                   <tr key={x.code} className={'ord-row' + (shownSel && wide && x.code === shownSel.code ? ' is-on' : '')} onClick={() => openOrder(x.code)} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openOrder(x.code); } }} aria-label={'Abrir ' + x.code}>
-                    <td style={ad.td}><b>{x.code}</b><div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{x.mode === 'Entrega' ? window.FDT_WHERE(x) : 'Retirada'}</div></td>
+                    <td style={ad.td}><b>{x.code}</b><div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{x.mode === 'Entrega' ? window.FDT_WHERE(x) : x.mode === 'Digital' ? 'Vale-presente (digital)' : 'Retirada'}</div></td>
                     <td style={ad.td}>{x.customer.name}</td>
                     <td style={{ ...ad.td, whiteSpace: 'nowrap' }}>{x.date}</td>
                     <td style={{ ...ad.td, textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{window.FDT_brl(x.total)}</td>
