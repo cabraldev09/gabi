@@ -16,7 +16,8 @@ export function Logo({ variant = 'logotipo', tone = 'cor', height = 48, title = 
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + mark.vb + '" width="100%" height="100%" aria-hidden="true">' + mark.inner + '</svg>';
   return React.createElement('span', {
     role: 'img', 'aria-label': title,
-    style: { display: 'inline-block', lineHeight: 0, height, aspectRatio: vb[2] + ' / ' + vb[3], flex: 'none', ...vars, ...style },
+    // largura explícita: no Safari, aspect-ratio + svg 100% cai na largura padrão de 300px e empurra o cabeçalho p/ fora da tela
+    style: { display: 'inline-block', lineHeight: 0, height, width: typeof height === 'number' ? Math.round(height * vb[2] / vb[3] * 100) / 100 : undefined, aspectRatio: vb[2] + ' / ' + vb[3], flex: 'none', ...vars, ...style },
     dangerouslySetInnerHTML: { __html: svg },
   });
 }
