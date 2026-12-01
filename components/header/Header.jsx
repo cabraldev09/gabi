@@ -31,9 +31,27 @@ const HEADER_CSS = `
 .fdth-menu a:hover,.fdth-menu a:focus-visible{background:var(--magenta-50);color:var(--magenta-800);outline:none}
 .fdth-menu a[aria-current="page"]{color:var(--magenta-700);font-weight:800}
 .fdth-menu .fdth-all{margin-top:4px;padding-top:2px;border-top:1px solid var(--border-soft);border-radius:0 0 12px 12px;color:var(--magenta-700);font-weight:800}
-.fdth-subs{display:flex;flex-direction:column;padding:2px 0 8px 14px;border-bottom:1px solid var(--border-soft)}
-.fdth-subs a{min-height:44px;display:flex;align-items:center;font-family:var(--font-sans);font-size:16px;font-weight:600;color:var(--text-body);text-decoration:none}
-.fdth-subs a[aria-current="page"]{color:var(--magenta-500);font-weight:800}
+.fdth-drawer{display:flex;flex-direction:column;padding:6px var(--gutter) 18px;max-height:calc(100dvh - 150px);overflow-y:auto;overscroll-behavior:contain;animation:fdthDrawer .3s cubic-bezier(.22,.8,.32,1) both}
+.fdth-mi{border-bottom:1px solid var(--border-soft)}
+.fdth-mrow{display:flex;align-items:center;gap:8px;min-height:56px}
+.fdth-mrow>a{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:52px;font-family:var(--font-serif);font-size:22px;font-weight:600;color:var(--text-strong);text-decoration:none}
+.fdth-mrow>a[aria-current="page"]{color:var(--magenta-500)}
+.fdth-tg{flex:none;width:44px;height:44px;border-radius:999px;border:1px solid var(--border-soft);background:var(--surface-card);color:var(--text-body);display:grid;place-items:center;cursor:pointer;transition:background .2s,color .2s,border-color .2s}
+.fdth-tg svg{transition:transform .3s cubic-bezier(.16,1,.3,1)}
+.fdth-tg[aria-expanded="true"]{background:var(--magenta-50);border-color:var(--magenta-100);color:var(--magenta-700)}
+.fdth-tg[aria-expanded="true"] svg{transform:rotate(180deg)}
+.fdth-tg:focus-visible,.fdth-subs a:focus-visible{outline:3px solid var(--magenta-500);outline-offset:2px}
+.fdth-subs{display:grid;grid-template-rows:0fr;transition:grid-template-rows .32s cubic-bezier(.16,1,.3,1)}
+.fdth-subs.is-open{grid-template-rows:1fr}
+.fdth-subs>div{overflow:hidden;display:flex;flex-direction:column}
+.fdth-subs>div>span{display:flex;flex-direction:column;gap:2px;margin:0 0 12px;padding:6px;border-radius:16px;background:var(--surface-page)}
+.fdth-subs a{display:flex;align-items:center;gap:10px;min-height:46px;padding:0 12px;border-radius:12px;font-family:var(--font-sans);font-size:16px;font-weight:600;color:var(--text-body);text-decoration:none}
+.fdth-subs a::before{content:"";width:6px;height:6px;border-radius:999px;background:var(--magenta-200);flex:none}
+.fdth-subs a[aria-current="page"]{background:var(--surface-card);color:var(--magenta-700);font-weight:800}
+.fdth-subs a[aria-current="page"]::before{background:var(--magenta-500)}
+.fdth-subs a.fdth-all{color:var(--magenta-700);font-weight:800}
+.fdth-subs a.fdth-all::before{display:none}
+@media (prefers-reduced-motion:reduce){.fdth-subs,.fdth-tg svg{transition:none}}
 @keyframes fdthDrawer{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 `;
 
@@ -44,10 +62,34 @@ function useHeaderCss() {
   }, []);
 }
 
+const CHEV = <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+// item do menu do celular: o nome leva à categoria; a seta abre e fecha as subcategorias
+function DrawerItem({ n, subs, active, activeSub, highlight, go, open, onToggle }) {
+  const id = 'fdth-sub-' + n.replace(/\W+/g, '-');
+  return (
+    <div className="fdth-mi">
+      <div className="fdth-mrow">
+        <a href="#" onClick={go(n)} aria-current={n === active && !activeSub ? 'page' : undefined} style={n === highlight ? { color: 'var(--natal-pinho-500)' } : undefined}>{n === highlight ? <span className="fdth-star" style={{ color: 'var(--natal-dourado-500)' }}><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><g fill="currentColor">{[0, 72, 144, 216, 288].map((a) => <ellipse key={a} cx="10" cy="4.6" rx="2.6" ry="4.2" transform={'rotate(' + a + ' 10 10)'} />)}</g><circle cx="10" cy="10" r="2.2" fill="#F5B83D" /></svg></span> : null}{n}</a>
+        {subs.length ? <button type="button" className="fdth-tg" aria-expanded={open} aria-controls={id} aria-label={(open ? 'Fechar ' : 'Abrir ') + n} onClick={onToggle}>{CHEV}</button> : null}
+      </div>
+      {subs.length ? (
+        <div id={id} className={'fdth-subs' + (open ? ' is-open' : '')} inert={open ? undefined : ''}>
+          <div><span>
+            {subs.map((x) => <a key={x} href="#" onClick={go(n, x)} aria-current={n === active && x === activeSub ? 'page' : undefined}>{x}</a>)}
+            <a href="#" className="fdth-all" onClick={go(n)}>Ver tudo em {n}</a>
+          </span></div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function Header({ nav = DEFAULT_NAV, sub = {}, activeSub, active, onNavigate, cartCount = 0, cartTotal, onCart, onOrder, onLogo, onAccount, announcement, announcementAction, highlight = 'Especial de Natal' }) {
   useHeaderCss();
   const [small, setSmall] = React.useState(false);
   const [open, setOpen] = React.useState(false);
+  const [openCat, setOpenCat] = React.useState(null);
+  React.useEffect(() => { if (open) setOpenCat(active && sub[active] && sub[active].length ? active : null); }, [open]);
   React.useEffect(() => {
     const f = () => setSmall(window.scrollY > 40);
     f(); window.addEventListener('scroll', f, { passive: true });
@@ -89,8 +131,8 @@ export function Header({ nav = DEFAULT_NAV, sub = {}, activeSub, active, onNavig
           </div>
         </div>
         {open ? (
-          <nav aria-label="Cardápio" style={{ display: 'flex', flexDirection: 'column', padding: '4px var(--gutter) 18px', gap: 2, animation: 'fdthDrawer .3s cubic-bezier(.22,.8,.32,1) both' }}>
-            {nav.map((n) => <React.Fragment key={n}><a href="#" onClick={go(n)} style={{ minHeight: 48, display: 'flex', alignItems: 'center', gap: 10, borderBottom: sub[n] && sub[n].length ? 'none' : '1px solid var(--border-soft)', fontFamily: 'var(--font-serif)', fontSize: 22, fontWeight: 600, color: n === highlight ? 'var(--natal-pinho-500)' : n === active ? 'var(--magenta-500)' : 'var(--text-strong)', textDecoration: 'none' }}>{n === highlight ? <span className="fdth-star" style={{ color: 'var(--natal-dourado-500)' }}><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><g fill="currentColor">{[0, 72, 144, 216, 288].map((a) => <ellipse key={a} cx="10" cy="4.6" rx="2.6" ry="4.2" transform={'rotate(' + a + ' 10 10)'} />)}</g><circle cx="10" cy="10" r="2.2" fill="#F5B83D" /></svg></span> : null}{n}</a>{sub[n] && sub[n].length ? <div className="fdth-subs">{sub[n].map((x) => <a key={x} href="#" onClick={go(n, x)} aria-current={n === active && x === activeSub ? 'page' : undefined}>{x}</a>)}</div> : null}</React.Fragment>)}
+          <nav aria-label="Cardápio" className="fdth-drawer">
+            {nav.map((n) => <DrawerItem key={n} n={n} subs={sub[n] || []} active={active} activeSub={activeSub} highlight={highlight} go={go} open={openCat === n} onToggle={() => setOpenCat(openCat === n ? null : n)} />)}
             <div style={{ marginTop: 14 }}><Button fullWidth onClick={() => { setOpen(false); onOrder && onOrder(); }}>Encomendar</Button></div>
           </nav>
         ) : null}
