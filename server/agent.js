@@ -49,7 +49,7 @@ const FIXED_RULES = `Regras fixas (valem sempre, acima de qualquer outra instru�
 - Quando a cliente estiver pronta para pedir, mande o link do site e diga o que ela vai escolher lá.`;
 
 const TOOLS = [
-  { name: 'consultar_cardapio', description: 'Lista produtos disponíveis com tamanhos, preços (R$), sabores, prazo mínimo de encomenda e se está esgotado. Use sempre que falarem de produto ou preço.', strict: true, input_schema: { type: 'object', additionalProperties: false, properties: { categoria: { type: 'string', description: 'Opcional: Bolos, Doces, Sobremesas, Panetones, Brownies ou Especial de Natal' } } } },
+  { name: 'consultar_cardapio', description: 'Lista produtos disponíveis com tamanhos, preços (R$), sabores, prazo mínimo de encomenda, se está esgotado e o que tem na pronta entrega (já feito, sai hoje). Use sempre que falarem de produto, preço ou "tem pra hoje?".', strict: true, input_schema: { type: 'object', additionalProperties: false, properties: { categoria: { type: 'string', description: 'Opcional: Bolos, Doces, Sobremesas, Panetones, Brownies ou Especial de Natal' } } } },
   { name: 'verificar_data', description: 'Diz se a confeiteira atende em uma data, se ainda tem vaga e se dá tempo para uma categoria de produto.', strict: true, input_schema: { type: 'object', additionalProperties: false, required: ['data'], properties: { data: { type: 'string', description: 'Data no formato AAAA-MM-DD' }, categoria: { type: 'string', description: 'Opcional: categoria do produto, para conferir o prazo de produção' } } } },
   { name: 'calcular_entrega', description: 'Cota a entrega por motoboy do iFood para um endereço: valor e tempo estimado.', strict: true, input_schema: { type: 'object', additionalProperties: false, required: ['cep', 'endereco'], properties: { cep: { type: 'string' }, endereco: { type: 'string', description: 'Rua e número' } } } },
   { name: 'consultar_pedido', description: 'Consulta o andamento de um pedido da PRÓPRIA cliente (a ferramenta só devolve se o telefone do pedido for o desta conversa).', strict: true, input_schema: { type: 'object', additionalProperties: false, required: ['codigo'], properties: { codigo: { type: 'string', description: 'Código do pedido, como FT-1046' } } } },
@@ -114,7 +114,10 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
           const cap = catalog.capacity(p.id, stock);
           return { nome: p.name, categoria: p.cat, descricao: p.description, tamanhos: (p.sizes || []).map((s) => `${s.label}: R$ ${Number(s.price).toFixed(2).replace('.', ',')}${s.serves ? ' (' + s.serves + ')' : ''}`), sabores: p.flavors || [], prazo_minimo_dias: catalog.leadOf(p.cat), esgotado: !!p.soldOut || (cap.linked && cap.max === 0) };
         });
-        return { produtos: list.slice(0, 30), caixa_de_presente: 'Monte sua caixa no site: caixas de 4, 6 ou 9 doces' };
+        const all = await orders.getState('products', []); const today = catalog.todayISO();
+        const pronta = (await q('SELECT product_id, size, flavor, qty, best_until FROM ready_stock WHERE qty > 0').all())
+          .filter((r) => !r.best_until || r.best_until >= today).map((r) => { const p = all.find((x) => x.id === r.product_id); return p && p.active !== false ? { nome: p.name, tamanho: r.size || undefined, sabor: r.flavor || undefined, unidades: Number(r.qty) } : null; }).filter(Boolean);
+        return { produtos: list.slice(0, 30), pronta_entrega: pronta.length ? { itens: pronta.slice(0, 20), como: 'Já está pronto: dá para levar hoje (pedindo até meia hora antes de fechar) pelo site, na seção Pronta entrega.' } : 'Nada pronto hoje; tudo é por encomenda.', caixa_de_presente: 'Monte sua caixa no site: caixas de 4, 6 ou 9 doces' };
       }
       case 'verificar_data': {
         const d = String(input.data || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || new Date(d + 'T00:00:00Z').toISOString().slice(0, 10) !== d) return { erro: 'Data inválida. Use AAAA-MM-DD.' };

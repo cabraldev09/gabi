@@ -540,3 +540,34 @@ test('segurança: webhook do iFood sem segredo configurado é recusado; pagament
   assert.equal(signed.verifySignature(Buffer.from('{}'), sig), true);
   assert.equal(require('../mock').create().verifySignature(Buffer.from('{}'), 'x'), false);
 });
+
+// ---------- pronta entrega ----------
+test('pronta entrega: cadastro no painel, vitrine pública, reserva sem vender duas vezes e devolução do Pix vencido', async () => {
+  assert.equal((await call('GET', '/api/admin/ready', undefined, { auth: false })).status, 401);
+  assert.equal((await call('POST', '/api/admin/ready', { productId: 'bolo', size: 'X', flavor: 'Frutas', qty: 2 })).status, 400, 'tamanho que não existe');
+  let r = await call('POST', '/api/admin/ready', { productId: 'bolo', size: 'P', flavor: 'Frutas', qty: 2, bestUntil: catalog.addDays(catalog.todayISO(), 2) });
+  assert.equal(r.status, 201); const pe = r.json.items.find((x) => x.productId === 'bolo'); assert.equal(pe.qty, 2);
+  r = await call('POST', '/api/admin/ready', { productId: 'bolo', size: 'P', flavor: 'Frutas', qty: 1 }); assert.equal(r.json.items.find((x) => x.id === pe.id).qty, 3, 'mesma variação soma');
+  assert.equal((await call('PATCH', '/api/admin/ready/' + pe.id, { delta: -1 })).json.items.find((x) => x.id === pe.id).qty, 2);
+  assert.equal((await call('PATCH', '/api/admin/ready/' + pe.id, { delta: -9 })).status, 409, 'não fica negativo');
+  await call('POST', '/api/admin/ready', { productId: 'brownie', qty: 4, bestUntil: catalog.addDays(catalog.todayISO(), -1) });   // vencido: some da vitrine
+  const pub = (await call('GET', '/api/public/state', undefined, { auth: false })).json.ready;
+  assert.deepEqual(pub.map((x) => x.productId), ['bolo'], 'só o que está na validade e tem unidade');
+
+  const buyer = (n) => customer({ whatsapp: '(69) 98202-00' + n, cpf: '111.444.777-35', email: 'pe' + n + '@exemplo.com' });
+  const item = (qty) => [{ id: 'bolo', ready: pe.id, qty }];
+  assert.equal((await placeAs({ customer: buyer(11), items: item(3), mode: 'Retirada no ateliê', date: openDay(0), pay: 'Pix' })).status, 409, 'mais do que tem');
+  assert.equal((await placeAs({ customer: buyer(11), items: [{ id: 'brownie', ready: pe.id, qty: 1 }], mode: 'Retirada no ateliê', date: openDay(0), pay: 'Pix' })).status, 409, 'unidade de outro produto');
+  const a = await placeAs({ customer: buyer(12), items: item(2), mode: 'Retirada no ateliê', date: openDay(0), pay: 'Pix' });
+  assert.equal(a.status, 201, a.text); assert.equal(a.order.items[0].ready, pe.id); assert.equal(a.order.items[0].size, 'P'); assert.equal(a.order.items[0].flavor, 'Frutas'); assert.equal(a.order.total, 89 * 2);
+  assert.equal((await placeAs({ customer: buyer(13), items: item(1), mode: 'Retirada no ateliê', date: openDay(0), pay: 'Pix' })).status, 409, 'já reservado para a primeira cliente');
+  let adm = (await call('GET', '/api/admin/ready')).json.items.find((x) => x.id === pe.id); assert.equal(adm.qty, 0); assert.equal(adm.waitingPay, 2);
+  await app.db.prepare("UPDATE ready_holds SET created_at = '2000-01-01T00:00:00Z' WHERE order_code = ?").run(a.order.code);
+  await app.ready.releaseStale();
+  adm = (await call('GET', '/api/admin/ready')).json.items.find((x) => x.id === pe.id); assert.equal(adm.qty, 2, 'Pix não pago devolve as unidades');
+  const b = await placeAs({ customer: buyer(14), items: item(1), mode: 'Retirada no ateliê', date: openDay(0), pay: 'Cartão de crédito', installments: 1, card: { brand: 'Visa', last4: '4242' } });
+  assert.equal(b.status, 201); assert.equal(b.order.status, 'confirmado');
+  await app.ready.releaseStale(0);
+  adm = (await call('GET', '/api/admin/ready')).json.items.find((x) => x.id === pe.id); assert.equal(adm.qty, 1, 'pedido pago não devolve'); assert.equal(adm.soldToday, 1);
+  assert.equal((await call('DELETE', '/api/admin/ready/' + pe.id)).status, 200);
+});

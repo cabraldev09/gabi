@@ -97,7 +97,7 @@ function ItemLine({ item, size = 56 }) {
       <span style={{ width: size, height: size, borderRadius: 12, overflow: 'hidden', background: 'var(--creme-200)', display: 'block' }}>{src ? <img src={src} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : <ShopPhoto alt="" />}</span>
       <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
         <span style={{ fontWeight: 700, color: 'var(--text-strong)', fontSize: 15, lineHeight: 1.3 }}>{item.qty}× {item.name}</span>
-        {item.size || item.flavor ? <span style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.35 }}>{[item.size, item.flavor].filter(Boolean).join(' · ')}</span> : null}
+        {item.size || item.flavor || item.ready ? <span style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.35 }}>{item.ready ? <b style={{ color: '#3f7f46' }}>Pronta entrega{item.size || item.flavor ? ' · ' : ''}</b> : null}{[item.size, item.flavor].filter(Boolean).join(' · ')}</span> : null}
       </span>
       <b style={{ whiteSpace: 'nowrap', color: 'var(--text-strong)', fontSize: 15 }}>{shopBRL(item.price * item.qty)}</b>
     </div>

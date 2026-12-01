@@ -120,7 +120,7 @@ function OrderDetail({ o, setStatus, onClose }) {
       </div>
       <div style={block}>
         <span style={head}>Itens</span>
-        {o.items.map((i, k) => <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span>{i.qty}× {i.name}{i.size ? ' · ' + i.size : ''}{i.flavor ? ' · ' + i.flavor : ''}</span>{i.price ? <span style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>{window.FDT_brl(i.price * i.qty)}</span> : null}</div>)}
+        {o.items.map((i, k) => <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><span>{i.qty}× {i.name}{i.size ? ' · ' + i.size : ''}{i.flavor ? ' · ' + i.flavor : ''}{i.ready ? <b style={{ color: 'var(--oliva-700)' }}> · pronta entrega</b> : null}</span>{i.price ? <span style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>{window.FDT_brl(i.price * i.qty)}</span> : null}</div>)}
         {o.mode === 'Entrega' && o.fee ? <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-muted)' }}><span>Entrega</span><span>{window.FDT_brl(o.fee)}</span></div> : null}
         {o.coupon ? <span style={{ color: 'var(--text-muted)' }}>Cupom {o.coupon}</span> : null}
         {o.gift ? <span style={{ color: 'var(--magenta-700)', fontWeight: 700 }}>Presente para {o.gift.to || '—'}{o.gift.msg ? ': “' + o.gift.msg + '”' : ' (sem cartão)'}</span> : null}

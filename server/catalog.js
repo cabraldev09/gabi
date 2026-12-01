@@ -81,6 +81,18 @@ function priceItems(rawItems, state) {
       out.push({ id: 'caixa', name: gift ? 'Caixa de presente' : 'Caixa de doces', size: gb.box, flavor: names.join(', '), price: reais(priceCents), priceCents, qty, lead: leadOf('caixa'), natal: false, gift: gift ? { to: clean(it.gift && it.gift.to, 40), from: clean(it.gift && it.gift.from, 40), msg: card ? clean(it.gift && it.gift.msg, 160) : '' } : null });
       continue;
     }
+    if (it.ready != null) {   // pronta entrega: unidade já feita, tamanho e sabor fixos, sai hoje e não gasta insumo
+      const r = (state.ready || []).find((x) => x.id === String(it.ready));
+      const p = r && products.find((x) => x.id === r.productId && x.id === it.id);
+      if (!r || !p || p.active === false) throw httpError(409, 'Um item da pronta entrega já foi vendido. Confira a sacola.', { code: 'STOCK' });
+      needed['ready:' + r.id] = (needed['ready:' + r.id] || 0) + qty;
+      if (needed['ready:' + r.id] > r.qty) throw httpError(409, r.qty ? `Só temos ${r.qty} de ${p.name} na pronta entrega.` : `${p.name} da pronta entrega acabou.`, { code: 'STOCK' });
+      const size = (p.sizes || []).find((z) => z.label === r.size) || (p.sizes || [])[0];
+      const priceCents = cents(size ? size.price : p.price);
+      if (!Number.isFinite(priceCents) || !(priceCents > 0)) throw httpError(409, 'Item sem preço.');
+      out.push({ id: p.id, name: p.name, size: r.size, flavor: r.flavor, price: reais(priceCents), priceCents, qty, lead: 0, natal: (p.badges || []).some((b) => b.variant === 'natal'), ready: r.id });
+      continue;
+    }
     const p = products.find((x) => x.id === it.id);
     if (!p || p.active === false) throw httpError(409, 'Um item da sacola não está mais disponível.');
     if (p.soldOut) throw httpError(409, `${p.name} está esgotado.`);

@@ -31,7 +31,7 @@ function ProductionSheet({ o, store, onClose }) {
           <div><span style={ad.label}>Ficha de produção</span><b style={{ display: 'block', fontSize: 28, color: 'var(--text-strong)' }}>{o.code}</b><span style={{ fontSize: 14 }}>{o.customer.name} · {o.mode === 'Entrega' ? 'Entrega · ' + window.FDT_WHERE(o) : 'Retirada'} · <b>{o.date}</b></span></div>
           <PdLogo variant="symbol" height={44} />
         </div>
-        <div><span style={ad.label}>Itens</span>{o.items.map((i, k) => <div key={k} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '8px 0', borderBottom: '1px dashed var(--border-soft)', fontSize: 15 }}><span style={{ width: 18, height: 18, border: '2px solid var(--text-strong)', borderRadius: 4, flex: 'none', marginTop: 2 }}></span><span><b>{i.qty}× {i.name}</b>{i.size ? ' · ' + i.size : ''}{i.flavor ? ' · ' + i.flavor : ''}</span></div>)}</div>
+        <div><span style={ad.label}>Itens</span>{o.items.map((i, k) => <div key={k} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '8px 0', borderBottom: '1px dashed var(--border-soft)', fontSize: 15 }}><span style={{ width: 18, height: 18, border: '2px solid var(--text-strong)', borderRadius: 4, flex: 'none', marginTop: 2 }}></span><span><b>{i.qty}× {i.name}</b>{i.size ? ' · ' + i.size : ''}{i.flavor ? ' · ' + i.flavor : ''}{i.ready ? <b style={{ color: 'var(--oliva-700)' }}> · já pronto (separar da vitrine)</b> : null}</span></div>)}</div>
         {Object.keys(use).length ? <div><span style={ad.label}>Separar do estoque</span><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 180px), 1fr))', gap: '4px 16px', marginTop: 6 }}>{Object.entries(use).map(([id, q]) => { const i = store.ingredients.find((x) => x.id === id); if (!i) return null; const g = i.unit === 'kg' ? [q * 1000, 'g'] : i.unit === 'L' ? [q * 1000, 'ml'] : [q, i.unit]; return <span key={id} style={{ fontSize: 14 }}>{i.name}: <b>{pdNum(g[0])} {g[1]}</b></span>; })}</div></div> : null}
         {o.gift ? <div style={{ padding: 12, borderRadius: 10, border: '1.5px dashed var(--magenta-200)' }}><span style={ad.label}>Tag de presente</span><div style={{ fontSize: 14 }}>Para <b>{o.gift.to}</b> · De <b>{o.gift.from}</b></div>{o.gift.msg ? <div style={{ fontFamily: 'var(--font-script)', fontSize: 22, color: 'var(--magenta-700)' }}>{o.gift.msg}</div> : null}</div> : null}
         {o.notes ? <div><span style={ad.label}>Observações</span><div style={{ fontSize: 15, fontWeight: 700 }}>{o.notes}</div></div> : null}
@@ -54,7 +54,7 @@ function AdminProduction({ store }) {
   const byDay = (k) => open.filter((o) => o.date === k || (o.date || '').includes(k));
   const dayOrders = byDay(sel);
   const totals = {};
-  dayOrders.forEach((o) => o.items.forEach((i) => { const k = i.name + (i.size ? ' · ' + i.size : ''); totals[k] = (totals[k] || 0) + (i.qty || 1); }));
+  dayOrders.forEach((o) => o.items.forEach((i) => { if (i.ready) return; const k = i.name + (i.size ? ' · ' + i.size : ''); totals[k] = (totals[k] || 0) + (i.qty || 1); }));
   const use = S.consumption(dayOrders, store);
   const short = Object.entries(use).map(([id, q]) => ({ i: store.ingredients.find((x) => x.id === id), q })).filter((x) => x.i && x.q > x.i.qty);
   const dayRev = dayOrders.reduce((s, o) => s + o.total, 0);
@@ -81,7 +81,7 @@ function AdminProduction({ store }) {
           {dayOrders.length ? dayOrders.map((o) => { const c = orderCost(o, store); return (
             <div key={o.code} style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}><div><b style={{ color: 'var(--text-strong)' }}>{o.code} · {o.customer.name}</b><div style={{ fontSize: 13, color: 'var(--text-muted)' }}>{o.mode === 'Entrega' ? 'Entrega · ' + window.FDT_WHERE(o) : 'Retirada'} · {S.statusesFor(o).find((s) => s.id === o.status).label}</div></div><PdButton size="sm" variant="secondary" icon="package" onClick={() => setSheet(o)}>Ficha</PdButton></div>
-              <div style={{ fontSize: 14 }}>{o.items.map((i) => i.qty + '× ' + i.name + (i.size ? ' ' + i.size : '')).join(' · ')}</div>
+              <div style={{ fontSize: 14 }}>{o.items.map((i) => i.qty + '× ' + i.name + (i.size ? ' ' + i.size : '') + (i.ready ? ' (pronto)' : '')).join(' · ')}</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(88px, 1fr))', gap: 8, padding: 10, borderRadius: 12, background: 'var(--surface-page)', fontSize: 12.5 }}>
                 {[['Venda', o.total], ['Insumos', -c.ing], [c.motoEst ? 'Motoboy (est.)' : 'Motoboy', -c.moto], ['Taxa', -c.pay], ['Lucro', c.profit]].map(([l, v], j) => <div key={l}><span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>{l}</span><b style={{ display: 'block', fontSize: 13.5, color: j === 4 ? (v >= 0 ? 'var(--oliva-700)' : 'var(--magenta-700)') : 'var(--text-strong)', fontVariantNumeric: 'tabular-nums' }}>{window.FDT_brl(Math.abs(v))}</b></div>)}
               </div>

@@ -87,6 +87,7 @@ function HomeScreen({ go, addToCart, season }) {
   return (
     <main className="hm">
       <div className="hm-sec"><Hero season={season} go={go} photo={photo} daysLeft={daysLeft} /></div>
+      <ReadyShelf go={go} addToCart={addToCart} />
       {natal && natalItems.length ? (
         <div className="hm-sec">
           <SectionHead title="Especial de Natal" text="Feito em pouca quantidade. Quando a agenda enche, as encomendas fecham." action="Ver tudo" onAction={() => go('catalog', 'Especial de Natal')} />

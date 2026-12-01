@@ -8,7 +8,7 @@ const NAME = /^[\p{L}\p{M}][\p{L}\p{M} .'’-]{2,79}$/u;   // só letras: sem li
 const validDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;   // recusa 2027-02-30
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 
-function create({ db, orders, quote, simulated, rewards = null, now = () => Date.now() }) {
+function create({ db, orders, quote, simulated, rewards = null, ready = null, now = () => Date.now() }) {
   async function nextCode() {
     const maxRow = await db.prepare("SELECT MAX(CAST(SUBSTRING(code FROM 4) AS INTEGER)) m FROM orders").get();
     const seq = Math.max(Number(await orders.getState('seq', 0)) || 0, (maxRow.m || 1000) + 1);
@@ -30,6 +30,7 @@ function create({ db, orders, quote, simulated, rewards = null, now = () => Date
 
     return db.tx(async () => {
       const state = { products: await orders.getState('products', []), recipes: await orders.getState('recipes', {}), ingredients: await orders.getState('ingredients', []), stockAuto: await orders.getState('stockAuto', true) };
+      if (ready) state.ready = await ready.available(state.products);
       const items = priceItems(b.items, state);
       const digital = items.every((i) => i.digital);
       if (!digital && items.some((i) => i.digital)) throw httpError(400, 'O vale-presente é comprado separado dos doces.');
@@ -49,7 +50,14 @@ function create({ db, orders, quote, simulated, rewards = null, now = () => Date
       const taken = takenMap[date] || 0;
       const ds = dayState(agenda, date, taken);
       if (!ds.open) throw httpError(409, ds.note ? `Não atendemos neste dia (${ds.note}).` : 'Não atendemos neste dia.', { code: 'DATE' });
-      if (ds.full) throw httpError(409, 'Esse dia lotou. Escolha outro, por favor.', { code: 'DATE' });
+      const allReady = items.every((i) => i.ready);
+      if (ds.full && !allReady) throw httpError(409, 'Esse dia lotou. Escolha outro, por favor.', { code: 'DATE' });   // pronta entrega já está feita: não ocupa vaga de produção
+      if (date === today) {   // para hoje: só pronta entrega, e com tempo de separar antes de fechar
+        const [hh, mm] = String((agenda.hours && agenda.hours.close) || '18:00').split(':').map(Number);
+        const limit = hh * 60 + (mm || 0) - 30, local = new Date(now() - 4 * 3600e3);
+        const label = Math.floor(limit / 60) + 'h' + (limit % 60 ? String(limit % 60).padStart(2, '0') : '');
+        if (local.getUTCHours() * 60 + local.getUTCMinutes() > limit) throw httpError(409, `Pedidos para hoje vão até as ${label}. Escolha amanhã.`, { code: 'DATE' });
+      }
       const shop = await orders.getState('shop', {});
       if (items.some((i) => i.natal) && shop.cutoff) { const [d, m] = String(shop.cutoff).split('/').map(Number); if (d && m && today > `${today.slice(0, 4)}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`) throw httpError(409, `As encomendas de Natal fecharam em ${shop.cutoff}.`, { code: 'NATAL' }); }
 
@@ -91,11 +99,12 @@ function create({ db, orders, quote, simulated, rewards = null, now = () => Date
       let payFee = 0; try { payFee = shared.FDT_PAY.fee(reais(totalCents), isCard ? 'card' : 'pix', inst); } catch { /* sem taxa */ }
       const approved = paidByVale || (simulated && isCard);
       const code = await nextCode();
+      if (ready && items.some((i) => i.ready)) await ready.reserve(code, items);   // baixa as unidades prontas (falha se alguém levou antes)
       if (rewardApply) await rewardApply(code);   // reserva o saldo do vale / marca o cupom pessoal / registra a indicação
       const order = {
         code, createdAt: new Date(now()).toISOString().slice(0, 16),
         customer: { name, cpf: c.cpf ? String(c.cpf).slice(0, 14) : '', whatsapp: String(c.whatsapp).slice(0, 20), email, optin: c.optin === true },
-        items: items.map(({ id, name: n, size, flavor, price, qty, giftcard }) => ({ id, name: n, size, flavor, price, qty, ...(giftcard ? { giftcard } : {}) })),
+        items: items.map(({ id, name: n, size, flavor, price, qty, giftcard, ready: rd }) => ({ id, name: n, size, flavor, price, qty, ...(giftcard ? { giftcard } : {}), ...(rd ? { ready: rd } : {}) })),
         mode, addressBase: mode === 'Entrega' ? address : '', cep: mode === 'Entrega' ? cep : '', address: mode === 'Entrega' ? address + (clean(b.complement, 80) ? ' · ' + clean(b.complement, 80) : '') : '',
         delivery, subtotal: reais(subtotalCents), fee: reais(feeCents), discount: reais(discountCents), coupon, total: reais(totalCents), deposit: depositCents == null ? null : reais(depositCents),
         date: digital ? 'Vale digital' : dayLabel(date), dateISO: digital ? null : date, pay: paidByVale ? 'Vale-presente' : pay, reward,

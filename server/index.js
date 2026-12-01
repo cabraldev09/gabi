@@ -48,7 +48,8 @@ async function initOnce() {
     const simulatedPayments = process.env.PAYMENTS_MODE === 'simulated';
     const rewards = require('./rewards').create({ db, orders });
     orders.setOnPaid(rewards.onPaid);
-    const checkout = require('./checkout').create({ db, orders, quote, simulated: simulatedPayments, rewards });
+    const ready = require('./ready').create({ db, orders, catalog });
+    const checkout = require('./checkout').create({ db, orders, quote, simulated: simulatedPayments, rewards, ready });
 
     // ---------- iFood ----------
     const cfg = { baseUrl: process.env.IFOOD_BASE_URL || 'https://merchant-api.ifood.com.br', clientId: process.env.IFOOD_CLIENT_ID, clientSecret: process.env.IFOOD_CLIENT_SECRET, merchantId: process.env.IFOOD_MERCHANT_ID, webhookSecret: process.env.IFOOD_WEBHOOK_SECRET };
@@ -113,7 +114,7 @@ async function initOnce() {
       });
       const promos = (await orders.getState('promos', [])).filter((x) => x.active);
       const agenda = await orders.getAgenda(); const taken = await orders.takenByDate(today);
-      return { now: Date.now(), today, products, categories: await orders.getState('categories', null), promos, shop: await orders.getState('shop', {}), agenda: { ...agenda, taken }, giftbox: catalog.shared.FDT_GIFTBOX, paymentsSimulated: simulatedPayments, chat: await agent.webChatOn(), rewards: await rewards.config() };
+      return { now: Date.now(), today, products, categories: await orders.getState('categories', null), promos, shop: await orders.getState('shop', {}), agenda: { ...agenda, taken }, giftbox: catalog.shared.FDT_GIFTBOX, paymentsSimulated: simulatedPayments, chat: await agent.webChatOn(), rewards: await rewards.config(), ready: await ready.publicList(products) };
     }
     async function adminState() {
       const state = {};
@@ -135,7 +136,7 @@ async function initOnce() {
       return u;
     };
     // perfil "cozinha": vê pedidos, produção, agenda, estoque e motoboy; não mexe em dinheiro, cupons, chaves, IA nem usuários
-    const KITCHEN = [['GET', /^\/api\/admin\/(state|pulse|health)$/], ['PUT', /^\/api\/admin\/orders\/FT-\d+$/], ['PUT', /^\/api\/admin\/state\/(ingredients|stockLog)$/],
+    const KITCHEN = [['GET', /^\/api\/admin\/(state|pulse|health)$/], ['PUT', /^\/api\/admin\/orders\/FT-\d+$/], ['PUT', /^\/api\/admin\/state\/(ingredients|stockLog)$/], [null, /^\/api\/admin\/ready(\/PE-[0-9a-f]{8})?$/],
       [null, /^\/api\/admin\/2fa\//], [null, /^\/api\/delivery\//], ['GET', /^\/api\/agenda$/]];
     const kitchenOk = (M, p) => KITCHEN.some(([m, re]) => (!m || m === M) && re.test(p));
     const ip = (req) => H.clientIp(req);
@@ -149,7 +150,7 @@ async function initOnce() {
       if (M === 'GET' && p === '/api/health') return send(res, 200, { ok: true });
 
       // tarefas de fundo: sem timer em serverless, então aproveitamos chamadas frequentes (estado público) para adiantar o essencial
-      if (M === 'GET' && (p === '/api/public/state' || p === '/api/health')) { outbox.tick().catch(() => {}); reconcileDeliveries().catch(() => {}); limiter.hit('maint:purge', 1, 12 * 3600e3).then((go) => go && Promise.all([agent.purgeOld(), leads.purgeOld(), rewards.releaseStale()])).catch((e) => console.error('limpeza:', e.message)); }
+      if (M === 'GET' && (p === '/api/public/state' || p === '/api/health')) { outbox.tick().catch(() => {}); reconcileDeliveries().catch(() => {}); limiter.hit('maint:purge', 1, 12 * 3600e3).then((go) => go && Promise.all([agent.purgeOld(), leads.purgeOld(), rewards.releaseStale()])).catch((e) => console.error('limpeza:', e.message)); limiter.hit('maint:ready', 1, 5 * 60e3).then((go) => go && ready.releaseStale()).catch((e) => console.error('pronta entrega:', e.message)); }
 
       // ----- webhooks (assinatura própria) -----
       if (M === 'POST' && p === '/api/ifood/webhook') {
@@ -238,7 +239,8 @@ async function initOnce() {
       if (M === 'POST' && p === '/api/coupons/apply') {
         if (!(await limiter.hit('coupon:' + ip(req), 30, 10 * 60e3))) throw httpError(429, 'Muitas tentativas de cupom.');
         const b = parseJson(await readBody(req, 20e3));
-        const items = catalog.priceItems(b.items, { products: await orders.getState('products', []), recipes: {}, ingredients: [], stockAuto: false });
+        const products = await orders.getState('products', []);
+        const items = catalog.priceItems(b.items, { products, recipes: {}, ingredients: [], stockAuto: false, ready: await ready.available(products) });
         const subtotalCents = items.reduce((s, i) => s + i.priceCents * i.qty, 0);
         const qv = b.mode === 'Entrega' ? quote.verify(b.quoteToken, { cep: b.cep, address: b.address }) : null;
         const digitalOnly = items.length > 0 && items.every((i) => i.digital);
@@ -334,6 +336,7 @@ async function initOnce() {
         if (p.startsWith('/api/admin/agent')) return agent.adminRoute(req, res, url, { readBody, parseJson, send, httpError, user: u });
         if (p.startsWith('/api/admin/leads')) return leads.adminRoute(req, res, url, { readBody, parseJson, send });
         if (p.startsWith('/api/admin/rewards')) return rewards.adminRoute(req, res, url, { send });
+        if (p === '/api/admin/ready' || p.startsWith('/api/admin/ready/')) return ready.adminRoute(req, res, url, { readBody, parseJson, send });
         // fila de envios
         if (M === 'GET' && p === '/api/outbox') return send(res, 200, { stats: await outbox.stats(), provider: whatsapp.name, email: emailer.name, items: await outbox.list({ state: url.searchParams.get('state') || undefined, channel: url.searchParams.get('channel') || undefined, limit: Number(url.searchParams.get('limit') || 100) }) });
         if (M === 'POST' && p === '/api/outbox/tick') return send(res, 200, { sent: await outbox.tick() });
@@ -396,7 +399,7 @@ async function initOnce() {
       }
     }
 
-    return { requestHandler, db, outbox, orders, whatsapp, auth, checkout, quote, agent, boot, simulatedPayments, liveIfood, emailer, reconcileDeliveries };
+    return { requestHandler, db, outbox, orders, whatsapp, auth, checkout, quote, ready, agent, boot, simulatedPayments, liveIfood, emailer, reconcileDeliveries };
   }
 }
 

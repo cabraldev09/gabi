@@ -75,16 +75,16 @@ function inspect(W) {
     await snap('site · cardápio');
     await click('h3'); await snap('site · produto');
     await click('button:has-text("Adicionar à sacola")'); await click('header button[aria-label^="Sacola"]'); await snap('site · sacola');
-    if (await pg.locator('main button:has-text("Qua"), main button:has-text("Qui")').count()) { await pg.fill('input[placeholder="76800-000"]', '76820972').catch(() => {}); await pg.fill('input[placeholder^="Ex.: Av."]', 'Av. Jorge Teixeira, 1200').catch(() => {}); await pg.waitForTimeout(1200); await snap('site · sacola com entrega'); }
+    if (await pg.locator('main button:has-text("Qua"), main button:has-text("Qui")').count()) { await pg.fill('input[placeholder="76800-000"]', '76820972').catch(() => {}); await pg.fill('input[placeholder^="Av. Jorge"]', 'Av. Jorge Teixeira, 1200').catch(() => {}); await pg.waitForTimeout(1200); await snap('site · sacola com entrega'); }
     await click('header button[aria-label="Meus pedidos"]'); await snap('site · meus pedidos');
     await pg.goto(BASE + '/ui_kits/site/', { waitUntil: 'networkidle' });
-    for (const [lab, name] of [['Como pedir e entregas', 'site · como pedir'], ['Monte sua caixa', 'site · monte sua caixa']]) { await click(`footer >> text=${lab}`); await snap(name); }
+    for (const [lab, name] of [['Como pedir e entregas', 'site · como pedir'], ['Monte sua caixa', 'site · monte sua caixa'], ['Pronta entrega', 'site · pronta entrega']]) { await click(`footer >> text=${lab}`); await snap(name); }
 
     // ---- admin ----
     if (PASS) {
       await pg.goto(BASE + '/ui_kits/admin/', { waitUntil: 'networkidle' }); await snap('admin · entrar');
       await pg.fill('input >> nth=0', 'flor'); await pg.fill('input[type=password]', PASS); await pg.click('button:has-text("Entrar")'); await pg.waitForTimeout(1500);
-      for (const t of ['Visão geral', 'Pedidos', 'Produção', 'Agenda', 'Produtos', 'Estoque', 'Motoboy iFood', 'Promoções e cupons', 'Mensagens', 'Envios', 'Atendente IA', 'Pagamentos', 'Configurações']) { if (await click(`button:has-text("${t}")`)) await snap('admin · ' + t); }
+      for (const t of ['Visão geral', 'Pedidos', 'Produção', 'Agenda', 'Produtos', 'Pronta entrega', 'Estoque', 'Motoboy iFood', 'Promoções e cupons', 'Mensagens', 'Envios', 'Atendente IA', 'Pagamentos', 'Configurações']) { if (await click(`button:has-text("${t}")`)) await snap('admin · ' + t); }
     }
     await ctx.close();
   }

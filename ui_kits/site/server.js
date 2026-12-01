@@ -35,7 +35,7 @@
     window.FDT_TODAY = fromISO(ps.today);
     const m = /^(\d{1,2})\/(\d{1,2})$/.exec((ps.shop && ps.shop.cutoff) || '');
     if (m) window.FDT_NATAL_DEADLINE = new Date(window.FDT_TODAY.getFullYear(), Number(m[2]) - 1, Number(m[1]), 23, 59);
-    const patch = { products: ps.products, promos: ps.promos, shop: ps.shop || {}, agenda: ps.agenda, stockAuto: false, ingredients: [], recipes: {}, coupons: [], templates: {}, notify: {} };
+    const patch = { products: ps.products, promos: ps.promos, shop: ps.shop || {}, agenda: ps.agenda, ready: ps.ready || [], stockAuto: false, ingredients: [], recipes: {}, coupons: [], templates: {}, notify: {} };
     if (ps.categories) patch.categories = ps.categories;
     window.FDT_STORE.replace(patch);
     window.FDT_PAYMENTS_SIMULATED = !!ps.paymentsSimulated;
@@ -55,7 +55,7 @@
 
   const site = {
     // o navegador só diz O QUE (id, tamanho, sabor, quantidade); o preço o servidor calcula
-    items: (cart) => cart.map((i) => (i.id === 'vale' ? { id: 'vale', value: i.value, qty: i.qty, giftcard: i.giftcard } : i.id === 'caixa' ? { id: 'caixa', qty: i.qty, giftbox: i.giftbox, gift: i.gift } : { id: i.id, size: i.size, flavor: i.flavor, qty: i.qty })),
+    items: (cart) => cart.map((i) => (i.id === 'vale' ? { id: 'vale', value: i.value, qty: i.qty, giftcard: i.giftcard } : i.id === 'caixa' ? { id: 'caixa', qty: i.qty, giftbox: i.giftbox, gift: i.gift } : i.ready ? { id: i.id, ready: i.ready, qty: i.qty } : { id: i.id, size: i.size, flavor: i.flavor, qty: i.qty })),
     async placeOrder(payload) { const r = await post('/api/orders', payload); remember(r.order.code, r.token); mergeOrder(r.order); return r.order; },
     async applyCoupon(payload) { return post('/api/coupons/apply', payload); },
     async review(code, stars, text, show) { const t = (mine().find((x) => x.code === code) || {}).token; const r = await post(`/api/orders/${code}/review`, { t, stars, text, show: !!show }); await refreshMine(); return r; },

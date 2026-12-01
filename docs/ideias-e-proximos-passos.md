@@ -21,6 +21,8 @@ Esforço: P (horas), M (1–3 dias), G (1 semana ou mais).
 - "Seus benefícios" em Meus pedidos (progresso da fidelidade, cupons, código de amiga, vales) e aba **Fidelidade e vales** no painel, com liga/desliga de cada programa.
 - **Perfil Cozinha** no painel (pedidos, produção, agenda, estoque, motoboy; sem pagamentos, cupons, chaves, IA ou usuários, bloqueado também no servidor) e gestão de usuários pela dona.
 - **Verificação em duas etapas** no login do painel (Google Authenticator, Microsoft Authenticator ou Authy).
+- **Pronta entrega**: aba no painel para pôr na vitrine o que já está feito (produto, tamanho, sabor, quantidade e validade). No site aparece na home, numa página própria e no produto; a sacola só com itens prontos libera **Hoje** (até 30 min antes de fechar). Cada venda baixa a quantidade na hora (duas clientes nunca levam a mesma unidade); Pix não pago em 2 h devolve a unidade; vencido sai do site sozinho; não gasta insumo nem vaga de produção. A atendente IA também sabe o que tem pronto.
+- **Sacola nova**: itens em cartões, Entrega/Retirada em controle deslizante, escolha de dia com setas e “Hoje”, cupom recolhível, resumo fixo ao lado e total fixo no rodapé do celular.
 
 ## 1. O que falta para vender de verdade (Agora)
 

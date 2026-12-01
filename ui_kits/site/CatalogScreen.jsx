@@ -16,7 +16,7 @@ function CatalogScreen({ category, setCategory, go, addToCart, date, setDate }) 
           <p style={{ margin: 0, fontSize: 16, color: 'var(--text-body)' }}>Pedem {lead === 1 ? '24 h' : lead * 24 + ' h'} de antecedência. Retirada no ateliê ou entrega em Porto Velho.</p>
         </div>
       )}
-      <div style={{ marginBottom: 16 }}><OrderDateBar date={date} setDate={setDate} /></div>
+      <div style={{ marginBottom: 16 }}><OrderDateCard date={date} setDate={setDate} /></div>
       <div style={{ marginBottom: 32 }}><CatChips options={cats} value={category} onChange={setCategory} /></div>
       {!fits ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '18px 20px', borderRadius: 16, background: 'var(--magenta-50)', marginBottom: 24 }}>

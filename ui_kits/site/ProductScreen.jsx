@@ -69,6 +69,7 @@ function ProductScreen({ id, go, addToCart }) {
             <span style={label}>Mensagem no cartão <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>(opcional)</span></span>
             <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ex.: Feliz Natal, vó Lúcia!" style={{ height: 48, padding: '0 14px', borderRadius: 12, border: '1px solid var(--border-strong)', background: 'var(--surface-card)', fontFamily: 'var(--font-sans)', fontSize: 16, color: 'var(--text-strong)' }} />
           </label>
+          <ReadyPick productId={p.id} go={go} addToCart={addToCart} />
           {p.soldOut ? <Waitlist p={p} go={go} /> : (
             <div className="pd-buy" ref={buyRef}>
               <PdQty value={qty} onChange={setQty} />
