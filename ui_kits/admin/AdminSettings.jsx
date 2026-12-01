@@ -129,6 +129,7 @@ function AdminSettings({ store }) {
           <AdField label="Dias de atendimento"><button onClick={() => window.adminGo && window.adminGo('agenda')} style={{ ...ad.input, textAlign: 'left', cursor: 'pointer', color: 'var(--magenta-700)', fontWeight: 700 }}>Abrir a Agenda →</button></AdField>
           <AdField label="Último dia de encomendas de Natal"><input style={ad.input} value={s.cutoff} onChange={(e) => setS({ ...s, cutoff: e.target.value.replace(/[^\d/]/g, '').slice(0, 5) })} /></AdField>
         </div>
+        <AdField label="Texto da página Sobre (deixe em branco para usar o texto padrão)"><textarea style={{ ...ad.input, height: 'auto', padding: 12, lineHeight: 1.5, resize: 'vertical' }} rows={5} maxLength={2000} value={s.about || ''} onChange={(e) => setS({ ...s, about: e.target.value })} placeholder={window.ABOUT_DEFAULT || 'Conte a história da confeitaria'} /></AdField>
         <div><StButton icon="check" disabled={!dirty} onClick={saveShop}>Salvar</StButton></div>
       </section>
     </div>

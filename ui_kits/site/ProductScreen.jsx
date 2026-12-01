@@ -11,6 +11,27 @@ const PD_CSS = `
 @media (min-width:821px){.pd-fixed{display:none}}
 `;
 
+function Waitlist({ p, go }) {
+  const [f, setF] = React.useState({ name: '', phone: '', consent: false });
+  const [st, setSt] = React.useState(''); const [err, setErr] = React.useState('');
+  const inp = { height: 48, padding: '0 14px', borderRadius: 12, border: '1px solid var(--border-strong)', background: 'var(--surface-card)', fontFamily: 'var(--font-sans)', fontSize: 16, color: 'var(--text-strong)', width: '100%', boxSizing: 'border-box' };
+  const ok = f.name.trim().length >= 2 && f.phone.replace(/\D/g, '').length >= 10 && f.consent;
+  if (st === 'ok') return <div role="status" style={{ padding: 16, borderRadius: 16, background: 'var(--oliva-100)', color: 'var(--oliva-700)', fontWeight: 700, lineHeight: 1.5 }}>Pronto! Assim que o {p.name} voltar, a gente te chama no WhatsApp.</div>;
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); if (!ok || st === 'busy') return; setSt('busy'); setErr(''); window.FDT_SERVER.site.lead({ kind: 'waitlist', productId: p.id, ...f }).then(() => setSt('ok')).catch((x) => { setErr(x.message || 'Não deu para enviar.'); setSt(''); }); }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 16, borderRadius: 16, background: 'var(--surface-card)', border: '1px solid var(--border-soft)' }}>
+      <b style={{ color: 'var(--text-strong)', fontSize: 16 }}>Esgotado por enquanto. Quer ser avisada quando voltar?</b>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 10 }}>
+        <input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Seu nome" aria-label="Seu nome" autoComplete="name" maxLength={80} style={inp} />
+        <input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="WhatsApp com DDD" aria-label="WhatsApp" inputMode="tel" autoComplete="tel" maxLength={20} style={inp} />
+      </div>
+      <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 13.5, lineHeight: 1.45 }}><input type="checkbox" checked={f.consent} onChange={(e) => setF({ ...f, consent: e.target.checked })} style={{ width: 20, height: 20, accentColor: 'var(--magenta-500)', flex: 'none' }} /><span>Autorizo o aviso pelo WhatsApp (<a href="#" onClick={(e) => { e.preventDefault(); go('privacy'); }} style={{ color: 'var(--magenta-700)' }}>privacidade</a>).</span></label>
+      {err ? <span role="alert" style={{ fontSize: 14, fontWeight: 700, color: 'var(--magenta-700)' }}>{err}</span> : null}
+      <div><PdButton type="submit" disabled={!ok || st === 'busy'}>{st === 'busy' ? 'Enviando…' : 'Avise-me quando tiver'}</PdButton></div>
+    </form>
+  );
+}
+
 function ProductScreen({ id, go, addToCart }) {
   React.useEffect(() => { if (document.getElementById('pd-css')) return; const s = document.createElement('style'); s.id = 'pd-css'; s.textContent = PD_CSS; document.head.appendChild(s); }, []);
   const p = window.FDT_PRODUCTS.find((x) => x.id === id) || window.FDT_PRODUCTS[0];
@@ -48,10 +69,13 @@ function ProductScreen({ id, go, addToCart }) {
             <span style={label}>Mensagem no cartão <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>(opcional)</span></span>
             <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ex.: Feliz Natal, vó Lúcia!" style={{ height: 48, padding: '0 14px', borderRadius: 12, border: '1px solid var(--border-strong)', background: 'var(--surface-card)', fontFamily: 'var(--font-sans)', fontSize: 16, color: 'var(--text-strong)' }} />
           </label>
-          <div className="pd-buy" ref={buyRef}>
-            <PdQty value={qty} onChange={setQty} />
-            <PdButton size="lg" icon="shopping-bag" disabled={p.soldOut} onClick={add}>{p.soldOut ? 'Esgotado' : 'Adicionar · ' + shopBRL(cur.price * qty)}</PdButton>
-          </div>
+          {p.soldOut ? <Waitlist p={p} go={go} /> : (
+            <div className="pd-buy" ref={buyRef}>
+              <PdQty value={qty} onChange={setQty} />
+              <PdButton size="lg" icon="shopping-bag" onClick={add}>{'Adicionar · ' + shopBRL(cur.price * qty)}</PdButton>
+            </div>
+          )}
+          {!p.soldOut && window.FDT_WA ? <a href={'https://wa.me/' + window.FDT_WA + '?text=' + encodeURIComponent('Olá! Quero encomendar: ' + qty + '× ' + p.name + (p.sizes.length > 1 ? ' · ' + size : '') + (p.flavors.length > 1 ? ' · ' + flavor : '') + (note.trim() ? '\nMensagem no cartão: ' + note.trim() : '') + '\nPara qual dia vocês têm vaga?')} target="_blank" rel="noopener" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, alignSelf: 'flex-start', minHeight: 44, color: 'var(--action-whatsapp)', fontWeight: 800, fontSize: 15, textDecoration: 'none' }}><PdIcon name="brand-whatsapp" size={20} />Prefere pedir pelo WhatsApp?</a> : null}
           {pin && !p.soldOut ? <div className="pd-fixed"><PdQty value={qty} onChange={setQty} /><PdButton size="lg" icon="shopping-bag" onClick={add}>{'Adicionar · ' + shopBRL(cur.price * qty)}</PdButton></div> : null}
           <ul style={{ listStyle: 'none', margin: 0, padding: '18px 0 0', borderTop: '1px solid var(--border-soft)', display: 'flex', flexDirection: 'column', gap: 10, fontSize: 15, color: 'var(--text-body)' }}>
             <li style={{ display: 'flex', gap: 10, alignItems: 'center' }}><PdIcon name="clock" size={18} color="var(--magenta-500)" />Encomenda com {lead * 24} h de antecedência</li>

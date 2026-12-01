@@ -3,6 +3,19 @@
 Prioridade: **Agora** (traz venda ou evita problema já), **Próximo** (próximas semanas), **Depois** (quando o básico estiver rodando).
 Esforço: P (horas), M (1–3 dias), G (1 semana ou mais).
 
+## Já construído (dezembro de 2026)
+
+- Pedido pelo WhatsApp na página do produto, com produto, tamanho, sabor, quantidade e mensagem do cartão já escritos.
+- Lista de espera ("Avise-me quando tiver") nos produtos esgotados.
+- Página **Encomenda especial** (orçamento de bolo com tema, casamento, empresa) que chega no painel.
+- Aba **Orçamentos e avisos** no painel: situação, anotação, "Chamar no WhatsApp" com mensagem pronta, apagar (LGPD).
+- Aviso de pedido novo no painel (notificação do navegador, som e aviso na aba), também com o painel em segundo plano.
+- Páginas **Sobre** (texto editável em Configurações) e **Privacidade e termos** (LGPD), com links no rodapé.
+- Limpeza automática: conversas paradas há 180 dias e contatos encerrados há 1 ano são apagados.
+- Site instalável como app (PWA): ícone na tela do celular e abre mesmo sem internet (cardápio).
+- React na versão de produção (site e painel mais leves) e prévia bonita do link quando compartilhado no WhatsApp.
+- Chat de dúvidas no site, copiloto de respostas e respostas prontas para o WhatsApp Business.
+
 ## 1. O que falta para vender de verdade (Agora)
 
 | O quê | Por quê | Esforço |

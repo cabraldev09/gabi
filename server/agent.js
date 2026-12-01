@@ -270,6 +270,15 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
     return { text: out.text || null, handoff: out.handoff || null, tools: out.tools, usage: out.usage, whatsapp: out.text && num ? waLink(num, out.text) : null };
   }
 
+  // LGPD: conversas sem movimento há mais de 180 dias são apagadas (mensagens primeiro, por causa da chave estrangeira)
+  async function purgeOld(days = 180) {
+    const cut = new Date(Date.now() - days * 864e5).toISOString().replace(/\.\d+Z$/, 'Z');
+    const old = await q('SELECT id FROM conversations WHERE last_at < ?').all(cut);
+    for (const c of old) { await q('DELETE FROM chat_messages WHERE conversation_id = ?').run(c.id); await q('DELETE FROM conversations WHERE id = ?').run(c.id); }
+    await q('DELETE FROM message_inbound WHERE at < ?').run(cut);
+    return old.length;
+  }
+
   // simulação do admin: nada é enviado nem gravado como conversa real
   async function test(messages) {
     const cfg = await getConfig(); if (!hasKey) throw httpError(400, 'Defina ANTHROPIC_API_KEY no servidor para testar a IA.');
@@ -322,7 +331,7 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
     throw httpError(404, 'Rota não encontrada.');
   }
 
-  return { mode: hasKey ? 'claude' : 'sem chave', handleInbound, reply, test, webChat, webChatOn, draft, adminRoute, getConfig, saveConfig, think, systemPrompt, TOOLS, DEFAULT_CONFIG };
+  return { mode: hasKey ? 'claude' : 'sem chave', handleInbound, reply, test, webChat, webChatOn, draft, purgeOld, adminRoute, getConfig, saveConfig, think, systemPrompt, TOOLS, DEFAULT_CONFIG };
 }
 
 module.exports = { create, DEFAULT_CONFIG, MODELS, TOOLS };

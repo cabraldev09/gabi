@@ -6,9 +6,21 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Flor de Tangerina — Confeitaria Artesanal</title>
 <link rel="icon" href="../../assets/favicon.svg">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="../../assets/app/apple-touch-icon.png">
+<meta name="theme-color" content="#C2185B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Flor de Tangerina">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Flor de Tangerina">
+<meta property="og:title" content="Flor de Tangerina — Confeitaria Artesanal">
+<meta property="og:description" content="Bolos, doces, panetones e sobremesas feitos à mão, sob encomenda, em Porto Velho.">
+<meta property="og:image" content="https://flor-de-tangerina.vercel.app/assets/app/icon-512.png">
+<meta property="og:locale" content="pt_BR">
+<meta name="description" content="Confeitaria artesanal em Porto Velho: bolos, doces, panetones e sobremesas sob encomenda, com entrega pelo iFood ou retirada no ateliê.">
 <link rel="stylesheet" href="../../styles.css">
-<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
-<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
 <script>window.FDT_SCOPE = "site"</script>
 <script src="../../_ds_bundle.js"></script>
@@ -64,6 +76,8 @@ body{background-color:var(--surface-page)}
 <script type="text/babel" src="CheckoutScreen.jsx"></script>
 <script type="text/babel" src="TrackingScreen.jsx"></script>
 <script type="text/babel" src="InfoScreen.jsx"></script>
+<script type="text/babel" src="CustomScreen.jsx"></script>
+<script type="text/babel" src="InfoPages.jsx"></script>
 <script type="text/babel" src="ChatWidget.jsx"></script>
 <script type="text/babel">
 const { Header: AppHeader, Footer: AppFooter, Icon: WaIcon } = window.FlorDeTangerinaDesignSystem_d2b2d4;
@@ -76,7 +90,7 @@ function useReveal(dep) {
     return () => io.disconnect();
   }, [dep]);
 }
-const FDT_ROUTES = ['home', 'catalog', 'product', 'gift', 'cart', 'checkout', 'confirmed', 'tracking', 'info'];
+const FDT_ROUTES = ['home', 'catalog', 'product', 'gift', 'cart', 'checkout', 'confirmed', 'tracking', 'info', 'custom', 'about', 'privacy'];
 function routeFromHash() {
   const m = /^#\/([a-z]+)(?:\/([^?#]*))?/.exec(location.hash);
   if (!m || !FDT_ROUTES.includes(m[1])) return { name: 'home' };
@@ -129,6 +143,9 @@ function App() {
   else if (route.name === 'confirmed' && placed) screen = <ConfirmationScreen order={placed} go={go} />;
   else if (route.name === 'tracking') screen = <TrackingScreen code={route.arg} go={go} reorder={reorder} />;
   else if (route.name === 'info') screen = <InfoScreen go={go} />;
+  else if (route.name === 'custom') screen = <CustomScreen go={go} />;
+  else if (route.name === 'about') screen = <AboutScreen go={go} />;
+  else if (route.name === 'privacy') screen = <PrivacyScreen go={go} />;
   else screen = <HomeScreen go={go} addToCart={addToCart} season={season} />;
   const btnChip = { height: 24, padding: '0 10px', borderRadius: 999, border: '1px solid currentColor', background: 'transparent', color: 'inherit', fontFamily: 'var(--font-sans)', fontWeight: 700, fontSize: 12, cursor: 'pointer' };
   return (
@@ -138,7 +155,7 @@ function App() {
       <div key={route.name + (route.arg || '')} className="fdt-page" style={{ flex: 1, paddingBottom: mobile ? 76 : 0 }}>{screen}</div>
       <div className="fdt-footer-edge" aria-hidden="true"></div>
       <AppFooter whatsapp={window.FDT_CONFIG.whatsapp} instagram={window.FDT_CONFIG.instagram} deliveryArea="Entrega em Porto Velho por motoboy do iFood" pickup={'Retirada grátis no ' + window.FDT_ATELIE.nome + ', ' + window.FDT_ATELIE.endereco}
-        links={[{ label: 'Meus pedidos', onClick: () => go('tracking') }, { label: 'Monte sua caixa', onClick: () => go('gift') }, { label: 'Como pedir e entregas', onClick: () => go('info') }, { label: 'Área da confeitaria', onClick: () => { location.href = '../admin/index.html'; } }]} />
+        links={[{ label: 'Meus pedidos', onClick: () => go('tracking') }, { label: 'Encomenda especial', onClick: () => go('custom') }, { label: 'Monte sua caixa', onClick: () => go('gift') }, { label: 'Como pedir e entregas', onClick: () => go('info') }, { label: 'Sobre nós', onClick: () => go('about') }, { label: 'Privacidade e termos', onClick: () => go('privacy') }, { label: 'Área da confeitaria', onClick: () => { location.href = '../admin/index.html'; } }]} />
       {toast && route.name !== 'cart' ? (
         <div role="status" style={{ position: 'fixed', left: '50%', bottom: mobile ? 88 : 24, transform: 'translateX(-50%)', zIndex: 60, display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px 12px 18px', borderRadius: 999, background: 'var(--marrom-900)', color: '#fff', boxShadow: 'var(--shadow-lg)', animation: 'fdtToast .35s cubic-bezier(.22,.8,.32,1) both', fontFamily: 'var(--font-sans)', fontSize: 14, maxWidth: 'calc(100vw - 32px)' }}>
           <WaIcon name="check" size={18} color="var(--tangerina-300)" strokeWidth={2.4} /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0, flex: '1 1 auto' }}>{toast} na sacola</span>
@@ -151,6 +168,7 @@ function App() {
   );
 }
 window.FDT_SERVER.boot.then(() => ReactDOM.createRoot(document.getElementById('root')).render(<App />));
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) { const reg = () => navigator.serviceWorker.register('sw.js').catch(() => {}); if (document.readyState === 'complete') reg(); else window.addEventListener('load', reg); }
 </script>
 </body>
 </html>

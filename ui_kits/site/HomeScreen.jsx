@@ -113,7 +113,10 @@ function HomeScreen({ go, addToCart, season }) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'flex-start' }}>
             <h2 className="hm-h2">Monte sua caixa de doces</h2>
             <p style={{ margin: 0, fontSize: 17, lineHeight: 1.6, maxWidth: 440 }}>Para presentear, com tag e cartão escrito à mão. Ou só pra você, numa caixa simples.</p>
-            <KitButton icon="gift" onClick={() => go('gift')}>Montar minha caixa</KitButton>
+            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
+              <KitButton icon="gift" onClick={() => go('gift')}>Montar minha caixa</KitButton>
+              <button type="button" className="hm-link" style={{ color: 'var(--magenta-700)' }} onClick={() => go('custom')}>Bolo com tema? Peça um orçamento</button>
+            </div>
           </div>
           <div style={{ display: 'flex', justifyContent: 'center' }}><KitGiftTag to="Ana" from="Bia" season={season} width={150} /></div>
         </div>

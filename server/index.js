@@ -75,6 +75,7 @@ async function initOnce() {
     const ifood = liveIfood ? require('./ifood').create(cfg, geocode) : require('./mock').create();
 
     const agent = require('./agent').create({ db, orders, outbox, whatsapp, catalog, ifood, env: process.env });
+    const leads = require('./leads').create({ db, orders, catalog });
 
     const getDelivery = async (code) => {
       const d = await db.prepare('SELECT * FROM deliveries WHERE order_code = ?').get(code); if (!d) return null;
@@ -142,7 +143,7 @@ async function initOnce() {
       if (M === 'GET' && p === '/api/health') return send(res, 200, { ok: true });
 
       // tarefas de fundo: sem timer em serverless, então aproveitamos chamadas frequentes (estado público) para adiantar o essencial
-      if (M === 'GET' && (p === '/api/public/state' || p === '/api/health')) { outbox.tick().catch(() => {}); reconcileDeliveries().catch(() => {}); }
+      if (M === 'GET' && (p === '/api/public/state' || p === '/api/health')) { outbox.tick().catch(() => {}); reconcileDeliveries().catch(() => {}); limiter.hit('maint:purge', 1, 12 * 3600e3).then((go) => go && Promise.all([agent.purgeOld(), leads.purgeOld()])).catch((e) => console.error('limpeza:', e.message)); }
 
       // ----- webhooks (assinatura própria) -----
       if (M === 'POST' && p === '/api/ifood/webhook') {
@@ -201,6 +202,11 @@ async function initOnce() {
       // ----- público: vitrine, cotação, cupom, pedido, acompanhamento -----
       if (M === 'GET' && p === '/api/public/state') return send(res, 200, await publicState());
       if (M === 'GET' && p === '/api/public/reviews') return send(res, 200, { items: await orders.publicReviews() });
+      // lista de espera e encomenda especial: entram como contato para a equipe responder pelo WhatsApp
+      if (M === 'POST' && p === '/api/public/leads') {
+        if (!(await limiter.hit('lead:' + ip(req), Number(process.env.LEAD_RATE_LIMIT) || 8, 3600e3))) throw httpError(429, 'Muitos envios deste aparelho. Fale com a gente pelo WhatsApp.');
+        return send(res, 201, await leads.createPublic(parseJson(await readBody(req, 8e3))));
+      }
       // chat do site com a atendente IA: sessão anônima em cookie HttpOnly; limites por IP e por sessão
       if (M === 'POST' && p === '/api/public/chat') {
         if (!(await limiter.hit('chat:' + ip(req), Number(process.env.CHAT_IP_LIMIT) || 60, 3600e3))) throw httpError(429, 'Muitas mensagens. Continue pelo WhatsApp ou tente mais tarde.');
@@ -277,6 +283,11 @@ async function initOnce() {
           await db.prepare('INSERT INTO uploads(id, mime, bytes, data, created_at) VALUES (?,?,?,?,?)').run(id, 'image/' + (ext === 'jpg' ? 'jpeg' : ext), buf.length, buf, new Date().toISOString().replace(/\.\d+Z$/, 'Z'));
           return send(res, 201, { url: '/media/' + id });
         }
+        if (M === 'GET' && p === '/api/admin/pulse') {   // leve, para o aviso de pedido novo com o painel em segundo plano
+          const last = await db.prepare('SELECT code, created_at FROM orders ORDER BY created_at DESC, code DESC LIMIT 1').get();
+          const fresh = (await db.prepare("SELECT COUNT(*) n FROM leads WHERE status='novo'").get()).n;
+          return send(res, 200, { lastOrder: last ? last.code : null, leadsNew: Number(fresh) });
+        }
         if (M === 'GET' && p === '/api/admin/health') return send(res, 200, { ok: true, user: u.username, ifood: ifood.mode, whatsapp: whatsapp.name, email: emailer.name, ai: agent.mode, paymentsSimulated: simulatedPayments, db: 'postgres (supabase)', devPassword: false, backups: [] });
         m = p.match(/^\/api\/admin\/reviews\/(FT-\d+)$/);
         if (m && M === 'GET') return send(res, 200, { review: await orders.reviewOf(m[1]) });
@@ -284,6 +295,7 @@ async function initOnce() {
         if (M === 'POST' && p === '/api/admin/backup') return send(res, 200, { file: 'o Supabase faz backup automático do banco; não é preciso um botão aqui' });
         // agente de IA
         if (p.startsWith('/api/admin/agent')) return agent.adminRoute(req, res, url, { readBody, parseJson, send, httpError, user: u });
+        if (p.startsWith('/api/admin/leads')) return leads.adminRoute(req, res, url, { readBody, parseJson, send });
         // fila de envios
         if (M === 'GET' && p === '/api/outbox') return send(res, 200, { stats: await outbox.stats(), provider: whatsapp.name, email: emailer.name, items: await outbox.list({ state: url.searchParams.get('state') || undefined, channel: url.searchParams.get('channel') || undefined, limit: Number(url.searchParams.get('limit') || 100) }) });
         if (M === 'POST' && p === '/api/outbox/tick') return send(res, 200, { sent: await outbox.tick() });

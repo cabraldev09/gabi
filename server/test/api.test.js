@@ -345,6 +345,41 @@ test('copiloto: escreve a resposta para a equipe revisar, não envia e monta o l
   assert.equal((await e.db.prepare('SELECT COUNT(*) n FROM conversations').get()).n, 0, 'copiloto não cria conversa');
 });
 
+test('contatos do site: lista de espera e encomenda especial (validação, consentimento, sem duplicar, painel)', async () => {
+  const base = { name: 'Ana Lima', phone: '(69) 98888-1111', consent: true };
+  let r = await call('POST', '/api/public/leads', { ...base, kind: 'waitlist', productId: 'brownie', consent: false }, { auth: false });
+  assert.equal(r.status, 400, 'sem consentimento não grava');
+  r = await call('POST', '/api/public/leads', { ...base, kind: 'waitlist', productId: 'nao-existe' }, { auth: false }); assert.equal(r.status, 400);
+  r = await call('POST', '/api/public/leads', { ...base, kind: 'waitlist', productId: 'brownie' }, { auth: false }); assert.equal(r.status, 201);
+  const again = await call('POST', '/api/public/leads', { ...base, kind: 'waitlist', productId: 'brownie' }, { auth: false });
+  assert.equal(again.json.again, true, 'mesma pessoa e produto: atualiza, não duplica');
+  const far = new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10);
+  r = await call('POST', '/api/public/leads', { ...base, kind: 'quote', date: new Date().toISOString().slice(0, 10), people: 20, details: 'Bolo de aniversário tema jardim' }, { auth: false });
+  assert.equal(r.status, 400, 'data muito próxima');
+  r = await call('POST', '/api/public/leads', { ...base, kind: 'quote', date: far, people: 20, details: 'Bolo de aniversário tema jardim', occasion: 'Aniversário', budget: 'até R$ 300' }, { auth: false });
+  assert.equal(r.status, 201);
+  assert.equal((await call('GET', '/api/admin/leads', undefined, { auth: false })).status, 401, 'lista só com login');
+  const list = await call('GET', '/api/admin/leads');
+  const quote = list.json.items.find((x) => x.kind === 'quote');
+  assert.equal(quote.data.people, 20); assert.equal(quote.phone, '5569988881111'); assert.ok(list.json.fresh >= 2);
+  const up = await call('PATCH', '/api/admin/leads/' + quote.id, { status: 'contatado', note: 'Mandei orçamento' });
+  assert.equal(up.json.status, 'contatado');
+  assert.equal((await call('PATCH', '/api/admin/leads/' + quote.id, { status: 'xx' })).status, 400);
+  assert.equal((await call('DELETE', '/api/admin/leads/' + quote.id)).status, 200);
+});
+
+test('LGPD: conversas paradas há mais de 180 dias são apagadas', async () => {
+  const e = await agentEnv(() => text('ok'));
+  const old = new Date(Date.now() - 200 * 864e5).toISOString();
+  await e.db.prepare("INSERT INTO conversations(phone, last_at, created_at) VALUES ('5569000000001', ?, ?)").run(old, old);
+  const c = await e.db.prepare("SELECT id FROM conversations WHERE phone='5569000000001'").get();
+  await e.db.prepare("INSERT INTO chat_messages(conversation_id, role, body, created_at) VALUES (?, 'customer', 'oi', ?)").run(c.id, old);
+  await e.db.prepare("INSERT INTO conversations(phone, last_at, created_at) VALUES ('5569000000002', ?, ?)").run(new Date().toISOString(), new Date().toISOString());
+  assert.equal(await e.agent.purgeOld(), 1);
+  assert.equal((await e.db.prepare('SELECT COUNT(*) n FROM conversations').get()).n, 1);
+  assert.equal((await e.db.prepare('SELECT COUNT(*) n FROM chat_messages').get()).n, 0);
+});
+
 // ---------- regressões da revisão de segurança ----------
 const post = (over, base) => call('POST', '/api/orders', { customer: customer({ whatsapp: '(69) 91111-2222' }), items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(7), pay: 'Pix', ...over }, { auth: false });
 

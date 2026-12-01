@@ -58,6 +58,7 @@
     async placeOrder(payload) { const r = await post('/api/orders', payload); remember(r.order.code, r.token); mergeOrder(r.order); return r.order; },
     async applyCoupon(payload) { return post('/api/coupons/apply', payload); },
     async review(code, stars, text, show) { const t = (mine().find((x) => x.code === code) || {}).token; const r = await post(`/api/orders/${code}/review`, { t, stars, text, show: !!show }); await refreshMine(); return r; },
+    async lead(payload) { return post('/api/public/leads', payload); },
     async chat(text) { return post('/api/public/chat', { text, own: mine().map((x) => ({ code: x.code, t: x.token })) }); },
     async demoPay(code) { const t = (mine().find((x) => x.code === code) || {}).token; await post(`/api/orders/${code}/demo-pay`, { t }); await refreshMine(); },
     refreshMine,

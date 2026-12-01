@@ -39,6 +39,8 @@ function makeStatement(pool, sql) {
 function toSqliteSyntax(sql) {
   return sql.replace(/SUBSTRING\(([\w.]+)\s+FROM\s+(\d+)\)/gi, 'SUBSTR($1,$2)').replace(/string_agg\(/gi, 'group_concat(');
 }
+// migrações depois do esquema inicial: cada uma roda uma vez no Postgres (e sempre no SQLite dos testes)
+const EXTRA_MIGRATIONS = [['flor_v2_leads', '002_leads.sql']];
 function toSqliteSchema(sql) {
   return sql.replace(/\bBIGSERIAL PRIMARY KEY\b/gi, 'INTEGER PRIMARY KEY AUTOINCREMENT').replace(/\bBIGINT\b/gi, 'INTEGER').replace(/\bDOUBLE PRECISION\b/gi, 'REAL').replace(/\bBYTEA\b/gi, 'BLOB');
 }
@@ -55,6 +57,7 @@ function openSqlite(file) {
   const sqlite = new DatabaseSync(file || ':memory:');
   sqlite.exec('PRAGMA foreign_keys = ON;');
   sqlite.exec(toSqliteSchema(fs.readFileSync(path.join(__dirname, 'pg', 'schema.sql'), 'utf8')));
+  for (const [, file] of EXTRA_MIGRATIONS) sqlite.exec(toSqliteSchema(fs.readFileSync(path.join(__dirname, 'pg', file), 'utf8')));
 
   const db = { prepare: (sql) => makeStatementSqlite(sqlite, sql), async exec(sql) { sqlite.exec(sql); } };
   let depth = 0;
@@ -91,6 +94,16 @@ async function open(connectionString) {
       await client.query('COMMIT');
       console.log('migração aplicada:', name);
     } catch (e) { await client.query('ROLLBACK'); if (!/already exists/i.test(e.message)) throw e; }
+    finally { client.release(); }
+  }
+  for (const [mname, file] of EXTRA_MIGRATIONS) {
+    if (done.has(mname)) continue;
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN'); await client.query(fs.readFileSync(path.join(__dirname, 'pg', file), 'utf8'));
+      await client.query('INSERT INTO migrations(name) VALUES ($1) ON CONFLICT DO NOTHING', [mname]); await client.query('COMMIT');
+      console.log('migração aplicada:', mname);
+    } catch (e) { await client.query('ROLLBACK'); throw e; }
     finally { client.release(); }
   }
 

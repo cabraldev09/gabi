@@ -37,7 +37,7 @@ function ShopCard({ product: p, onOpen, onAdd }) {
   const min = sizes.length ? Math.min(...sizes.map((s) => s.price)) : 0;
   const choose = sizes.length > 1 || (p.flavors || []).length > 1;
   const badge = p.soldOut ? { variant: 'esgotado' } : (p.badges || []).find((b) => b.variant !== 'prazo' && b.variant !== 'esgotado');
-  const add = () => { if (choose) return onOpen(); const s = sizes[0]; onAdd({ id: p.id, name: p.name, size: s && s.label, flavor: (p.flavors || [])[0], price: s && s.price }); };
+  const add = () => { if (choose || p.soldOut) return onOpen(); const s = sizes[0]; onAdd({ id: p.id, name: p.name, size: s && s.label, flavor: (p.flavors || [])[0], price: s && s.price }); };
   return (
     <article className="shop-card">
       <button type="button" className="shop-media" onClick={onOpen} aria-label={'Ver ' + p.name} style={{ filter: p.soldOut ? 'grayscale(.6)' : 'none' }}>
@@ -50,7 +50,7 @@ function ShopCard({ product: p, onOpen, onAdd }) {
       </div>
       <div className="shop-foot">
         <span className="shop-price">{sizes.length > 1 ? <small>a partir de</small> : null}{shopBRL(min)}</span>
-        <button type="button" className="shop-add" disabled={p.soldOut} onClick={add}>{p.soldOut ? 'Esgotado' : choose ? 'Escolher' : <><ScIcon name="plus" size={16} />Adicionar</>}</button>
+        <button type="button" className="shop-add" onClick={add}>{p.soldOut ? 'Avise-me' : choose ? 'Escolher' : <><ScIcon name="plus" size={16} />Adicionar</>}</button>
       </div>
     </article>
   );
