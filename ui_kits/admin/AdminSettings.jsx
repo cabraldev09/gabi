@@ -17,7 +17,7 @@ function IntegCard({ id, name, mark, color, desc, fields, value, onSave, docs })
   return (
     <div style={{ ...ad.card, padding: 0, overflow: 'hidden' }}>
       <button onClick={() => setOpen(!open)} aria-expanded={open} style={{ width: '100%', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14, padding: 16, border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'var(--font-sans)', textAlign: 'left' }}>
-        <span style={{ width: 44, height: 44, borderRadius: 12, background: color, color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 900, fontSize: 13, flex: 'none' }}>{mark}</span>
+        <BrandTile brand={mark} />
         <span style={{ flex: '1 1 200px', minWidth: 0 }}><b style={{ display: 'block', fontSize: 16, color: 'var(--text-strong)' }}>{name}</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{desc}</span></span>
         <span style={{ fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: status[1], color: status[2], whiteSpace: 'nowrap' }}>{status[0]}{value.ok && value.env ? ' · ' + (value.env === 'Produção' ? 'produção' : 'testes') : ''}</span>
         <StIcon name="chevron-down" size={18} style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .3s ease' }} />
@@ -51,7 +51,7 @@ function IfoodConnection() {
   return (
     <div style={{ ...ad.card, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-        <span style={{ width: 44, height: 44, borderRadius: 12, background: '#EA1D2C', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 900, fontSize: 13, flex: 'none' }}>iFood</span>
+        <BrandTile brand="ifood" />
         <span style={{ flex: '1 1 200px', minWidth: 0 }}><b style={{ display: 'block', fontSize: 16, color: 'var(--text-strong)' }}>iFood Entrega Fácil</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Motoboy do iFood para os pedidos do site; o valor da entrega vem da cotação do iFood</span></span>
         <span style={{ fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: st[1], color: st[2], whiteSpace: 'nowrap' }}>{st[0]}</span>
       </div>
@@ -79,7 +79,7 @@ function WhatsappConnection() {
   return (
     <div style={{ ...ad.card, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-        <span style={{ width: 44, height: 44, borderRadius: 12, background: '#1F8A5B', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 900, fontSize: 13, flex: 'none' }}>WA</span>
+        <BrandTile brand="whatsapp" />
         <span style={{ flex: '1 1 200px', minWidth: 0 }}><b style={{ display: 'block', fontSize: 16, color: 'var(--text-strong)' }}>WhatsApp</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Mensagens automáticas a cada etapa do pedido, só para quem aceitou no checkout</span></span>
         <span style={{ fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: st[1], color: st[2], whiteSpace: 'nowrap' }}>{st[0]}</span>
       </div>
@@ -114,10 +114,10 @@ function AdminSettings({ store }) {
       <div><h1 style={ad.h1}>Configurações</h1><span style={{ fontSize: 14, color: 'var(--text-muted)' }}>{connected} de 4 integrações conectadas.</span></div>
       <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <b style={{ fontSize: 17, color: 'var(--text-strong)' }}>Integrações</b>
-        <IntegCard id="efi" name="Efí Bank" mark="efí" color="#F37021" desc="Pix e cartão de crédito no checkout" value={integ.efi} onSave={(v) => saveInteg('efi', v)} docs="docs/pagamentos-efi.md" fields={[{ k: 'clientId', label: 'Client ID', req: true }, { k: 'secret', label: 'Client Secret', secret: true, req: true }, { k: 'pixKey', label: 'Chave Pix', req: true, ph: 'e-mail, CNPJ ou chave aleatória' }, { k: 'cert', label: 'Enviar certificado .p12', type: 'file', accept: '.p12,.pem', req: true }]} />
+        <IntegCard id="efi" name="Efí Bank" mark="efi" desc="Pix e cartão de crédito no checkout" value={integ.efi} onSave={(v) => saveInteg('efi', v)} docs="docs/pagamentos-efi.md" fields={[{ k: 'clientId', label: 'Client ID', req: true }, { k: 'secret', label: 'Client Secret', secret: true, req: true }, { k: 'pixKey', label: 'Chave Pix', req: true, ph: 'e-mail, CNPJ ou chave aleatória' }, { k: 'cert', label: 'Enviar certificado .p12', type: 'file', accept: '.p12,.pem', req: true }]} />
         <IfoodConnection />
         <WhatsappConnection />
-        <IntegCard id="email" name="E-mail" mark="@" color="var(--magenta-500)" desc="Confirmação e acompanhamento por e-mail" value={integ.email} onSave={(v) => saveInteg('email', v)} fields={[{ k: 'from', label: 'Remetente', req: true }, { k: 'apiKey', label: 'Chave do serviço (Resend)', secret: true, req: true }]} />
+        <IntegCard id="email" name="E-mail" mark="email" desc="Confirmação e acompanhamento por e-mail" value={integ.email} onSave={(v) => saveInteg('email', v)} fields={[{ k: 'from', label: 'Remetente', req: true }, { k: 'apiKey', label: 'Chave do serviço (Resend)', secret: true, req: true }]} />
       </section>
       <section style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <b style={{ fontSize: 17, color: 'var(--text-strong)' }}>Loja</b>

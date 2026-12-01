@@ -57,7 +57,7 @@ function PromoCombo({ promo, go, addToCart }) {
           <h3 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 'clamp(28px, 3vw, 38px)', lineHeight: 1.08, color: 'var(--text-strong)', textWrap: 'balance' }}>{promo.title}</h3>
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
             {c.items.map(({ p, size }) => (
-              <li key={p.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 15, borderBottom: '1px dashed var(--border-strong)', paddingBottom: 6 }}>
+              <li key={p.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 15, borderBottom: '1px solid var(--border-soft)', paddingBottom: 6 }}>
                 <span style={{ display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 }}><PcIcon name="check" size={16} color="var(--oliva-500)" strokeWidth={2.4} />{p.name} · {size.label}</span>
                 <span className="pc-price" style={{ color: 'var(--text-muted)', fontWeight: 700, whiteSpace: 'nowrap' }}>{brl(size.price)}</span>
               </li>

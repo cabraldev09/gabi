@@ -1,4 +1,10 @@
-const { Button: PyButton, Icon: PyIcon } = window.FlorDeTangerinaDesignSystem_d2b2d4;
+const { Button: PyButton, Icon: PyIcon, PaymentBrands: PyBrands } = window.FlorDeTangerinaDesignSystem_d2b2d4;
+
+function PayMethod({ t }) {
+  const key = t.m === 'PIX' ? 'pix' : String((t.o.payment && t.o.payment.brand) || '').toLowerCase();
+  const logo = ['pix', 'visa', 'mastercard', 'elo'].includes(key) && PyBrands ? <PyBrands marks={[key]} height={18} label={key} /> : null;
+  return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}>{logo}{t.m === 'PIX' ? (logo ? '' : 'Pix') : (logo ? '' : 'Cartão ') + t.n + '×'}</span>;
+}
 
 function AdminPayments({ store }) {
   const P = window.FDT_PAY;
@@ -18,8 +24,7 @@ function AdminPayments({ store }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
-        <div><h1 style={ad.h1}>Pagamentos</h1><span style={{ fontSize: 14, color: 'var(--text-muted)' }}>Pix e cartão de crédito pelo {P.provider}.</span></div>
-        <IntegStatus id="efi" label="Efí Bank" />
+        <AdPageHeader title="Pagamentos" subtitle={'Pix e cartão de crédito processados pelo ' + P.provider} logo={<BrandTile brand="efi" size={48} />} actions={<IntegStatus id="efi" label="Efí Bank" />} />
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 14 }}>
         {kpi('Recebido', window.FDT_brl(gross), tx.filter((t) => t.ok).length + ' pagamentos')}
@@ -52,7 +57,7 @@ function AdminPayments({ store }) {
         <div style={{ padding: '14px 16px 4px' }}><b style={{ color: 'var(--text-strong)' }}>Últimos pagamentos</b></div>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--font-sans)' }}>
           <thead><tr><th style={ad.th}>Pedido</th><th style={ad.th}>Cliente</th><th style={ad.th}>Forma</th><th style={ad.th}>Valor</th><th style={ad.th}>Taxa</th><th style={ad.th}>Líquido</th><th style={ad.th}>Status</th></tr></thead>
-          <tbody>{tx.map((t) => <tr key={t.o.code}><td style={ad.td}><b>{t.o.code}</b></td><td style={ad.td}>{t.o.customer.name}</td><td style={ad.td}>{t.m === 'PIX' ? 'Pix' : 'Cartão ' + t.n + '×'}</td><td style={ad.td}>{window.FDT_brl(t.o.total)}</td><td style={ad.td}>{window.FDT_brl(t.fee)}</td><td style={ad.td}><b>{window.FDT_brl(t.net)}</b></td><td style={ad.td}><span style={{ fontSize: 12, fontWeight: 800, padding: '3px 10px', borderRadius: 999, background: t.ok ? 'var(--oliva-100)' : 'var(--tangerina-100)', color: t.ok ? 'var(--oliva-700)' : 'var(--tangerina-800)' }}>{t.ok ? 'Pago' : 'Aguardando'}</span></td></tr>)}</tbody>
+          <tbody>{tx.map((t) => <tr key={t.o.code}><td style={ad.td}><b>{t.o.code}</b></td><td style={ad.td}>{t.o.customer.name}</td><td style={ad.td}><PayMethod t={t} /></td><td style={ad.td}>{window.FDT_brl(t.o.total)}</td><td style={ad.td}>{window.FDT_brl(t.fee)}</td><td style={ad.td}><b>{window.FDT_brl(t.net)}</b></td><td style={ad.td}><span style={{ fontSize: 12, fontWeight: 800, padding: '3px 10px', borderRadius: 999, background: t.ok ? 'var(--oliva-100)' : 'var(--tangerina-100)', color: t.ok ? 'var(--oliva-700)' : 'var(--tangerina-800)' }}>{t.ok ? 'Pago' : 'Aguardando'}</span></td></tr>)}</tbody>
         </table>
       </div>
     </div>

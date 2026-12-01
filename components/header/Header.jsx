@@ -41,7 +41,7 @@ export function Header({ nav = DEFAULT_NAV, active, onNavigate, cartCount = 0, c
     return () => window.removeEventListener('scroll', f);
   }, []);
   const go = (n) => (e) => { e.preventDefault(); setOpen(false); onNavigate && onNavigate(n); };
-  const scallop = 'radial-gradient(circle at 9px 0, var(--surface-card) 8.5px, transparent 9px) 0 0 / 18px 9px repeat-x';
+  const scallop = 'linear-gradient(var(--border-soft), var(--border-soft)) 0 0 / 100% 1px no-repeat';
   return (
     <header style={{ position: 'sticky', top: 0, zIndex: 20 }}>
       {announcement ? (

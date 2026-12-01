@@ -67,7 +67,7 @@ function IfoodOrder({ o }) {
           <div className="fdt-pop" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', borderRadius: 14, background: 'var(--surface-page)', border: '1px solid var(--border-soft)', flexWrap: 'wrap' }}>
             <span style={{ width: 42, height: 42, borderRadius: 999, background: '#EA1D2C', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 900 }}>{d.name[0]}</span>
             <div style={{ flex: 1, minWidth: 140 }}><b style={{ color: 'var(--text-strong)' }}>{d.name}</b> <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>★ {d.rating}</span><div style={{ fontSize: 13 }}>{d.vehicle} · placa {d.plate}</div></div>
-            <div style={{ textAlign: 'center', padding: '6px 12px', borderRadius: 12, border: '1.5px dashed #EA1D2C' }}><span style={{ ...ad.label, color: '#B3141F' }}>Código de coleta</span><b style={{ display: 'block', fontSize: 22, letterSpacing: '.16em', color: '#B3141F', fontVariantNumeric: 'tabular-nums' }}>{o.ifood.pickupCode}</b></div>
+            <div style={{ textAlign: 'center', padding: '6px 12px', borderRadius: 12, border: '1px solid #EA1D2C' }}><span style={{ ...ad.label, color: '#B3141F' }}>Código de coleta</span><b style={{ display: 'block', fontSize: 22, letterSpacing: '.16em', color: '#B3141F', fontVariantNumeric: 'tabular-nums' }}>{o.ifood.pickupCode}</b></div>
             <div style={{ textAlign: 'center', padding: '6px 12px', borderRadius: 12, border: '1.5px dashed var(--magenta-200)' }}><span style={ad.label}>Código de entrega</span><b style={{ display: 'block', fontSize: 22, letterSpacing: '.16em', color: 'var(--magenta-700)', fontVariantNumeric: 'tabular-nums' }}>{window.FDT_STORE.codeOf(o)}</b></div>
           </div>
         ) : <span style={{ fontSize: 13.5, color: 'var(--text-muted)' }}>{IF_STEPS.find((s) => s.id === st).hint}…</span>}
@@ -104,7 +104,7 @@ function AdminIfood({ store }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span style={{ width: 46, height: 46, borderRadius: 14, background: '#EA1D2C', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 900, fontSize: 15, letterSpacing: '-.02em' }}>iFood</span>
+          <BrandTile brand="ifood" size={46} />
           <div><h1 style={ad.h1}>Motoboy iFood</h1><span style={{ fontSize: 14, color: 'var(--text-muted)' }}>Entrega Fácil: motoboy do iFood para os pedidos do seu site.</span></div>
         </div>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}><IntegStatus id="ifood" label="iFood" /><span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-muted)' }}>Modo: {modeLabel}</span></div>

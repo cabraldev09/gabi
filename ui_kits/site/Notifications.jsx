@@ -41,7 +41,7 @@ function EmailPreview({ subject, body, to }) {
         <div style={{ background: 'var(--creme-50)', borderRadius: 14, overflow: 'hidden', border: '1px solid var(--border-soft)' }}>
           <div style={{ background: 'var(--magenta-500)', padding: '14px 18px', display: 'flex', justifyContent: 'center' }}><NtLogo variant="logotipo" tone="branco" height={24} /></div>
           <div style={{ padding: '18px 20px', fontSize: 14.5, lineHeight: 1.6, whiteSpace: 'pre-wrap', color: 'var(--text-body)' }}><WaText text={body} /></div>
-          <div style={{ padding: '10px 20px 16px', fontSize: 12, color: 'var(--text-muted)', borderTop: '1px dashed var(--border-soft)' }}>Feito à mão em Porto Velho · flordetangerina.com.br</div>
+          <div style={{ padding: '10px 20px 16px', fontSize: 12, color: 'var(--text-muted)', borderTop: '1px solid var(--border-soft)' }}>Feito à mão em Porto Velho · flordetangerina.com.br</div>
         </div>
       </div>
     </div>

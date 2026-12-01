@@ -1,83 +1,121 @@
-const { CampaignBanner: KitBanner, ProductCard: KitCard, Button: KitButton, Logo: KitLogo, Icon: KitIcon, ProductPhoto: KitPhoto, GiftTag: KitGiftTag } = window.FlorDeTangerinaDesignSystem_d2b2d4;
+const { Button: KitButton, Icon: KitIcon, GiftTag: KitGiftTag } = window.FlorDeTangerinaDesignSystem_d2b2d4;
 
-const homeSection = { width: '100%', maxWidth: 'var(--container-max)', margin: '0 auto', padding: '0 var(--gutter)', boxSizing: 'border-box' };
-const homeH2 = { margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 36, color: 'var(--text-strong)' };
+const HOME_CSS = `
+.hm{display:flex;flex-direction:column;gap:clamp(56px,8vw,104px);padding:clamp(16px,3vw,32px) 0 clamp(56px,8vw,96px)}
+.hm-sec{width:100%;max-width:var(--container-max);margin:0 auto;padding:0 var(--gutter);box-sizing:border-box}
+.hm-hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center;border-radius:28px;padding:clamp(20px,4vw,56px)}
+.hm-hero-img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:20px;display:block;max-height:560px}
+.hm-h1{margin:0;font-family:var(--font-serif);font-weight:500;font-size:clamp(38px,5.4vw,64px);line-height:1.02;letter-spacing:-.01em;text-wrap:balance}
+.hm-script{display:block;font-family:var(--font-script);font-weight:400;font-size:clamp(46px,6.6vw,80px);line-height:1.05;margin-top:2px}
+.hm-h2{margin:0;font-family:var(--font-serif);font-weight:500;font-size:clamp(28px,3.4vw,40px);line-height:1.1;color:var(--text-strong)}
+.hm-link{display:inline-flex;align-items:center;gap:6px;min-height:44px;border:0;background:none;padding:0;font:800 15px var(--font-sans);cursor:pointer;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1.5px}
+.hm-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
+.hm-steps li{display:flex;flex-direction:column;gap:6px;padding-top:16px;border-top:1px solid var(--border-strong)}
+.hm-num{font-family:var(--font-serif);font-size:44px;line-height:1;color:var(--magenta-500)}
+@media (max-width:860px){.hm-hero{grid-template-columns:1fr;border-radius:24px}.hm-hero-media{order:-1}.hm-hero-img{aspect-ratio:4/3}.hm-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){.hm-steps{grid-template-columns:1fr}}
+`;
 
-function SectionHead({ eyebrow, title, action, onAction }) {
+function useHomeCss() {
+  React.useEffect(() => { if (document.getElementById('hm-css')) return; const s = document.createElement('style'); s.id = 'hm-css'; s.textContent = HOME_CSS; document.head.appendChild(s); }, []);
+}
+
+function SectionHead({ title, text, action, onAction }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, marginBottom: 24, flexWrap: 'wrap' }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <span style={{ fontFamily: 'var(--font-serif)', fontWeight: 700, fontSize: 12, letterSpacing: 'var(--tracking-eyebrow)', color: 'var(--text-gold)', textTransform: 'uppercase' }}>{eyebrow}</span>
-        <h2 style={homeH2}>{title}</h2>
+    <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, marginBottom: 28, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 560 }}>
+        <h2 className="hm-h2">{title}</h2>
+        {text ? <p style={{ margin: 0, fontSize: 16, lineHeight: 1.55, color: 'var(--text-body)' }}>{text}</p> : null}
       </div>
-      {action ? <KitButton variant="ghost" iconRight="arrow-right" onClick={onAction}>{action}</KitButton> : null}
+      {action ? <button type="button" className="hm-link" style={{ color: 'var(--magenta-500)' }} onClick={onAction}>{action}<KitIcon name="arrow-right" size={16} /></button> : null}
     </div>
   );
 }
 
+function Hero({ season, go, photo, daysLeft }) {
+  const natal = season === 'natal';
+  const fg = natal ? 'var(--creme-50)' : 'var(--text-strong)';
+  const soft = natal ? 'var(--creme-100)' : 'var(--text-body)';
+  const accent = natal ? 'var(--natal-dourado-500)' : 'var(--magenta-500)';
+  return (
+    <section className="hm-hero" style={{ background: natal ? 'var(--natal-pinho-500)' : 'var(--surface-brand-soft)' }} aria-label={natal ? 'Natal 2026' : 'Flor de Tangerina'}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 20, alignItems: 'flex-start', padding: 'clamp(4px,1vw,12px)' }}>
+        <span style={{ fontSize: 14, fontWeight: 700, color: accent }}>{natal ? 'Natal 2026 · encomendas até 20/12' : 'Confeitaria artesanal em Porto Velho'}</span>
+        <h1 className="hm-h1" style={{ color: fg }}>
+          {natal ? 'Uma ceia mais doce,' : 'Bolos, doces e sobremesas'}
+          <span className="hm-script" style={{ color: accent }}>{natal ? 'feita à mão' : 'feitos à mão'}</span>
+        </h1>
+        <p style={{ margin: 0, maxWidth: 440, fontSize: 17, lineHeight: 1.6, color: soft, textWrap: 'pretty' }}>
+          {natal ? 'Panetone de tangerina com fermentação natural, sobremesas com especiarias e caixas de presente para a sua mesa de Natal.' : 'Ingrediente de verdade, acabamento caprichado e entrega na sua casa.'}
+        </p>
+        <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'center' }}>
+          <KitButton size="lg" onClick={() => go('catalog', natal ? 'Especial de Natal' : 'Bolos')}>{natal ? 'Ver cardápio de Natal' : 'Ver cardápio'}</KitButton>
+          <button type="button" className="hm-link" style={{ color: fg }} onClick={() => go('gift')}>Montar caixa de presente</button>
+        </div>
+        {natal && daysLeft > 0 ? <span style={{ fontSize: 14, color: soft, display: 'inline-flex', alignItems: 'center', gap: 8 }}><KitIcon name="clock" size={16} color={accent} />Encomendas de Natal fecham em {daysLeft} {daysLeft === 1 ? 'dia' : 'dias'}</span> : null}
+      </div>
+      {photo ? <div className="hm-hero-media"><img className="hm-hero-img" src={photo.image} alt={photo.name} fetchpriority="high" /></div> : null}
+    </section>
+  );
+}
+
 function HomeScreen({ go, addToCart, season }) {
+  useHomeCss();
   const store = window.useFdtStore();
   const promos = store.promos.filter((p) => p.active);
   const P = window.FDT_PRODUCTS;
-  const featured = P.filter((p) => p.badges.some((b) => b.variant === 'mais-pedido')).concat(P.filter((p) => p.cat === 'Sobremesas' || p.cat === 'Doces')).slice(0, 4);
+  const natal = season === 'natal';
+  const photoFirst = (a, b) => (b.image ? 1 : 0) - (a.image ? 1 : 0) || (a.soldOut ? 1 : 0) - (b.soldOut ? 1 : 0);
+  const natalItems = P.filter((p) => p.cat === 'Especial de Natal' || p.cat === 'Panetones').sort(photoFirst);
+  const photo = (natal ? natalItems : P).find((p) => p.image) || P.find((p) => p.image);
+  const shown = new Set(natal ? natalItems.slice(0, 4).map((p) => p.id) : []);
+  const featured = P.filter((p) => !shown.has(p.id) && p.badges.some((b) => b.variant === 'mais-pedido'))
+    .concat(P.filter((p) => !shown.has(p.id) && (p.cat === 'Sobremesas' || p.cat === 'Doces' || p.cat === 'Bolos')))
+    .filter((p, i, a) => a.findIndex((x) => x.id === p.id) === i).sort(photoFirst).slice(0, 4);
+  const daysLeft = Math.max(0, Math.floor((window.FDT_NATAL_DEADLINE - window.FDT_TODAY) / 86400000));
   const steps = [
-    ['calendar', 'Escolha o dia', 'Encomendas com 48 h de antecedência.'],
-    ['shopping-bag', 'Monte o pedido', 'Tamanho, sabor e mensagem no cartão.'],
-    ['brand-whatsapp', 'Confirme no WhatsApp', 'A gente responde em até 1 hora.'],
-    ['truck', 'Retire ou receba', 'No ateliê ou na sua casa. Entrega por motoboy do iFood, com o valor calculado pelo seu CEP.'],
+    ['Escolha o dia', 'Encomendas com 48 h de antecedência.'],
+    ['Monte o pedido', 'Tamanho, sabor e mensagem no cartão.'],
+    ['Pague com Pix ou cartão', 'A confirmação chega no seu WhatsApp.'],
+    ['Retire ou receba', 'No ateliê ou na sua casa, por motoboy do iFood, com o frete calculado pelo CEP.'],
   ];
   return (
-    <main style={{ display: 'flex', flexDirection: 'column', gap: 72, padding: '32px 0 80px' }}>
-      <div style={homeSection}>
-        {season === 'natal'
-          ? <KitBanner season="natal" eyebrow="Edição de Natal 2026" title="Uma ceia mais doce," script="feita à mão" text="Panetones de tangerina, sobremesas com especiarias e caixinhas de presente para a sua mesa de Natal." deadline="20/12" cta="Ver cardápio de Natal" ctaSecondary={window.FDT_WA ? 'Pedir pelo WhatsApp' : undefined} onCta={() => go('catalog', 'Panetones')} />
-          : <KitBanner eyebrow="Confeitaria artesanal · Porto Velho" title="Bolos, doces e sobremesas" script="feitos à mão pra sua mesa" text="Ingrediente de verdade, acabamento caprichado e entrega na sua casa." cta="Ver cardápio" ctaSecondary={window.FDT_WA ? 'Pedir pelo WhatsApp' : undefined} onCta={() => go('catalog', 'Bolos')} />}
-      </div>
-      <div className="fdt-marquee-wrap"><div className="fdt-marquee" aria-hidden="true"><div className="fdt-marquee-track">{Array.from({ length: 2 }, (_, k) => <span key={k}>Bolos · Doces finos · Sobremesas · Panetones · Brownies · Feito à mão em Porto Velho · Ingrediente de verdade · </span>)}</div></div></div>
-      {season === 'natal' ? <div className="fdt-reveal" style={homeSection}><NatalSection go={go} addToCart={addToCart} /></div> : null}
-      {promos.length ? (
-        <div className="fdt-reveal" style={{ ...homeSection, display: 'flex', flexDirection: 'column', gap: 18 }}>
-          {promos.map((p) => <PromoCombo key={p.id} promo={p} go={go} addToCart={addToCart} />)}
+    <main className="hm">
+      <div className="hm-sec"><Hero season={season} go={go} photo={photo} daysLeft={daysLeft} /></div>
+      {natal && natalItems.length ? (
+        <div className="hm-sec">
+          <SectionHead title="Especial de Natal" text="Feito em pouca quantidade. Quando a agenda enche, as encomendas fecham." action="Ver tudo" onAction={() => go('catalog', 'Especial de Natal')} />
+          <ShopGrid products={natalItems.slice(0, 4)} go={go} addToCart={addToCart} />
         </div>
       ) : null}
-      <div className="fdt-reveal" style={homeSection}>
-        <SectionHead eyebrow="Os queridinhos" title="Mais pedidos" action="Ver tudo" onAction={() => go('catalog', 'Bolos')} />
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 20 }}>
-          {featured.map((p, i) => <div key={p.id} className="fdt-stagger" style={{ animationDelay: i * 70 + 'ms', display: 'grid' }}><KitCard key={p.id} {...p} onOpen={() => go('product', p.id)} onAdd={(it) => addToCart({ ...it, id: p.id })} /></div>)}
+      {promos.length ? <div className="hm-sec" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>{promos.map((p) => <PromoCombo key={p.id} promo={p} go={go} addToCart={addToCart} />)}</div> : null}
+      {featured.length ? (
+        <div className="hm-sec">
+          <SectionHead title="Mais pedidos" action="Ver cardápio" onAction={() => go('catalog', 'Bolos')} />
+          <ShopGrid products={featured} go={go} addToCart={addToCart} />
         </div>
-      </div>
+      ) : null}
       <ReviewsSection />
-      <div className="fdt-reveal" style={{ background: 'var(--surface-card)', borderTop: '1px solid var(--border-soft)', borderBottom: '1px solid var(--border-soft)', padding: '56px 0' }}>
-        <div style={homeSection}>
-          <SectionHead eyebrow="Como encomendar" title="Do pedido à sua mesa" />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 28 }}>
-            {steps.map(([ic, t, d], i) => (
-              <div key={t} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ width: 48, height: 48, borderRadius: 999, background: 'var(--magenta-50)', color: 'var(--magenta-500)', display: 'grid', placeItems: 'center' }}><KitIcon name={ic} size={22} /></div>
-                <div style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 21, color: 'var(--text-strong)' }}>{i + 1}. {t}</div>
-                <div style={{ fontSize: 15, color: 'var(--text-body)' }}>{d}</div>
-              </div>
-            ))}
+      <div className="hm-sec">
+        <SectionHead title="Como encomendar" />
+        <ol className="hm-steps">
+          {steps.map(([t, d], i) => (
+            <li key={t}>
+              <span className="hm-num" aria-hidden="true">{i + 1}</span>
+              <b style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 21, color: 'var(--text-strong)' }}>{t}</b>
+              <span style={{ fontSize: 15, lineHeight: 1.5, color: 'var(--text-body)' }}>{d}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div className="hm-sec">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 32, alignItems: 'center', background: 'var(--surface-brand-soft)', borderRadius: 28, padding: 'clamp(28px, 5vw, 56px)' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'flex-start' }}>
+            <h2 className="hm-h2">Monte sua caixa de doces</h2>
+            <p style={{ margin: 0, fontSize: 17, lineHeight: 1.6, maxWidth: 440 }}>Para presentear, com tag e cartão escrito à mão. Ou só pra você, numa caixa simples.</p>
+            <KitButton icon="gift" onClick={() => go('gift')}>Montar minha caixa</KitButton>
           </div>
-        </div>
-      </div>
-      <div className="fdt-reveal" style={homeSection}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 32, alignItems: 'center', background: 'var(--surface-brand-soft)', borderRadius: 'var(--radius-lg)', padding: '40px 44px', border: '1px solid var(--magenta-100)' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <span style={{ fontFamily: 'var(--font-serif)', fontWeight: 700, fontSize: 12, letterSpacing: 'var(--tracking-eyebrow)', color: 'var(--text-gold)' }}>PRESENTE QUE SE COME</span>
-          <h2 style={homeH2}>Monte sua caixa de doces</h2>
-          <p style={{ margin: 0, fontSize: 17, lineHeight: 1.6 }}>Para presentear, com tag e cartão escrito à mão. Ou só pra você, numa caixa simples.</p>
-          <div><KitButton icon="gift" onClick={() => go('gift')}>Montar minha caixa</KitButton></div>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 18, alignItems: 'flex-end' }}>
-          <KitGiftTag to="Ana" from="Bia" season={season} width={150} />
-        </div>
-      </div>
-      </div>
-      <div className="fdt-reveal" style={homeSection}>
-        <SectionHead eyebrow="Da nossa cozinha" title="Fornada da semana" />
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: 12 }}>
-          {[1, 2, 3, 4, 5, 6].map((n) => <KitPhoto key={n} ratio="1 / 1" label="foto da fornada" />)}
+          <div style={{ display: 'flex', justifyContent: 'center' }}><KitGiftTag to="Ana" from="Bia" season={season} width={150} /></div>
         </div>
       </div>
     </main>

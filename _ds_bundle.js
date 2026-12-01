@@ -769,7 +769,7 @@ function Header({
     setOpen(false);
     onNavigate && onNavigate(n);
   };
-  const scallop = 'radial-gradient(circle at 9px 0, var(--surface-card) 8.5px, transparent 9px) 0 0 / 18px 9px repeat-x';
+  const scallop = 'linear-gradient(var(--border-soft), var(--border-soft)) 0 0 / 100% 1px no-repeat';
   return /*#__PURE__*/React.createElement("header", {
     style: {
       position: 'sticky',

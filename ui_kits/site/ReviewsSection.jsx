@@ -44,7 +44,7 @@ function ReviewsSection() {
   return (
     <section aria-labelledby="rv-title" style={{ width: '100%', maxWidth: 'var(--container-max)', margin: '0 auto', padding: '0 var(--gutter)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <span style={{ fontFamily: 'var(--font-serif)', fontWeight: 700, fontSize: 12, letterSpacing: 'var(--tracking-eyebrow)', color: 'var(--text-gold)', textTransform: 'uppercase' }}>Quem já pediu</span>
+        
         <h2 id="rv-title" style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 36, color: 'var(--text-strong)' }}>O que dizem da gente</h2>
       </div>
       <div className="rv-track" ref={track} tabIndex={0} role="region" aria-label="Avaliações de clientes" onKeyDown={onKey}>

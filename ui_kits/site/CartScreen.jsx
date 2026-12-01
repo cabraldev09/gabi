@@ -1,6 +1,6 @@
 const { QuantityStepper: CtQty, Button: CtButton, OptionChips: CtChips, ProductPhoto: CtPhoto, Icon: CtIcon } = window.FlorDeTangerinaDesignSystem_d2b2d4;
 
-const ctLabel = { fontSize: 12, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--text-muted)' };
+const ctLabel = { fontSize: 14, fontWeight: 700, color: 'var(--text-strong)' };
 const ctInput = { height: 46, padding: '0 12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-strong)', background: 'var(--surface-page)', fontFamily: 'var(--font-sans)', fontSize: 15, color: 'var(--text-strong)', width: '100%', boxSizing: 'border-box' };
 
 function CartScreen({ cart, setQty, remove, go, date, setDate, checkout, setCheckout }) {
@@ -30,7 +30,7 @@ function CartScreen({ cart, setQty, remove, go, date, setDate, checkout, setChec
   const next = () => { setCheckout({ mode, cep, address, delivery: mode === 'Entrega' ? quote : null, quoteToken: quote && quote.quoteToken, coupon: res && res.ok ? res.coupon.code : '', fee: baseFee, discount, subtotal: sub, total }); go('checkout'); };
   if (!cart.length) return (
     <main style={{ maxWidth: 'var(--container-max)', margin: '0 auto', padding: '40px var(--gutter) 80px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'flex-start' }}>
-      <h1 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 44, color: 'var(--text-strong)' }}>Sua sacola</h1>
+      <h1 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 'clamp(34px, 4.6vw, 48px)', color: 'var(--text-strong)' }}>Sua sacola</h1>
       <p style={{ margin: 0, fontSize: 17 }}>Sua sacola está vazia. Que tal começar por um bolo?</p>
       <CtButton onClick={() => go('catalog', 'Bolos')}>Ver cardápio</CtButton>
     </main>
@@ -38,13 +38,13 @@ function CartScreen({ cart, setQty, remove, go, date, setDate, checkout, setChec
   return (
     <main style={{ maxWidth: 'var(--container-max)', margin: '0 auto', padding: '40px var(--gutter) 80px', boxSizing: 'border-box' }}>
       <CheckoutSteps step={1} />
-      <h1 style={{ margin: '0 0 24px', fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 44, color: 'var(--text-strong)' }}>Sua sacola</h1>
+      <h1 style={{ margin: '0 0 24px', fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 'clamp(34px, 4.6vw, 48px)', color: 'var(--text-strong)' }}>Sua sacola</h1>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 40, alignItems: 'start' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
           <div>
             {cart.map((it, i) => (
               <div key={i} style={{ display: 'grid', gridTemplateColumns: '80px 1fr auto', gap: 16, alignItems: 'center', padding: '14px 0', borderBottom: '1px solid var(--border-soft)' }}>
-                <CtPhoto ratio="1 / 1" label="" />
+                <CtPhoto ratio="1 / 1" label="" src={((window.FDT_PRODUCTS || []).find((x) => x.id === it.id) || {}).image} alt={it.name} />
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 20, color: 'var(--text-strong)' }}>{it.name}</div>
                   <div style={{ fontSize: 14, color: 'var(--text-muted)' }}>{[it.size, it.flavor].filter(Boolean).join(' · ')}</div>

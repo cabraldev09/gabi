@@ -14,8 +14,8 @@ function OrderDateBar({ date, setDate }) {
   const days = nextDays(16);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 16, background: 'var(--surface-card)', border: '1px solid var(--border-soft)', borderRadius: 'var(--radius-lg)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 14, color: 'var(--text-strong)' }}>
-        <DbIcon name="calendar" size={18} color="var(--magenta-500)" />Para quando é?
+      <div style={{ display: 'flex', alignItems: 'center', gap: '4px 8px', flexWrap: 'wrap', fontWeight: 800, fontSize: 14, color: 'var(--text-strong)' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}><DbIcon name="calendar" size={18} color="var(--magenta-500)" />Para quando é?</span>
         <span style={{ fontWeight: 600, color: 'var(--text-muted)' }}>{date ? 'Mostrando o que fica pronto até ' + fmtDay(date) : 'Escolha o dia e mostramos o que dá tempo de fazer'}</span>
       </div>
       <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>

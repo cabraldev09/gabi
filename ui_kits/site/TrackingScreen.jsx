@@ -56,7 +56,7 @@ function TrackingScreen({ code, go, reorder }) {
   const advance = () => idx < steps.length - 1 && window.FDT_STORE.save((s) => ({ ...s, orders: s.orders.map((o) => o.code === code ? { ...o, status: steps[idx + 1].id } : o) }));
   return (
     <main style={{ maxWidth: 'var(--container-max)', margin: '0 auto', padding: '40px var(--gutter) 80px', boxSizing: 'border-box' }}>
-      <span style={{ fontFamily: 'var(--font-serif)', fontWeight: 700, fontSize: 12, letterSpacing: 'var(--tracking-eyebrow)', color: 'var(--text-gold)' }}>PEDIDO {order.code}</span>
+      <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-muted)' }}>Pedido {order.code}</span>
       <h1 style={{ margin: '8px 0 24px', fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 42, color: 'var(--text-strong)' }}>{st.label}</h1>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 40, alignItems: 'start' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -69,7 +69,7 @@ function TrackingScreen({ code, go, reorder }) {
               </div>
             </div>
           ) : null}
-          {onRoute ? <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 18px', borderRadius: 'var(--radius-md)', background: 'var(--surface-card)', border: '1.5px dashed var(--magenta-200)' }}><span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-muted)' }}>Código de entrega</span><b style={{ fontFamily: 'var(--font-sans)', fontWeight: 800, fontSize: 26, letterSpacing: '.18em', color: 'var(--magenta-700)', fontVariantNumeric: 'tabular-nums' }}>{window.FDT_STORE.codeOf(order)}</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Diga ao motoboy na hora de receber.</span></div> : null}
+          {onRoute ? <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 18px', borderRadius: 'var(--radius-md)', background: 'var(--surface-card)', border: '1px solid var(--magenta-100)' }}><span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-muted)' }}>Código de entrega</span><b style={{ fontFamily: 'var(--font-sans)', fontWeight: 800, fontSize: 26, letterSpacing: '.18em', color: 'var(--magenta-700)', fontVariantNumeric: 'tabular-nums' }}>{window.FDT_STORE.codeOf(order)}</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Diga ao motoboy na hora de receber.</span></div> : null}
           <StatusTimeline order={order} />
           {window.FDT_DEMO ? <TkButton variant="ghost" icon="arrow-right" onClick={advance} disabled={done}>Simular próximo status (protótipo)</TkButton> : null}
           {done ? (

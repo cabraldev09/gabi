@@ -19,7 +19,7 @@
 <script src="../site/payments.js"></script>
 <script src="../site/agenda.js"></script>
 <script src="../site/server.js"></script>
-<style>body{margin:0;overscroll-behavior-x:none}html{overscroll-behavior-x:none}@keyframes fdtPage{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes fdtPop{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}.fdt-page{animation:fdtPage .35s cubic-bezier(.22,.8,.32,1) both}.fdt-pop{animation:fdtPop .3s cubic-bezier(.22,.8,.32,1) both}@keyframes cfFade{from{opacity:0}to{opacity:1}}@keyframes cfPop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}@media print{body *{visibility:hidden}#pd-sheet,#pd-sheet *{visibility:visible}#pd-sheet{position:fixed;inset:0;box-shadow:none}.no-print{display:none!important}}@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}@media (max-width:820px){.adm-shell{grid-template-columns:minmax(0,1fr)!important}.adm-side{position:sticky!important;top:0!important;z-index:30;scrollbar-width:none;height:auto!important;flex-direction:row!important;align-items:center!important;overflow-x:auto;padding:10px 12px!important;border-right:none!important;border-bottom:1px solid var(--border-soft);gap:6px!important}.adm-side>*{flex:none}.adm-brand{padding:0 10px 0 0!important}.adm-brand span{display:none}.adm-side button{white-space:nowrap}.ag-closed{display:none!important}.adm-side::-webkit-scrollbar{display:none}.adm-foot{margin-top:0!important;flex-direction:row!important;align-items:center!important;padding-left:8px}}</style>
+<style>body{margin:0;overscroll-behavior-x:none}html{overscroll-behavior-x:none}@keyframes fdtPage{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes fdtPop{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}.fdt-page{animation:fdtPage .35s cubic-bezier(.22,.8,.32,1) both}.fdt-pop{animation:fdtPop .3s cubic-bezier(.22,.8,.32,1) both}@keyframes cfFade{from{opacity:0}to{opacity:1}}@keyframes cfPop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}@media print{body *{visibility:hidden}#pd-sheet,#pd-sheet *{visibility:visible}#pd-sheet{position:fixed;inset:0;box-shadow:none}.no-print{display:none!important}}@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}.adm-shell{min-height:100vh;display:grid;grid-template-columns:248px minmax(0,1fr);background:var(--surface-page);font-family:var(--font-sans);color:var(--text-body)}.adm-side{background:var(--surface-card);border-right:1px solid var(--border-soft);padding:22px 12px 16px;display:flex;flex-direction:column;gap:22px;position:sticky;top:0;height:100vh;box-sizing:border-box;overflow-y:auto;scrollbar-width:thin}.adm-brand{padding:0 10px;display:flex;flex-direction:column;gap:4px}.adm-brand span{font-size:12px;font-weight:600;color:var(--text-muted)}.adm-group{padding:0 12px 4px;font-size:12px;font-weight:700;color:var(--text-muted)}.adm-item{display:flex;align-items:center;gap:12px;min-height:40px;padding:0 12px;border-radius:10px;border:0;background:transparent;color:var(--text-body);font:600 14.5px var(--font-sans);cursor:pointer;text-align:left;text-decoration:none;transition:background .15s,color .15s}.adm-item:hover{background:var(--surface-page);color:var(--text-strong)}.adm-item.is-on{background:var(--magenta-50);color:var(--magenta-800);font-weight:800}.adm-item.is-on svg{color:var(--magenta-500)}.adm-count{margin-left:auto;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:var(--magenta-500);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center}.adm-foot{margin-top:auto;display:flex;flex-direction:column;gap:2px;padding-top:12px;border-top:1px solid var(--border-soft)}.adm-main{padding:32px clamp(16px,3vw,40px) 64px;min-width:0}.adm-top,.adm-tabbar{display:none}@media (max-width:820px){.adm-shell{grid-template-columns:minmax(0,1fr)}.adm-side{display:none}.adm-top{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:30;height:56px;padding:0 16px;background:var(--surface-card);border-bottom:1px solid var(--border-soft)}.adm-toplink{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--magenta-700);font-weight:700;font-size:14px;text-decoration:none}.adm-main{padding:20px 16px calc(96px + env(safe-area-inset-bottom))}.adm-tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--surface-card);border-top:1px solid var(--border-soft);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}.adm-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;border:0;background:none;color:var(--text-muted);font:700 11.5px var(--font-sans);cursor:pointer;border-radius:10px}.adm-tab.is-on{color:var(--magenta-700)}.adm-dot{position:absolute;top:-4px;right:-10px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:999px;background:var(--magenta-500);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center}.adm-sheet-bg{position:fixed;inset:0;z-index:50;background:rgba(43,25,14,.32);display:flex;align-items:flex-end;animation:cfFade .2s ease both}.adm-sheet{width:100%;max-height:78vh;overflow-y:auto;background:var(--surface-card);border-radius:20px 20px 0 0;padding:18px 12px calc(84px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px;animation:cfPop .25s cubic-bezier(.22,.8,.32,1) both}.ag-closed{display:none!important}}</style>
 </head>
 <body>
 <div id="root"></div>
@@ -39,34 +39,89 @@
 <script type="text/babel" src="AdminSettings.jsx"></script>
 <script type="text/babel">
 const { Logo: AppLogo, Icon: AppIcon, Button: AppButton } = window.FlorDeTangerinaDesignSystem_d2b2d4;
-const NAV = [['overview', 'Visão geral', 'store'], ['orders', 'Pedidos', 'package'], ['production', 'Produção', 'calendar'], ['agenda', 'Agenda', 'calendar'], ['products', 'Produtos', 'shopping-bag'], ['stock', 'Estoque', 'package'], ['ifood', 'Motoboy iFood', 'truck'], ['promos', 'Promoções e cupons', 'star'], ['messages', 'Mensagens', 'mail'], ['envios', 'Envios', 'brand-whatsapp'], ['agent', 'Atendente IA', 'user'], ['payments', 'Pagamentos', 'store']];
-NAV.push(['settings', 'Configurações', 'info']);
+const NAV_ICONS = {
+  dashboard: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+  receipt: '<path d="M5 3v18l2.3-1.4L9.7 21l2.3-1.4 2.3 1.4 2.4-1.4L19 21V3l-2.3 1.4L14.3 3 12 4.4 9.7 3 7.3 4.4Z"/><path d="M9 9h6M9 13h6M9 17h3"/>',
+  clipboard: '<rect x="8" y="2.5" width="8" height="4" rx="1"/><path d="M16 4.5h2a2 2 0 0 1 2 2V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/>',
+  calendar: '<rect x="3" y="4.5" width="18" height="17" rx="2"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/>',
+  truck: '<path d="M3 6.5h11v10H3zM14 10h4l3 3.5v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/>',
+  card: '<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6.5 15h4"/>',
+  tag: '<path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4Z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
+  cake: '<path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8M2 21h20M4 16c1.3 0 1.3-1 2.7-1s1.3 1 2.6 1 1.4-1 2.7-1 1.3 1 2.7 1 1.3-1 2.6-1 1.4 1 2.7 1M7 7.5V11M12 7.5V11M17 7.5V11"/><path d="M7 4.5h.01M12 4.5h.01M17 4.5h.01"/>',
+  archive: '<rect x="2.5" y="3.5" width="19" height="5" rx="1"/><path d="M4.5 8.5V19a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8.5M10 12.5h4"/>',
+  message: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/>',
+  send: '<path d="M21.5 2.5 11 13M21.5 2.5 15 21l-4-8-8-4Z"/>',
+  bot: '<rect x="4" y="8" width="16" height="12" rx="2.5"/><path d="M12 8V4.5M9.5 4.5h5M2 13.5h2M20 13.5h2M9 13v2M15 13v2"/>',
+  sliders: '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
+  more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
+  out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  site: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+};
+function NavIcon({ name, size = 20 }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flex: 'none' }} dangerouslySetInnerHTML={{ __html: NAV_ICONS[name] }} />;
+}
+const NAV_GROUPS = [
+  ['Operação', [['overview', 'Visão geral', 'dashboard'], ['orders', 'Pedidos', 'receipt'], ['production', 'Produção', 'clipboard'], ['agenda', 'Agenda', 'calendar'], ['ifood', 'Motoboy iFood', 'truck']]],
+  ['Vendas', [['payments', 'Pagamentos', 'card'], ['promos', 'Promoções e cupons', 'tag']]],
+  ['Cardápio', [['products', 'Produtos', 'cake'], ['stock', 'Estoque', 'archive']]],
+  ['Atendimento', [['messages', 'Mensagens', 'message'], ['envios', 'Envios', 'send'], ['agent', 'Atendente IA', 'bot']]],
+  ['Sistema', [['settings', 'Configurações', 'sliders']]],
+];
+const NAV = NAV_GROUPS.flatMap(([, items]) => items);
+const TABBAR = ['overview', 'orders', 'production', 'products'];
 function Admin() {
   const [authed, setAuthed] = React.useState(() => (window.FDT_SERVER.server ? !!window.FDT_SERVER.authed : sessionStorage.getItem('fdt-admin-session') === '1'));
   const store = useFdtStore();
   window.FDT_PRODUCTS = store.products;
-  const [tab, setTab] = React.useState('overview');
+  const [tab, setTabRaw] = React.useState('overview');
+  const [more, setMore] = React.useState(false);
+  const setTab = (t) => { setTabRaw(t); setMore(false); window.scrollTo({ top: 0 }); };
   window.adminGo = setTab;
   const open = store.orders.filter((o) => o.status !== 'entregue').length;
   let view = tab === 'overview' ? <AdminOverview store={store} go={setTab} /> : tab === 'products' ? <AdminProducts store={store} /> : tab === 'stock' ? <AdminStock store={store} /> : tab === 'production' ? <AdminProduction store={store} /> : tab === 'settings' ? <AdminSettings store={store} /> : tab === 'ifood' ? <AdminIfood store={store} /> : tab === 'agenda' ? <AdminAgenda store={store} /> : tab === 'envios' ? <AdminEnvios /> : tab === 'agent' ? <AdminAgente /> : tab === 'promos' ? <AdminPromos store={store} /> : tab === 'payments' ? <AdminPayments store={store} /> : tab === 'messages' ? <AdminMessages store={store} /> : <AdminOrders store={store} />;
   if (!authed) return <AdminLogin onOk={() => setAuthed(true)} />;
+  const count = (id) => id === 'orders' && open ? <span className="adm-count">{open}</span> : null;
+  const item = ([id, label, ic]) => (
+    <button key={id} type="button" className={'adm-item' + (tab === id ? ' is-on' : '')} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
+      <NavIcon name={ic} />{label}{count(id)}
+    </button>
+  );
   return (
-    <div className="adm-shell" style={{ minHeight: '100vh', display: 'grid', gridTemplateColumns: 'minmax(200px, 240px) minmax(0, 1fr)', background: 'var(--surface-page)', fontFamily: 'var(--font-sans)', color: 'var(--text-body)' }}>
-      <aside className="adm-side" style={{ background: 'var(--surface-card)', borderRight: '1px solid var(--border-soft)', padding: '24px 14px', display: 'flex', flexDirection: 'column', gap: 6, position: 'sticky', top: 0, height: '100vh', boxSizing: 'border-box' }}>
-        <div className="adm-brand" style={{ padding: '0 10px 18px', display: 'flex', flexDirection: 'column', gap: 4 }}><AppLogo variant="logotipo" height={26} /><span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '.06em' }}>ÁREA DA CONFEITARIA</span></div>
-        {NAV.map(([id, label, ic]) => (
-          <button key={id} onClick={() => setTab(id)} style={{ display: 'flex', alignItems: 'center', gap: 10, height: 44, padding: '0 12px', borderRadius: 12, border: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'var(--font-sans)', fontSize: 15, fontWeight: tab === id ? 800 : 600, background: tab === id ? 'var(--magenta-50)' : 'transparent', color: tab === id ? 'var(--magenta-800)' : 'var(--text-body)', transition: 'background var(--dur-base)' }}>
-            <AppIcon name={ic} size={18} />{label}{id === 'orders' && open ? <span style={{ marginLeft: 'auto', minWidth: 22, height: 22, borderRadius: 999, background: 'var(--magenta-500)', color: '#fff', fontSize: 12, fontWeight: 800, display: 'grid', placeItems: 'center' }}>{open}</span> : null}
-          </button>
-        ))}
-        <div className="adm-foot" style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <AppButton variant="secondary" size="sm" href="../site/index.html">Ver o site</AppButton>
-          <button onClick={() => window.adminLogout()} style={{ border: 'none', background: 'none', color: 'var(--magenta-700)', fontSize: 13, fontWeight: 700, cursor: 'pointer', minHeight: 40, padding: '0 14px' }}>Sair</button>
-          {!window.FDT_SERVER.server ? <button onClick={() => window.FDT_STORE.reset()} style={{ border: 'none', background: 'none', color: 'var(--text-muted)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline', minHeight: 36, padding: '0 8px' }}>Restaurar dados de exemplo</button> : null}
+    <div className="adm-shell">
+      <aside className="adm-side">
+        <div className="adm-brand"><AppLogo variant="logotipo" height={26} /><span>Área da confeitaria</span></div>
+        <nav aria-label="Menu do painel" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          {NAV_GROUPS.map(([g, items]) => (
+            <div key={g} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <span className="adm-group">{g}</span>
+              {items.map(item)}
+            </div>
+          ))}
+        </nav>
+        <div className="adm-foot">
+          <a className="adm-item" href="../site/index.html"><NavIcon name="site" />Ver o site</a>
+          <button type="button" className="adm-item" onClick={() => window.adminLogout()}><NavIcon name="out" />Sair</button>
+          {!window.FDT_SERVER.server ? <button type="button" onClick={() => window.FDT_STORE.reset()} style={{ border: 'none', background: 'none', color: 'var(--text-muted)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline', minHeight: 36, padding: '0 12px', textAlign: 'left' }}>Restaurar dados de exemplo</button> : null}
         </div>
       </aside>
+      <header className="adm-top">
+        <AppLogo variant="logotipo" height={22} />
+        <a href="../site/index.html" className="adm-toplink"><NavIcon name="site" size={18} />Ver site</a>
+      </header>
       <AdminConfirmHost />
-      <main key={tab} className="fdt-page" style={{ padding: '32px clamp(16px, 3vw, 40px) 64px', minWidth: 0 }}>{view}</main>
+      <main key={tab} className="fdt-page adm-main">{view}</main>
+      <nav className="adm-tabbar" aria-label="Atalhos">
+        {TABBAR.map((id) => { const [, label, ic] = NAV.find((n) => n[0] === id); return <button key={id} type="button" className={'adm-tab' + (tab === id && !more ? ' is-on' : '')} onClick={() => setTab(id)}><span style={{ position: 'relative', display: 'inline-flex' }}><NavIcon name={ic} size={22} />{id === 'orders' && open ? <span className="adm-dot">{open}</span> : null}</span>{label}</button>; })}
+        <button type="button" className={'adm-tab' + (more || !TABBAR.includes(tab) ? ' is-on' : '')} onClick={() => setMore(!more)} aria-expanded={more}><NavIcon name="more" size={22} />Mais</button>
+      </nav>
+      {more ? (
+        <div className="adm-sheet-bg" onClick={() => setMore(false)}>
+          <div className="adm-sheet" role="dialog" aria-label="Todas as áreas" onClick={(e) => e.stopPropagation()}>
+            {NAV_GROUPS.map(([g, items]) => <div key={g} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}><span className="adm-group">{g}</span>{items.map(item)}</div>)}
+            <button type="button" className="adm-item" onClick={() => window.adminLogout()}><NavIcon name="out" />Sair</button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
