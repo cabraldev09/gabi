@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    { "source": "/", "destination": "/api/handler" },
+    { "source": "/media/:path*", "destination": "/api/handler" },
+    { "source": "/pedido/:path*", "destination": "/api/handler" },
+    { "source": "/api/:path*", "destination": "/api/handler" }
+  ]
+}

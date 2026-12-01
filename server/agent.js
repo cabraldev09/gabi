@@ -57,6 +57,7 @@ const mask = (p) => '••••' + String(p).slice(-4);
 
 function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.env, client: injected }) {
   const q = (sql) => db.prepare(sql);
+  const iso = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   const siteUrl = (env.PUBLIC_URL || 'http://127.0.0.1:8080').replace(/\/$/, '') + '/ui_kits/site/index.html';
   let anthropic = injected || null;
   const hasKey = !!(injected || env.ANTHROPIC_API_KEY);
@@ -66,7 +67,7 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
   };
 
   // ---------- configuração (editável no admin) ----------
-  const getConfig = () => ({ ...DEFAULT_CONFIG, ...(orders.getState('agent', {}) || {}) });
+  const getConfig = async () => ({ ...DEFAULT_CONFIG, ...((await orders.getState('agent', {})) || {}) });
   function validateConfig(c) {
     const out = { ...DEFAULT_CONFIG };
     out.enabled = c.enabled === true;
@@ -81,17 +82,17 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
     out.greeting = String(c.greeting || '').slice(0, 400);
     return out;
   }
-  function saveConfig(c, author) {
+  async function saveConfig(c, author) {
     const cfg = validateConfig(c);
-    orders.putState('agent', cfg);
-    q('INSERT INTO agent_config_history(config, author) VALUES (?,?)').run(JSON.stringify(cfg), author || null);
+    await orders.putState('agent', cfg);
+    await q('INSERT INTO agent_config_history(config, author, created_at) VALUES (?,?,?)').run(JSON.stringify(cfg), author || null, iso());
     return cfg;
   }
 
   // ---------- prompt ----------
-  function systemPrompt(cfg, conv) {
-    const examples = q('SELECT question, answer FROM agent_examples WHERE active = 1 ORDER BY id DESC LIMIT 20').all().reverse();
-    const shop = orders.getState('shop', {});
+  async function systemPrompt(cfg, conv) {
+    const examples = (await q('SELECT question, answer FROM agent_examples WHERE active = 1 ORDER BY id DESC LIMIT 20').all()).reverse();
+    const shop = await orders.getState('shop', {});
     return [
       `Seu nome é ${cfg.name}.`, cfg.instructions, FIXED_RULES,
       cfg.knowledge ? `Conhecimento da confeitaria (use quando a pergunta couber aqui):\n${cfg.knowledge}` : '',
@@ -104,8 +105,8 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
   async function runTool(name, input, ctx) {
     switch (name) {
       case 'consultar_cardapio': {
-        const stock = { recipes: orders.getState('recipes', {}), ingredients: orders.getState('ingredients', []) };
-        const list = orders.getState('products', []).filter((p) => p.active !== false && (!input.categoria || p.cat === input.categoria)).map((p) => {
+        const stock = { recipes: await orders.getState('recipes', {}), ingredients: await orders.getState('ingredients', []) };
+        const list = (await orders.getState('products', [])).filter((p) => p.active !== false && (!input.categoria || p.cat === input.categoria)).map((p) => {
           const cap = catalog.capacity(p.id, stock);
           return { nome: p.name, categoria: p.cat, descricao: p.description, tamanhos: (p.sizes || []).map((s) => `${s.label}: R$ ${Number(s.price).toFixed(2).replace('.', ',')}${s.serves ? ' (' + s.serves + ')' : ''}`), sabores: p.flavors || [], prazo_minimo_dias: catalog.leadOf(p.cat), esgotado: !!p.soldOut || (cap.linked && cap.max === 0) };
         });
@@ -113,7 +114,7 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
       }
       case 'verificar_data': {
         const d = String(input.data || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || new Date(d + 'T00:00:00Z').toISOString().slice(0, 10) !== d) return { erro: 'Data inválida. Use AAAA-MM-DD.' };
-        const today = catalog.todayISO(); const agenda = orders.getAgenda(); const st = catalog.dayState(agenda, d, orders.takenByDate(d)[d] || 0);
+        const today = catalog.todayISO(); const agenda = await orders.getAgenda(); const taken = await orders.takenByDate(d); const st = catalog.dayState(agenda, d, taken[d] || 0);
         const lead = catalog.leadOf(input.categoria); const earliest = catalog.addDays(today, lead);
         return { data: d, dia: catalog.dayLabel(d), atendemos: st.open, tem_vaga: st.open && !st.full, aviso: st.note || undefined, dentro_do_prazo: d >= earliest, primeira_data_possivel: earliest, prazo_dias: lead };
       }
@@ -124,9 +125,9 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
       }
       case 'consultar_pedido': {
         const code = String(input.codigo || '').toUpperCase().trim();
-        const r = q('SELECT o.code, o.status, o.date_label, o.mode, o.total_cents, u.phone FROM orders o JOIN customers u ON u.id = o.customer_id WHERE o.code = ?').get(code);
+        const r = await q('SELECT o.code, o.status, o.date_label, o.mode, o.total_cents, u.phone FROM orders o JOIN customers u ON u.id = o.customer_id WHERE o.code = ?').get(code);
         if (!r || r.phone !== ctx.phone) return { erro: 'Não encontrei um pedido com esse código neste número de WhatsApp.' };   // mesma resposta para "não existe" e "é de outra pessoa"
-        const d = q('SELECT status FROM deliveries WHERE order_code = ?').get(code);
+        const d = await q('SELECT status FROM deliveries WHERE order_code = ?').get(code);
         return { codigo: r.code, situacao: STATUS_PT[r.status] || r.status, dia: r.date_label, modo: r.mode, total: 'R$ ' + (r.total_cents / 100).toFixed(2).replace('.', ','), entrega_ifood: d ? d.status : undefined };
       }
       case 'transferir_para_humana': ctx.handoff = String(input.motivo || 'Pedido da cliente').slice(0, 300); return { ok: true, aviso: 'A equipe foi avisada. Diga à cliente que alguém da equipe responde em breve, no horário de atendimento.' };
@@ -139,7 +140,7 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
     const messages = history.map((m) => ({ role: m.role === 'customer' ? 'user' : 'assistant', content: m.body }));
     while (messages.length && messages[0].role !== 'user') messages.shift();   // a API exige começar pela cliente (o recorte das últimas 20 pode cortar no meio)
     if (!messages.length) return { handoff: 'Conversa sem mensagem da cliente.', tools: [], usage: { in: 0, out: 0, cache: 0 } };
-    const system = [{ type: 'text', text: systemPrompt(cfg, ctx.conv), cache_control: { type: 'ephemeral' } }];
+    const system = [{ type: 'text', text: await systemPrompt(cfg, ctx.conv), cache_control: { type: 'ephemeral' } }];
     const used = []; let usage = { in: 0, out: 0, cache: 0 };
     for (let turn = 0; turn < 5; turn++) {
       const resp = await getAnthropic().beta.messages.create({
@@ -170,57 +171,58 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
 
   // ---------- conversas ----------
   const nowIso = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
-  function convOf(phone, name) {
-    let c = q('SELECT * FROM conversations WHERE phone = ?').get(phone);
-    if (!c) { q('INSERT INTO conversations(phone, name) VALUES (?,?)').run(phone, name || null); c = q('SELECT * FROM conversations WHERE phone = ?').get(phone); }
+  async function convOf(phone, name) {
+    let c = await q('SELECT * FROM conversations WHERE phone = ?').get(phone);
+    if (!c) { await q('INSERT INTO conversations(phone, name, last_at, created_at) VALUES (?,?,?,?)').run(phone, name || null, nowIso(), nowIso()); c = await q('SELECT * FROM conversations WHERE phone = ?').get(phone); }
     return c;
   }
-  const addMsg = (convId, role, body, extra = {}) => Number(q('INSERT INTO chat_messages(conversation_id, role, body, provider_message_id, tools) VALUES (?,?,?,?,?)').run(convId, role, String(body).slice(0, 4000), extra.id || null, extra.tools ? JSON.stringify(extra.tools) : null).lastInsertRowid);
+  const addMsg = async (convId, role, body, extra = {}) => Number((await q('INSERT INTO chat_messages(conversation_id, role, body, provider_message_id, tools, created_at) VALUES (?,?,?,?,?,?)').run(convId, role, String(body).slice(0, 4000), extra.id || null, extra.tools ? JSON.stringify(extra.tools) : null, nowIso())).lastInsertRowid);
   const touch = (convId, unreadInc) => q('UPDATE conversations SET last_at=?, unread=unread+? WHERE id=?').run(nowIso(), unreadInc, convId);
 
   async function sendText(phone, body) { return whatsapp.send({ to: phone, body, templateName: null, templateParams: [] }); }   // texto livre: vale dentro de 24 h da última mensagem da cliente
-  async function reply(phone, text, { system } = {}) { const c = convOf(phone); try { await sendText(phone, text); addMsg(c.id, system ? 'system' : 'ai', text); touch(c.id, 0); } catch (e) { addMsg(c.id, 'system', 'Falha ao enviar: ' + e.message); } }
+  async function reply(phone, text, { system } = {}) { const c = await convOf(phone); try { await sendText(phone, text); await addMsg(c.id, system ? 'system' : 'ai', text); await touch(c.id, 0); } catch (e) { await addMsg(c.id, 'system', 'Falha ao enviar: ' + e.message); } }
 
   const locks = new Map();
   const serial = (key, fn) => { const prev = locks.get(key) || Promise.resolve(); const next = prev.catch(() => {}).then(fn); locks.set(key, next); next.finally(() => { if (locks.get(key) === next) locks.delete(key); }); return next; };
 
-  function handoff(c, motivo) { q("UPDATE conversations SET mode='human', handoff_reason=?, unread=unread+1 WHERE id=?").run(motivo, c.id); }
-  const repliesToday = () => q("SELECT COUNT(*) n FROM chat_messages WHERE role='ai' AND created_at >= ?").get(new Date().toISOString().slice(0, 10)).n;
+  const handoff = (c, motivo) => q("UPDATE conversations SET mode='human', handoff_reason=?, unread=unread+1 WHERE id=?").run(motivo, c.id);
+  const repliesToday = async () => (await q("SELECT COUNT(*) n FROM chat_messages WHERE role='ai' AND created_at >= ?").get(new Date().toISOString().slice(0, 10))).n;
 
-  const repliesLastHour = () => q("SELECT COUNT(*) n FROM chat_messages WHERE role='ai' AND created_at >= ?").get(new Date(Date.now() - 3600e3).toISOString().replace(/\.\d+Z$/, 'Z')).n;
+  const repliesLastHour = async () => (await q("SELECT COUNT(*) n FROM chat_messages WHERE role='ai' AND created_at >= ?").get(new Date(Date.now() - 3600e3).toISOString().replace(/\.\d+Z$/, 'Z'))).n;
   async function handleInbound({ from, text, id }) {
     if (!from || !String(text || '').trim()) return;
     return serial(from, async () => {
-      const cfg = getConfig(); const c = convOf(from);
-      if (id && q('SELECT 1 FROM chat_messages WHERE provider_message_id = ?').get(id)) return;      // o WhatsApp reenvia: não responde duas vezes
-      addMsg(c.id, 'customer', String(text).slice(0, 1000), { id }); touch(c.id, 1);
-      const cur = q('SELECT * FROM conversations WHERE id = ?').get(c.id);
+      const cfg = await getConfig(); const c = await convOf(from);
+      if (id && (await q('SELECT 1 FROM chat_messages WHERE provider_message_id = ?').get(id))) return;      // o WhatsApp reenvia: não responde duas vezes
+      await addMsg(c.id, 'customer', String(text).slice(0, 1000), { id }); await touch(c.id, 1);
+      const cur = await q('SELECT * FROM conversations WHERE id = ?').get(c.id);
       if (cur.mode !== 'ai' || !cfg.enabled) return;                                                  // com pessoa ou IA desligada: só registra
       const lower = String(text).toLowerCase();
-      const aiCount = q("SELECT COUNT(*) n FROM chat_messages WHERE conversation_id=? AND role='ai'").get(c.id).n;
+      const aiCount = (await q("SELECT COUNT(*) n FROM chat_messages WHERE conversation_id=? AND role='ai'").get(c.id)).n;
       let out;
       if (!hasKey) out = { handoff: 'IA sem chave (ANTHROPIC_API_KEY).' };
       else if (cfg.handoffWords.some((w) => lower.includes(w))) out = { handoff: 'A cliente pediu para falar com uma pessoa ou citou: ' + cfg.handoffWords.find((w) => lower.includes(w)) };
       else if (aiCount >= cfg.maxAiReplies) out = { handoff: 'Limite de respostas da IA nesta conversa.' };
-      else if (cfg.dailyLimit && repliesToday() >= cfg.dailyLimit) out = { handoff: 'Limite diário de respostas da IA atingido.' };
-      else if (repliesLastHour() >= (Number(process.env.AI_HOURLY_CAP) || 60)) out = { handoff: 'Limite por hora de respostas da IA atingido.' };   // teto global de custo, mesmo com muitos números diferentes
+      else if (cfg.dailyLimit && (await repliesToday()) >= cfg.dailyLimit) out = { handoff: 'Limite diário de respostas da IA atingido.' };
+      else if ((await repliesLastHour()) >= (Number(process.env.AI_HOURLY_CAP) || 60)) out = { handoff: 'Limite por hora de respostas da IA atingido.' };   // teto global de custo, mesmo com muitos números diferentes
       else {
-        try { out = await think(cfg, q('SELECT role, body FROM chat_messages WHERE conversation_id=? AND role IN (\'customer\',\'ai\',\'human\') ORDER BY id DESC LIMIT 20').all(c.id).reverse().map((m) => ({ ...m, role: m.role === 'customer' ? 'customer' : 'ai' })), { conv: cur, phone: from }); }
+        const hist = (await q('SELECT role, body FROM chat_messages WHERE conversation_id=? AND role IN (\'customer\',\'ai\',\'human\') ORDER BY id DESC LIMIT 20').all(c.id)).reverse().map((m) => ({ ...m, role: m.role === 'customer' ? 'customer' : 'ai' }));
+        try { out = await think(cfg, hist, { conv: cur, phone: from }); }
         catch (e) { console.error('agente:', e.message); out = { handoff: 'Erro ao consultar a IA: ' + String(e.message).slice(0, 120) }; }
       }
       if (out.handoff) {
-        handoff(c, out.handoff);
+        await handoff(c, out.handoff);
         const msg = out.text || 'Vou passar sua conversa para a equipe da Flor de Tangerina. Alguém responde assim que possível, no horário de atendimento.';
-        try { await sendText(from, msg); addMsg(c.id, out.text ? 'ai' : 'system', msg, { tools: out.tools && { calls: out.tools, usage: out.usage } }); } catch (e) { addMsg(c.id, 'system', 'Falha ao enviar: ' + e.message); }
+        try { await sendText(from, msg); await addMsg(c.id, out.text ? 'ai' : 'system', msg, { tools: out.tools && { calls: out.tools, usage: out.usage } }); } catch (e) { await addMsg(c.id, 'system', 'Falha ao enviar: ' + e.message); }
         return;
       }
-      await sendText(from, out.text); addMsg(c.id, 'ai', out.text, { tools: { calls: out.tools, usage: out.usage } }); touch(c.id, 0);
+      await sendText(from, out.text); await addMsg(c.id, 'ai', out.text, { tools: { calls: out.tools, usage: out.usage } }); await touch(c.id, 0);
     });
   }
 
   // simulação do admin: nada é enviado nem gravado como conversa real
   async function test(messages) {
-    const cfg = getConfig(); if (!hasKey) throw httpError(400, 'Defina ANTHROPIC_API_KEY no servidor para testar a IA.');
+    const cfg = await getConfig(); if (!hasKey) throw httpError(400, 'Defina ANTHROPIC_API_KEY no servidor para testar a IA.');
     const hist = (messages || []).slice(-12).map((m) => ({ role: m.role === 'customer' ? 'customer' : 'ai', body: String(m.text || '').slice(0, 1000) })).filter((m) => m.body);
     if (!hist.length || hist[hist.length - 1].role !== 'customer') throw httpError(400, 'Escreva uma mensagem da cliente para testar.');
     const out = await think(cfg, hist, { conv: null, phone: String(messages.phone || 'teste') });
@@ -230,38 +232,41 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
   // ---------- rotas do admin ----------
   async function adminRoute(req, res, url, { readBody, parseJson, send, user }) {
     const p = url.pathname, M = req.method; let m;
-    if (M === 'GET' && p === '/api/admin/agent') return send(res, 200, { config: getConfig(), defaults: DEFAULT_CONFIG, models: MODELS, mode: hasKey ? 'claude' : 'sem-chave', whatsapp: whatsapp.name, repliesToday: repliesToday(), examples: q('SELECT id, question, answer, active, created_at FROM agent_examples ORDER BY id DESC LIMIT 100').all(), fixedRules: FIXED_RULES, tools: TOOLS.map((t) => ({ name: t.name, description: t.description })) });
+    if (M === 'GET' && p === '/api/admin/agent') return send(res, 200, { config: await getConfig(), defaults: DEFAULT_CONFIG, models: MODELS, mode: hasKey ? 'claude' : 'sem-chave', whatsapp: whatsapp.name, repliesToday: await repliesToday(), examples: await q('SELECT id, question, answer, active, created_at FROM agent_examples ORDER BY id DESC LIMIT 100').all(), fixedRules: FIXED_RULES, tools: TOOLS.map((t) => ({ name: t.name, description: t.description })) });
     // só no modo simulado do WhatsApp: injeta uma mensagem recebida para demonstrar a conversa de ponta a ponta
     if (M === 'POST' && p === '/api/admin/agent/simulate') {
       if (whatsapp.name !== 'mock') throw httpError(403, 'Disponível apenas com o WhatsApp simulado.');
       const b = parseJson(await readBody(req, 5e3)); const from = orders.normPhone(b.from).digits; if (!orders.normPhone(from).valid) throw httpError(400, 'Telefone inválido.');
       await handleInbound({ from, text: String(b.text || '').slice(0, 1000), id: 'sim.' + Date.now() + '.' + Math.random().toString(36).slice(2, 7) }); return send(res, 200, { ok: true });
     }
-    if (M === 'PUT' && p === '/api/admin/agent/config') { const b = parseJson(await readBody(req, 60e3)); return send(res, 200, { config: saveConfig(b.config || {}, user.username) }); }
-    if (M === 'GET' && p === '/api/admin/agent/history') return send(res, 200, { items: q('SELECT id, author, created_at, config FROM agent_config_history ORDER BY id DESC LIMIT 30').all().map((r) => ({ ...r, config: JSON.parse(r.config) })) });
-    if (M === 'POST' && p === '/api/admin/agent/restore') { const b = parseJson(await readBody(req, 2e3)); const r = q('SELECT config FROM agent_config_history WHERE id = ?').get(Number(b.id)); if (!r) throw httpError(404, 'Versão não encontrada.'); return send(res, 200, { config: saveConfig(JSON.parse(r.config), user.username) }); }
+    if (M === 'PUT' && p === '/api/admin/agent/config') { const b = parseJson(await readBody(req, 60e3)); return send(res, 200, { config: await saveConfig(b.config || {}, user.username) }); }
+    if (M === 'GET' && p === '/api/admin/agent/history') return send(res, 200, { items: (await q('SELECT id, author, created_at, config FROM agent_config_history ORDER BY id DESC LIMIT 30').all()).map((r) => ({ ...r, config: JSON.parse(r.config) })) });
+    if (M === 'POST' && p === '/api/admin/agent/restore') { const b = parseJson(await readBody(req, 2e3)); const r = await q('SELECT config FROM agent_config_history WHERE id = ?').get(Number(b.id)); if (!r) throw httpError(404, 'Versão não encontrada.'); return send(res, 200, { config: await saveConfig(JSON.parse(r.config), user.username) }); }
     if (M === 'POST' && p === '/api/admin/agent/test') { const b = parseJson(await readBody(req, 30e3)); const arr = b.messages || []; arr.phone = b.phone; return send(res, 200, await test(arr)); }
-    if (M === 'GET' && p === '/api/admin/agent/conversations') return send(res, 200, { items: q('SELECT c.*, (SELECT body FROM chat_messages WHERE conversation_id = c.id ORDER BY id DESC LIMIT 1) AS last_body FROM conversations c ORDER BY c.last_at DESC LIMIT 100').all().map((c) => ({ ...c, phone: c.phone })) });
-    if (M === 'GET' && (m = p.match(/^\/api\/admin\/agent\/conversations\/(\d+)$/))) { q('UPDATE conversations SET unread=0 WHERE id=?').run(m[1]); const c = q('SELECT * FROM conversations WHERE id=?').get(m[1]); if (!c) throw httpError(404, 'Conversa não encontrada.'); return send(res, 200, { conversation: c, messages: q('SELECT id, role, body, tools, verdict, correction, created_at FROM chat_messages WHERE conversation_id=? ORDER BY id').all(m[1]).map((r) => ({ ...r, tools: r.tools ? JSON.parse(r.tools) : null })) }); }
+    if (M === 'GET' && p === '/api/admin/agent/conversations') return send(res, 200, { items: (await q('SELECT c.*, (SELECT body FROM chat_messages WHERE conversation_id = c.id ORDER BY id DESC LIMIT 1) AS last_body FROM conversations c ORDER BY c.last_at DESC LIMIT 100').all()).map((c) => ({ ...c, phone: c.phone })) });
+    if (M === 'GET' && (m = p.match(/^\/api\/admin\/agent\/conversations\/(\d+)$/))) {
+      await q('UPDATE conversations SET unread=0 WHERE id=?').run(m[1]); const c = await q('SELECT * FROM conversations WHERE id=?').get(m[1]); if (!c) throw httpError(404, 'Conversa não encontrada.');
+      return send(res, 200, { conversation: c, messages: (await q('SELECT id, role, body, tools, verdict, correction, created_at FROM chat_messages WHERE conversation_id=? ORDER BY id').all(m[1])).map((r) => ({ ...r, tools: r.tools ? JSON.parse(r.tools) : null })) });
+    }
     if (M === 'POST' && (m = p.match(/^\/api\/admin\/agent\/conversations\/(\d+)\/(reply|mode)$/))) {
-      const c = q('SELECT * FROM conversations WHERE id=?').get(m[1]); if (!c) throw httpError(404, 'Conversa não encontrada.'); const b = parseJson(await readBody(req, 10e3));
-      if (m[2] === 'mode') { if (!['ai', 'human', 'closed'].includes(b.mode)) throw httpError(400, 'Modo inválido.'); q('UPDATE conversations SET mode=?, handoff_reason=CASE WHEN ?=\'ai\' THEN NULL ELSE handoff_reason END WHERE id=?').run(b.mode, b.mode, c.id); return send(res, 200, { ok: true }); }
+      const c = await q('SELECT * FROM conversations WHERE id=?').get(m[1]); if (!c) throw httpError(404, 'Conversa não encontrada.'); const b = parseJson(await readBody(req, 10e3));
+      if (m[2] === 'mode') { if (!['ai', 'human', 'closed'].includes(b.mode)) throw httpError(400, 'Modo inválido.'); await q('UPDATE conversations SET mode=?, handoff_reason=CASE WHEN ?=\'ai\' THEN NULL ELSE handoff_reason END WHERE id=?').run(b.mode, b.mode, c.id); return send(res, 200, { ok: true }); }
       const text = String(b.text || '').trim().slice(0, 1500); if (!text) throw httpError(400, 'Escreva a mensagem.');
       try { await sendText(c.phone, text); } catch (e) { throw httpError(502, 'Não foi possível enviar: ' + e.message); }
-      addMsg(c.id, 'human', text); q("UPDATE conversations SET mode='human', last_at=? WHERE id=?").run(nowIso(), c.id); return send(res, 200, { ok: true });
+      await addMsg(c.id, 'human', text); await q("UPDATE conversations SET mode='human', last_at=? WHERE id=?").run(nowIso(), c.id); return send(res, 200, { ok: true });
     }
     // a equipe avalia a resposta da IA; a correção vira exemplo aprovado que entra nas instruções
     if (M === 'POST' && (m = p.match(/^\/api\/admin\/agent\/messages\/(\d+)\/verdict$/))) {
-      const b = parseJson(await readBody(req, 10e3)); const msg = q('SELECT * FROM chat_messages WHERE id=? AND role=\'ai\'').get(m[1]); if (!msg) throw httpError(404, 'Mensagem não encontrada.');
+      const b = parseJson(await readBody(req, 10e3)); const msg = await q('SELECT * FROM chat_messages WHERE id=? AND role=\'ai\'').get(m[1]); if (!msg) throw httpError(404, 'Mensagem não encontrada.');
       if (!['good', 'bad'].includes(b.verdict)) throw httpError(400, 'Avaliação inválida.');
       const fix = String(b.correction || '').trim().slice(0, 1500);
-      q('UPDATE chat_messages SET verdict=?, correction=? WHERE id=?').run(b.verdict, fix || null, msg.id);
-      const question = q("SELECT body FROM chat_messages WHERE conversation_id=? AND role='customer' AND id < ? ORDER BY id DESC LIMIT 1").get(msg.conversation_id, msg.id);
-      if (question && (fix || b.verdict === 'good')) q('INSERT INTO agent_examples(question, answer, source_message_id) VALUES (?,?,?)').run(question.body.slice(0, 600), fix || msg.body, msg.id);
+      await q('UPDATE chat_messages SET verdict=?, correction=? WHERE id=?').run(b.verdict, fix || null, msg.id);
+      const question = await q("SELECT body FROM chat_messages WHERE conversation_id=? AND role='customer' AND id < ? ORDER BY id DESC LIMIT 1").get(msg.conversation_id, msg.id);
+      if (question && (fix || b.verdict === 'good')) await q('INSERT INTO agent_examples(question, answer, source_message_id, created_at) VALUES (?,?,?,?)').run(question.body.slice(0, 600), fix || msg.body, msg.id, nowIso());
       return send(res, 200, { ok: true });
     }
-    if (M === 'POST' && p === '/api/admin/agent/examples') { const b = parseJson(await readBody(req, 10e3)); const qs = String(b.question || '').trim().slice(0, 600), an = String(b.answer || '').trim().slice(0, 1500); if (!qs || !an) throw httpError(400, 'Preencha pergunta e resposta.'); q('INSERT INTO agent_examples(question, answer) VALUES (?,?)').run(qs, an); return send(res, 201, { ok: true }); }
-    if ((M === 'DELETE' || M === 'PATCH') && (m = p.match(/^\/api\/admin\/agent\/examples\/(\d+)$/))) { if (M === 'DELETE') q('DELETE FROM agent_examples WHERE id=?').run(m[1]); else { const b = parseJson(await readBody(req, 2e3)); q('UPDATE agent_examples SET active=? WHERE id=?').run(b.active ? 1 : 0, m[1]); } return send(res, 200, { ok: true }); }
+    if (M === 'POST' && p === '/api/admin/agent/examples') { const b = parseJson(await readBody(req, 10e3)); const qs = String(b.question || '').trim().slice(0, 600), an = String(b.answer || '').trim().slice(0, 1500); if (!qs || !an) throw httpError(400, 'Preencha pergunta e resposta.'); await q('INSERT INTO agent_examples(question, answer, created_at) VALUES (?,?,?)').run(qs, an, nowIso()); return send(res, 201, { ok: true }); }
+    if ((M === 'DELETE' || M === 'PATCH') && (m = p.match(/^\/api\/admin\/agent\/examples\/(\d+)$/))) { if (M === 'DELETE') await q('DELETE FROM agent_examples WHERE id=?').run(m[1]); else { const b = parseJson(await readBody(req, 2e3)); await q('UPDATE agent_examples SET active=? WHERE id=?').run(b.active ? 1 : 0, m[1]); } return send(res, 200, { ok: true }); }
     throw httpError(404, 'Rota não encontrada.');
   }
 

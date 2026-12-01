@@ -45,14 +45,23 @@ function setCookie(res, req, name, value, { maxAge, clear } = {}) {
 }
 
 // Limite por chave (ip, ip+usuário...): até `max` ocorrências a cada `windowMs`.
-function rateLimiter() {
-  const hits = new Map();
-  const sweep = setInterval(() => { const now = Date.now(); for (const [k, v] of hits) if (v.reset < now) hits.delete(k); }, 60e3); sweep.unref();
+// Gravado no banco (tabela rate_hits), não em memória: em serverless (Vercel) cada chamada pode cair numa
+// instância diferente, então um limitador só em memória não protegeria nada.
+function rateLimiter(db) {
+  const q = (sql) => db.prepare(sql);
   return {
-    hit(key, max, windowMs) { const now = Date.now(); if (hits.size > 50000) { for (const [k, x] of hits) if (x.reset < now) hits.delete(k); while (hits.size > 50000) hits.delete(hits.keys().next().value); }   // teto de memória
-      let v = hits.get(key); if (!v || v.reset < now) { v = { n: 0, reset: now + windowMs }; hits.set(key, v); } v.n++; return v.n <= max; },
-    count(key) { const v = hits.get(key); return v && v.reset > Date.now() ? v.n : 0; },
-    clear(key) { hits.delete(key); },
+    async hit(key, max, windowMs) {
+      const now = Date.now(), reset = now + windowMs;
+      if (Math.random() < 0.01) q('DELETE FROM rate_hits WHERE reset < ?').run(now).catch(() => {});   // limpeza ocasional, sem travar a resposta
+      const r = await q(`INSERT INTO rate_hits(key, n, reset) VALUES (?, 1, ?)
+        ON CONFLICT (key) DO UPDATE SET
+          n = CASE WHEN rate_hits.reset < ? THEN 1 ELSE rate_hits.n + 1 END,
+          reset = CASE WHEN rate_hits.reset < ? THEN ? ELSE rate_hits.reset END
+        RETURNING n`).get(key, reset, now, now, reset);
+      return r.n <= max;
+    },
+    async count(key) { const r = await q('SELECT n, reset FROM rate_hits WHERE key = ?').get(key); return r && Number(r.reset) > Date.now() ? r.n : 0; },
+    async clear(key) { await q('DELETE FROM rate_hits WHERE key = ?').run(key); },
   };
 }
 

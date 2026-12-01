@@ -29,48 +29,48 @@ function create(db, limiter, env = process.env) {
   const q = (sql) => db.prepare(sql);
 
   // Cria o primeiro admin. Produção exige ADMIN_USER + ADMIN_PASSWORD; em desenvolvimento usa uma senha padrão e obriga a trocar.
-  function ensureAdmin() {
-    if (q('SELECT COUNT(*) n FROM admin_users').get().n) return { created: false };
+  async function ensureAdmin() {
+    if ((await q('SELECT COUNT(*) n FROM admin_users').get()).n > 0) return { created: false };
     if (env.ADMIN_USER && env.ADMIN_PASSWORD) {
       const bad = passwordProblem(env.ADMIN_PASSWORD, env.ADMIN_USER); if (bad) throw new Error('ADMIN_PASSWORD recusada: ' + bad);
-      q('INSERT INTO admin_users(username, password_hash, must_change) VALUES (?,?,0)').run(env.ADMIN_USER, hashPassword(env.ADMIN_PASSWORD));
+      await q('INSERT INTO admin_users(username, password_hash, must_change) VALUES (?,?,0)').run(env.ADMIN_USER, hashPassword(env.ADMIN_PASSWORD));
       return { created: true, dev: false };
     }
     if (PROD) throw new Error('Defina ADMIN_USER e ADMIN_PASSWORD (mín. 10 caracteres) antes de iniciar em produção.');
-    q('INSERT INTO admin_users(username, password_hash, must_change) VALUES (?,?,1)').run('flor', hashPassword('tangerina'));
+    await q('INSERT INTO admin_users(username, password_hash, must_change) VALUES (?,?,1)').run('flor', hashPassword('tangerina'));
     return { created: true, dev: true };
   }
 
-  function login(username, password, ip) {
+  async function login(username, password, ip) {
     username = String(username || '').slice(0, 80); password = String(password || '').slice(0, 200);
     // Limite só por IP (e atraso progressivo na rota): travar por usuário deixaria qualquer um bloquear a dona da loja digitando senha errada.
     const kIp = 'login:ip:' + ip;
-    if (limiter.count(kIp) >= 10) throw httpError(429, 'Muitas tentativas. Espere alguns minutos.');
-    const u = q('SELECT * FROM admin_users WHERE username = ? COLLATE NOCASE').get(username);
+    if ((await limiter.count(kIp)) >= 10) throw httpError(429, 'Muitas tentativas. Espere alguns minutos.');
+    const u = await q('SELECT * FROM admin_users WHERE lower(username) = lower(?)').get(username);
     const ok = verifyPassword(password, u ? u.password_hash : DUMMY) && !!u;
-    if (!ok) { limiter.hit(kIp, 1e9, 10 * 60e3); throw httpError(401, 'Usuário ou senha incorretos.'); }
-    limiter.clear(kIp);
+    if (!ok) { await limiter.hit(kIp, 1e9, 10 * 60e3); throw httpError(401, 'Usuário ou senha incorretos.'); }
+    await limiter.clear(kIp);
     const t = token(32);
-    q('INSERT INTO sessions(token_hash, user_id, expires_at) VALUES (?,?,?)').run(sha256(t), u.id, Date.now() + SESSION_MS);
+    await q('INSERT INTO sessions(token_hash, user_id, expires_at) VALUES (?,?,?)').run(sha256(t), u.id, Date.now() + SESSION_MS);
     return { token: t, user: { id: u.id, username: u.username }, mustChange: !!u.must_change, maxAge: SESSION_MS };
   }
 
-  function userFromToken(t) {
+  async function userFromToken(t) {
     if (!t) return null;
-    const s = q('SELECT s.user_id, s.expires_at, u.username, u.must_change FROM sessions s JOIN admin_users u ON u.id = s.user_id WHERE s.token_hash = ?').get(sha256(t));
-    if (!s || s.expires_at < Date.now()) return null;
+    const s = await q('SELECT s.user_id, s.expires_at, u.username, u.must_change FROM sessions s JOIN admin_users u ON u.id = s.user_id WHERE s.token_hash = ?').get(sha256(t));
+    if (!s || Number(s.expires_at) < Date.now()) return null;
     return { id: s.user_id, username: s.username, mustChange: !!s.must_change };
   }
-  const logout = (t) => { if (t) q('DELETE FROM sessions WHERE token_hash = ?').run(sha256(t)); };
+  const logout = async (t) => { if (t) await q('DELETE FROM sessions WHERE token_hash = ?').run(sha256(t)); };
 
   // Trocar a senha encerra todas as outras sessões desse usuário.
-  function changePassword(userId, current, next, keepToken) {
-    const u = q('SELECT * FROM admin_users WHERE id = ?').get(userId);
+  async function changePassword(userId, current, next, keepToken) {
+    const u = await q('SELECT * FROM admin_users WHERE id = ?').get(userId);
     if (!u || !verifyPassword(String(current || ''), u.password_hash)) throw httpError(403, 'Senha atual incorreta.');
     const bad = passwordProblem(next, u.username); if (bad) throw httpError(400, bad);
     if (verifyPassword(next, u.password_hash)) throw httpError(400, 'A nova senha precisa ser diferente da atual.');
-    q('UPDATE admin_users SET password_hash = ?, must_change = 0 WHERE id = ?').run(hashPassword(next), userId);
-    q('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?').run(userId, keepToken ? sha256(keepToken) : '');
+    await q('UPDATE admin_users SET password_hash = ?, must_change = 0 WHERE id = ?').run(hashPassword(next), userId);
+    await q('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?').run(userId, keepToken ? sha256(keepToken) : '');
   }
 
   const sweep = () => q('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());

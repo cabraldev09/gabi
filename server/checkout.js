@@ -9,14 +9,14 @@ const validDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(s + 'T00:00:00
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 
 function create({ db, orders, quote, simulated, now = () => Date.now() }) {
-  function nextCode() {
-    const maxRow = db.prepare("SELECT MAX(CAST(SUBSTR(code, 4) AS INTEGER)) m FROM orders").get().m || 1000;
-    const seq = Math.max(Number(orders.getState('seq', 0)) || 0, maxRow + 1);
-    orders.putState('seq', seq + 1);
+  async function nextCode() {
+    const maxRow = await db.prepare("SELECT MAX(CAST(SUBSTRING(code FROM 4) AS INTEGER)) m FROM orders").get();
+    const seq = Math.max(Number(await orders.getState('seq', 0)) || 0, (maxRow.m || 1000) + 1);
+    await orders.putState('seq', seq + 1);
     return 'FT-' + seq;
   }
 
-  function createOrder(b) {
+  async function createOrder(b) {
     b = b || {};
     const c = b.customer || {};
     const name = clean(c.name, 80), email = String(c.email || '').trim().toLowerCase().slice(0, 254), cpf = String(c.cpf || '').replace(/\D/g, '');
@@ -28,8 +28,8 @@ function create({ db, orders, quote, simulated, now = () => Date.now() }) {
     if (!mode) throw httpError(400, 'Escolha entrega ou retirada.');
     const pay = b.pay === 'Cartão de crédito' ? 'Cartão de crédito' : 'Pix';
 
-    return db.tx(() => {
-      const state = { products: orders.getState('products', []), recipes: orders.getState('recipes', {}), ingredients: orders.getState('ingredients', []), stockAuto: orders.getState('stockAuto', true) };
+    return db.tx(async () => {
+      const state = { products: await orders.getState('products', []), recipes: await orders.getState('recipes', {}), ingredients: await orders.getState('ingredients', []), stockAuto: await orders.getState('stockAuto', true) };
       const items = priceItems(b.items, state);
 
       // data: precisa estar aberta, com vaga e respeitar o prazo de produção do item mais demorado
@@ -39,12 +39,13 @@ function create({ db, orders, quote, simulated, now = () => Date.now() }) {
       const lead = Math.max(...items.map((i) => i.lead));
       if (date < addDays(today, lead)) throw httpError(409, `Esse dia não dá tempo: precisamos de ${lead} dias de antecedência.`, { code: 'DATE' });
       if (date > addDays(today, 120)) throw httpError(400, 'Data distante demais.');
-      const agenda = orders.getAgenda();
-      const taken = orders.takenByDate(date)[date] || 0;
+      const agenda = await orders.getAgenda();
+      const takenMap = await orders.takenByDate(date);
+      const taken = takenMap[date] || 0;
       const ds = dayState(agenda, date, taken);
       if (!ds.open) throw httpError(409, ds.note ? `Não atendemos neste dia (${ds.note}).` : 'Não atendemos neste dia.', { code: 'DATE' });
       if (ds.full) throw httpError(409, 'Esse dia lotou. Escolha outro, por favor.', { code: 'DATE' });
-      const shop = orders.getState('shop', {});
+      const shop = await orders.getState('shop', {});
       if (items.some((i) => i.natal) && shop.cutoff) { const [d, m] = String(shop.cutoff).split('/').map(Number); if (d && m && today > `${today.slice(0, 4)}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`) throw httpError(409, `As encomendas de Natal fecharam em ${shop.cutoff}.`, { code: 'NATAL' }); }
 
       // taxa de entrega: só vale o preço que o iFood cotou (selo assinado), para este CEP e endereço
@@ -60,11 +61,11 @@ function create({ db, orders, quote, simulated, now = () => Date.now() }) {
       const subtotalCents = items.reduce((s, i) => s + i.priceCents * i.qty, 0);
       let discountCents = 0, coupon = '';
       if (b.coupon) {
-        const coupons = orders.getState('coupons', []);
-        const r = applyCoupon(b.coupon, { subtotalCents, feeCents, returning: orders.returning({ cpf, phone: c.whatsapp }), coupons, today });
+        const coupons = await orders.getState('coupons', []);
+        const r = applyCoupon(b.coupon, { subtotalCents, feeCents, returning: await orders.returning({ cpf, phone: c.whatsapp }), coupons, today });
         if (!r.ok) throw httpError(409, r.msg, { code: 'COUPON' });
         discountCents = Math.min(r.discountCents, subtotalCents + feeCents); coupon = r.coupon.code;
-        orders.putState('coupons', coupons.map((x) => (x.code === coupon ? { ...x, used: (x.used || 0) + 1 } : x)));
+        await orders.putState('coupons', coupons.map((x) => (x.code === coupon ? { ...x, used: (x.used || 0) + 1 } : x)));
       }
       const totalCents = Math.max(0, subtotalCents + feeCents - discountCents);
       if (!Number.isInteger(totalCents) || totalCents <= 0) throw httpError(400, 'Pedido inválido.');
@@ -76,7 +77,7 @@ function create({ db, orders, quote, simulated, now = () => Date.now() }) {
       const isCard = pay === 'Cartão de crédito';
       let payFee = 0; try { payFee = shared.FDT_PAY.fee(reais(totalCents), isCard ? 'card' : 'pix', inst); } catch { /* sem taxa */ }
       const approved = simulated && isCard;
-      const code = nextCode();
+      const code = await nextCode();
       const order = {
         code, createdAt: new Date(now()).toISOString().slice(0, 16),
         customer: { name, cpf: c.cpf ? String(c.cpf).slice(0, 14) : '', whatsapp: String(c.whatsapp).slice(0, 20), email, optin: c.optin === true },
@@ -88,7 +89,7 @@ function create({ db, orders, quote, simulated, now = () => Date.now() }) {
         notes: clean(b.notes, 300), status: approved ? 'confirmado' : 'recebido',
         gift: (items.find((i) => i.gift) || {}).gift || null, deliveryCode: String(crypto.randomInt(1000, 10000)),
       };
-      const r = orders.syncOrder(order, { source: 'site' });
+      const r = await orders.syncOrder(order, { source: 'site' });
       return { order, trackToken: r.trackToken };
     });
   }

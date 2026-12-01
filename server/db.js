@@ -1,29 +1,100 @@
-// Banco de dados (SQLite embutido no Node: node:sqlite). Migrações em server/db/migrations/NNN_nome.sql.
+// Banco de dados: Postgres (Supabase), acessado com o pacote "pg".
+// A API imita a do node:sqlite usada antes (db.prepare(sql).get/all/run), só que cada método é assíncrono
+// (devolve uma Promise), porque não existe driver de Postgres síncrono. Por isso toda função que toca o
+// banco em cima disto precisa ser "async" e usar "await" — é a única mudança que o resto do código pede.
+const { Pool, types } = require('pg');
 const fs = require('fs');
 const path = require('path');
-const { DatabaseSync } = require('node:sqlite');
 
-function open(file) {
-  if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
-  const db = new DatabaseSync(file);
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
-  db.exec('CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (strftime(\'%Y-%m-%dT%H:%M:%SZ\',\'now\')))');
-  const dir = path.join(__dirname, 'db', 'migrations');
-  const done = new Set(db.prepare('SELECT name FROM migrations').all().map((r) => r.name));
-  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.sql')).sort()) {
-    if (done.has(f)) continue;
-    db.exec('BEGIN');
-    try { db.exec(fs.readFileSync(path.join(dir, f), 'utf8')); db.prepare('INSERT INTO migrations(name) VALUES (?)').run(f); db.exec('COMMIT'); console.log('migração aplicada:', f); }
-    catch (e) { db.exec('ROLLBACK'); throw new Error('migração ' + f + ' falhou: ' + e.message); }
-  }
-  // transação (aninhável: a de dentro vira SAVEPOINT); se lançar erro, desfaz só o que ela fez
-  let depth = 0;
-  db.tx = (fn) => {
-    const sp = 'sp' + depth;
-    db.exec(depth === 0 ? 'BEGIN' : 'SAVEPOINT ' + sp); depth++;
-    try { const r = fn(); depth--; db.exec(depth === 0 ? 'COMMIT' : 'RELEASE ' + sp); return r; }
-    catch (e) { depth--; if (depth === 0) db.exec('ROLLBACK'); else { db.exec('ROLLBACK TO ' + sp); db.exec('RELEASE ' + sp); } throw e; }
+// BIGINT (epoch ms) e NUMERIC voltam como número, não string: os valores aqui nunca passam de Number.MAX_SAFE_INTEGER
+types.setTypeParser(20, (v) => (v == null ? v : parseInt(v, 10)));   // int8/bigint
+types.setTypeParser(1700, (v) => (v == null ? v : parseFloat(v)));   // numeric
+
+// troca os "?" do SQLite por "$1, $2, ..." do Postgres (nenhuma consulta daqui tem "?" literal dentro de texto)
+function toPg(sql) {
+  let i = 0;
+  return sql.replace(/\?/g, () => '$' + (++i));
+}
+
+function wrapRow(r) { return r || undefined; }
+
+function makeStatement(pool, sql) {
+  const text = toPg(sql);
+  const isInsert = /^\s*INSERT\b/i.test(sql) && !/RETURNING/i.test(sql);
+  const withReturning = isInsert ? text + ' RETURNING *' : text;
+  return {
+    async get(...params) { const r = await pool.query(text, params); return wrapRow(r.rows[0]); },
+    async all(...params) { const r = await pool.query(text, params); return r.rows; },
+    async run(...params) {
+      const r = await pool.query(withReturning, params);
+      const row = r.rows[0];
+      return { changes: r.rowCount, lastInsertRowid: row && row.id != null ? row.id : undefined };
+    },
   };
+}
+
+async function open(connectionString) {
+  const pool = new Pool({ connectionString, ssl: { rejectUnauthorized: false } });
+
+  const db = {
+    prepare: (sql) => makeStatement(pool, sql),
+    async exec(sql) { await pool.query(sql); },
+    pool,
+  };
+
+  // migração: aplica server/pg/schema.sql uma vez só (tabela "migrations" guarda o que já rodou)
+  await db.exec('CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())');
+  const done = new Set((await db.prepare('SELECT name FROM migrations').all()).map((r) => r.name));
+  const name = 'flor_schema_v1';
+  if (!done.has(name)) {
+    const sql = fs.readFileSync(path.join(__dirname, 'pg', 'schema.sql'), 'utf8');
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(sql);
+      await client.query('INSERT INTO migrations(name) VALUES ($1) ON CONFLICT DO NOTHING', [name]);
+      await client.query('COMMIT');
+      console.log('migração aplicada:', name);
+    } catch (e) { await client.query('ROLLBACK'); if (!/already exists/i.test(e.message)) throw e; }
+    finally { client.release(); }
+  }
+
+  // transação (aninhável: a de dentro vira SAVEPOINT); se lançar erro, desfaz só o que ela fez.
+  // Como o pool normal tira uma conexão por query, uma transação precisa prender UMA conexão só até o fim:
+  // por isso db.tx troca db.prepare/exec por versões que usam sempre o mesmo "client" enquanto ela roda.
+  let active = null; // { client, depth }
+  db.tx = async (fn) => {
+    const outer = active;
+    const client = outer ? outer.client : await pool.connect();
+    const depth = outer ? outer.depth + 1 : 0;
+    active = { client, depth };
+    const sp = 'sp' + depth;
+    const txPrepare = (sql) => {
+      const text = toPg(sql); const isInsert = /^\s*INSERT\b/i.test(sql) && !/RETURNING/i.test(sql);
+      const withReturning = isInsert ? text + ' RETURNING *' : text;
+      return {
+        async get(...p) { const r = await client.query(text, p); return wrapRow(r.rows[0]); },
+        async all(...p) { const r = await client.query(text, p); return r.rows; },
+        async run(...p) { const r = await client.query(withReturning, p); const row = r.rows[0]; return { changes: r.rowCount, lastInsertRowid: row && row.id != null ? row.id : undefined }; },
+      };
+    };
+    try {
+      await client.query(depth === 0 ? 'BEGIN' : 'SAVEPOINT ' + sp);
+      const savedPrepare = db.prepare, savedExec = db.exec;
+      db.prepare = txPrepare; db.exec = (s) => client.query(s);
+      let result;
+      try { result = await fn(); } finally { db.prepare = savedPrepare; db.exec = savedExec; }
+      await client.query(depth === 0 ? 'COMMIT' : 'RELEASE ' + sp);
+      return result;
+    } catch (e) {
+      try { await client.query(depth === 0 ? 'ROLLBACK' : 'ROLLBACK TO ' + sp); if (depth > 0) await client.query('RELEASE ' + sp); } catch { /* ok */ }
+      throw e;
+    } finally {
+      active = outer;
+      if (depth === 0) client.release();
+    }
+  };
+
   return db;
 }
 
