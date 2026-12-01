@@ -114,9 +114,10 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
     switch (name) {
       case 'consultar_cardapio': {
         const stock = { recipes: await orders.getState('recipes', {}), ingredients: await orders.getState('ingredients', []) };
+        const subcats = (await orders.getState('subcats', null)) || catalog.shared.FDT_SUBCATS || {};
         const list = (await orders.getState('products', [])).filter((p) => p.active !== false && (!input.categoria || p.cat === input.categoria)).map((p) => {
           const cap = catalog.capacity(p.id, stock);
-          return { nome: p.name, categoria: p.cat, descricao: p.description, tamanhos: (p.sizes || []).map((s) => `${s.label}: R$ ${Number(s.price).toFixed(2).replace('.', ',')}${s.serves ? ' (' + s.serves + ')' : ''}`), sabores: p.flavors || [], prazo_minimo_dias: catalog.leadOf(p.cat), esgotado: !!p.soldOut || (cap.linked && cap.max === 0) };
+          return { nome: p.name, categoria: p.cat, tipo: (catalog.shared.fdtSubOf && catalog.shared.fdtSubOf(p, subcats)) || undefined, descricao: p.description, tamanhos: (p.sizes || []).map((s) => `${s.label}: R$ ${Number(s.price).toFixed(2).replace('.', ',')}${s.serves ? ' (' + s.serves + ')' : ''}`), sabores: p.flavors || [], prazo_minimo_dias: catalog.leadOf(p.cat), esgotado: !!p.soldOut || (cap.linked && cap.max === 0) };
         });
         const all = await orders.getState('products', []); const today = catalog.todayISO();
         const pronta = (await q('SELECT product_id, size, flavor, qty, best_until FROM ready_stock WHERE qty > 0').all())

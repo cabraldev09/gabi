@@ -25,3 +25,23 @@ window.FDT_GIFTBOX = {
   boxes: { 'Pequena · 4': { slots: 4, price: 12 }, 'Média · 6': { slots: 6, price: 16 }, 'Grande · 9': { slots: 9, price: 22 } },
   cardPrice: 4,
 };
+
+// Subcategorias do cardápio (o painel edita; isto é só o ponto de partida)
+window.FDT_SUBCATS = {
+  Doces: ['Brigadeiros tradicionais', 'Brigadeiros personalizados'],
+  Sobremesas: ['Pavê', 'Torta', 'Taça da felicidade'],
+  Panetones: ['Panetone', 'Chocotone', 'Chocotone trufado'],
+};
+// subcategoria de um produto: a escolhida no painel ou, sem escolha, a que aparece no nome (chocotone trufado antes de chocotone)
+window.fdtSubOf = function (p, subs) {
+  var list = ((subs || window.FDT_SUBCATS || {})[p.cat]) || [];
+  if (p.sub && list.indexOf(p.sub) >= 0) return p.sub;
+  var norm = function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
+  var name = norm(p.name);
+  var hit = list.slice().sort(function (a, b) { return b.length - a.length; }).find(function (x) {
+    var w = norm(x).replace(/s\b/g, '').split(' ').filter(function (t) { return t.length > 3 && ['tradicionai', 'personalizado'].indexOf(t) < 0; });
+    return w.length && w.every(function (t) { return name.indexOf(t) >= 0; }) && (!/personaliz/.test(norm(x)) || /personaliz/.test(name));
+  });
+  return hit || '';
+};
+window.fdtSubcats = function () { var st = window.FDT_STORE && window.FDT_STORE.get(); return (st && st.subcats) || window.FDT_SUBCATS || {}; };

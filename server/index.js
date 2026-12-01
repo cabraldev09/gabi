@@ -124,7 +124,7 @@ async function initOnce() {
       });
       const promos = (await orders.getState('promos', [])).filter((x) => x.active);
       const agenda = await orders.getAgenda(); const taken = await orders.takenByDate(today);
-      return { now: Date.now(), today, products, categories: await orders.getState('categories', null), promos, shop: await orders.getState('shop', {}), agenda: { ...agenda, taken }, giftbox: catalog.shared.FDT_GIFTBOX, paymentsSimulated: simulatedPayments, chat: await agent.webChatOn(), rewards: await rewards.config(), ready: await ready.publicList(products) };
+      return { now: Date.now(), today, products, categories: await orders.getState('categories', null), subcats: await orders.getState('subcats', null), promos, shop: await orders.getState('shop', {}), agenda: { ...agenda, taken }, giftbox: catalog.shared.FDT_GIFTBOX, paymentsSimulated: simulatedPayments, chat: await agent.webChatOn(), rewards: await rewards.config(), ready: await ready.publicList(products) };
     }
     async function adminState() {
       const state = {};

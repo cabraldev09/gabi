@@ -58,6 +58,7 @@
     templates: {},
     notify: {},
     categories: ['Bolos', 'Doces', 'Sobremesas', 'Panetones', 'Brownies', 'Especial de Natal'],
+    subcats: window.FDT_SUBCATS || {},
     seq: 1046,
   });
   const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.products) { const seedExp = { creme: '05/12', mascarpone: '12/12', ovos: '18/12' }; if (s.ingredients) s.ingredients = s.ingredients.map((i) => (i.exp === undefined && seedExp[i.id] ? { ...i, exp: seedExp[i.id] } : i)); } if (s && s.products) return { ingredients: [], recipes: {}, stockAuto: true, stockLog: [], templates: {}, notify: {}, categories: ['Bolos', 'Doces', 'Sobremesas', 'Panetones', 'Brownies', 'Especial de Natal'], ...s }; } catch (e) {} return defaults(); };

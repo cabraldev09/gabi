@@ -37,6 +37,7 @@
     if (m) window.FDT_NATAL_DEADLINE = new Date(window.FDT_TODAY.getFullYear(), Number(m[2]) - 1, Number(m[1]), 23, 59);
     const patch = { products: ps.products, promos: ps.promos, shop: ps.shop || {}, agenda: ps.agenda, ready: ps.ready || [], stockAuto: false, ingredients: [], recipes: {}, coupons: [], templates: {}, notify: {} };
     if (ps.categories) patch.categories = ps.categories;
+    if (ps.subcats) patch.subcats = ps.subcats;
     window.FDT_STORE.replace(patch);
     window.FDT_PAYMENTS_SIMULATED = !!ps.paymentsSimulated;
     window.FDT_CHAT = !!ps.chat;
@@ -83,7 +84,7 @@
   }
 
   // ====================== ADMIN ======================
-  const SYNC_KEYS = ['products', 'coupons', 'promos', 'categories', 'templates', 'notify', 'ingredients', 'recipes', 'stockAuto', 'stockLog', 'purchases', 'suppliers', 'shop', 'agenda'];
+  const SYNC_KEYS = ['products', 'coupons', 'promos', 'categories', 'subcats', 'templates', 'notify', 'ingredients', 'recipes', 'stockAuto', 'stockLog', 'purchases', 'suppliers', 'shop', 'agenda'];
   let revs = {}, ordersSig = '', pending = 0, chain = Promise.resolve(), polling = null;
   const fromServer = (r) => {
     const base = window.FDT_STORE.defaults(); const patch = {};

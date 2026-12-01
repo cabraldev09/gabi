@@ -6,8 +6,12 @@ import * as React from 'react';
  */
 export interface HeaderProps {
   nav?: string[];
+  /** Subcategorias por categoria: abrem num menu suspenso (computador) e embaixo da categoria (celular). */
+  sub?: Record<string, string[]>;
+  /** Subcategoria ativa (marca no menu). */
+  activeSub?: string;
   active?: string;
-  onNavigate?: (item: string) => void;
+  onNavigate?: (item: string, sub?: string) => void;
   cartCount?: number;
   /** Total formatado (ex.: 'R$ 139,00') — vira pílula ao lado da sacola */
   cartTotal?: string;

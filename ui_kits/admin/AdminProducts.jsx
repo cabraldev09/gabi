@@ -1,7 +1,7 @@
 const { Button: PrButton, Icon: PrIcon, Badge: PrBadge, ProductCard: PrCard } = window.FlorDeTangerinaDesignSystem_d2b2d4;
 
-const prBlank = () => ({ id: '', cat: '', name: '', description: '', sizes: [{ label: '', serves: '', price: '' }], flavors: [], natal: false, mais: false, prazo: '', leadDays: 2, image: '', occasions: [] });
-const prFromProduct = (p) => ({ id: p.id, cat: p.cat, name: p.name, description: p.description || '', sizes: p.sizes.map((s) => ({ label: s.label, serves: s.serves || '', price: String(s.price).replace('.', ',') })), flavors: p.flavors || [], natal: (p.badges || []).some((b) => b.variant === 'natal'), mais: (p.badges || []).some((b) => b.variant === 'mais-pedido'), prazo: ((p.badges || []).find((b) => b.variant === 'prazo') || {}).date || '', leadDays: p.leadDays ?? (window.FDT_LEAD[p.cat] || 2), image: p.image || '', occasions: window.fdtOccasionsOf ? window.fdtOccasionsOf(p) : (p.occasions || []) });
+const prBlank = () => ({ id: '', cat: '', name: '', description: '', sizes: [{ label: '', serves: '', price: '' }], flavors: [], natal: false, mais: false, prazo: '', leadDays: 2, image: '', occasions: [], sub: '' });
+const prFromProduct = (p) => ({ id: p.id, cat: p.cat, name: p.name, description: p.description || '', sizes: p.sizes.map((s) => ({ label: s.label, serves: s.serves || '', price: String(s.price).replace('.', ',') })), flavors: p.flavors || [], natal: (p.badges || []).some((b) => b.variant === 'natal'), mais: (p.badges || []).some((b) => b.variant === 'mais-pedido'), prazo: ((p.badges || []).find((b) => b.variant === 'prazo') || {}).date || '', leadDays: p.leadDays ?? (window.FDT_LEAD[p.cat] || 2), image: p.image || '', occasions: window.fdtOccasionsOf ? window.fdtOccasionsOf(p) : (p.occasions || []), sub: window.fdtSubOf ? window.fdtSubOf(p) : (p.sub || '') });
 const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 
 function PrSection({ n, title, hint, children }) {
@@ -72,7 +72,7 @@ function ProductEditor({ store, initial, onClose: close }) {
   const addFlavor = () => { const v = flavor.trim(); if (v && !f.flavors.includes(v)) set({ flavors: [...f.flavors, v] }); setFlavor(''); };
   const sizes = f.sizes.filter((s) => s.label.trim() || s.price).map((s) => ({ label: s.label.trim() || 'Único', serves: s.serves.trim() || undefined, price: Number(String(s.price).replace(/\./g, '').replace(',', '.')) || 0 }));
   const badges = [f.natal && { variant: 'natal' }, f.mais && { variant: 'mais-pedido' }, f.prazo && { variant: 'prazo', date: f.prazo }].filter(Boolean);
-  const product = { id: f.id || slug(f.name) + '-' + Date.now().toString(36).slice(-3), cat: f.cat || cats[0], name: f.name.trim(), description: f.description.trim(), badges, sizes: sizes.length ? sizes : [{ label: 'Único', price: 0 }], flavors: f.flavors, leadDays: Number(f.leadDays) || 1, image: f.image || undefined, occasions: f.occasions || [], active: true };
+  const product = { id: f.id || slug(f.name) + '-' + Date.now().toString(36).slice(-3), cat: f.cat || cats[0], name: f.name.trim(), description: f.description.trim(), badges, sizes: sizes.length ? sizes : [{ label: 'Único', price: 0 }], flavors: f.flavors, leadDays: Number(f.leadDays) || 1, image: f.image || undefined, occasions: f.occasions || [], sub: f.sub || undefined, active: true };
   const valid = product.name && sizes.length && sizes.every((s) => s.price > 0);
   const save = () => window.confirmSave({ title: f.id ? 'Salvar alterações em "' + product.name + '"?' : 'Publicar "' + product.name + '" no site?', changes: [product.cat, product.sizes.map((s) => s.label + ' ' + window.FDT_brl(s.price)).join(' · '), product.flavors.length ? product.flavors.length + ' sabor(es)' : 'Sem sabores', badges.length ? badges.length + ' selo(s)' : 'Sem selos'], confirm: f.id ? 'Salvar' : 'Publicar', saved: f.id ? 'Produto atualizado' : 'Produto publicado' }, () => {
     S.save((s) => {
@@ -108,12 +108,20 @@ function ProductEditor({ store, initial, onClose: close }) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={ad.label}>Categoria</span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {cats.map((c) => { const on = (f.cat || cats[0]) === c; return <button key={c} type="button" onClick={() => set({ cat: c })} style={{ minHeight: 36, padding: '0 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'var(--font-sans)', fontSize: 13.5, fontWeight: on ? 800 : 600, background: on ? 'var(--magenta-50)' : 'var(--surface-page)', color: on ? 'var(--magenta-800)' : 'var(--text-body)', border: on ? '1.5px solid var(--magenta-500)' : '1px solid var(--border-soft)' }}>{c}</button>; })}
+              {cats.map((c) => { const on = (f.cat || cats[0]) === c; return <button key={c} type="button" onClick={() => set({ cat: c, sub: '' })} style={{ minHeight: 36, padding: '0 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'var(--font-sans)', fontSize: 13.5, fontWeight: on ? 800 : 600, background: on ? 'var(--magenta-50)' : 'var(--surface-page)', color: on ? 'var(--magenta-800)' : 'var(--text-body)', border: on ? '1.5px solid var(--magenta-500)' : '1px solid var(--border-soft)' }}>{c}</button>; })}
               {newCat === null
                 ? <button type="button" onClick={() => setNewCat('')} style={{ minHeight: 36, padding: '0 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'var(--font-sans)', fontSize: 13.5, fontWeight: 700, background: 'transparent', color: 'var(--magenta-500)', border: '1.5px dashed var(--magenta-200)', display: 'flex', alignItems: 'center', gap: 6 }}><PrIcon name="plus" size={14} strokeWidth={2.4} />Nova categoria</button>
                 : <span style={{ display: 'flex', gap: 6 }}><input autoFocus style={{ ...ad.input, height: 36, width: 170 }} value={newCat} onChange={(e) => setNewCat(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addCat(); if (e.key === 'Escape') setNewCat(null); }} placeholder="Ex.: Bolos de pote" /><PrButton size="sm" onClick={addCat}>Criar</PrButton></span>}
             </div>
           </div>
+          {((window.fdtSubcats()[f.cat || cats[0]]) || []).length ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span style={ad.label}>Subcategoria <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>(aparece no menu do site)</span></span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {['', ...window.fdtSubcats()[f.cat || cats[0]]].map((x) => { const on = (f.sub || '') === x; return <button key={x || '-'} type="button" aria-pressed={on} onClick={() => set({ sub: x })} style={{ minHeight: 38, padding: '0 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'var(--font-sans)', fontSize: 13.5, fontWeight: on ? 800 : 600, background: on ? 'var(--magenta-50)' : 'var(--surface-page)', color: on ? 'var(--magenta-800)' : 'var(--text-body)', border: on ? '1.5px solid var(--magenta-500)' : '1px solid var(--border-soft)' }}>{x || 'Nenhuma'}</button>; })}
+              </div>
+            </div>
+          ) : null}
         </PrSection>
         <PrSection n="2" title="Foto" hint="é o que mais vende">
           <PhotoDrop image={f.image} busy={photoBusy} onFile={onPhoto} onRemove={removePhoto} />
@@ -177,7 +185,52 @@ function ProductEditor({ store, initial, onClose: close }) {
   );
 }
 
+// categorias e subcategorias do cardápio (o que aparece no menu do site)
+function CategoryManager({ store, onClose }) {
+  const S = window.FDT_STORE;
+  const subs = window.fdtSubcats();
+  const [adding, setAdding] = React.useState({}); const [newCat, setNewCat] = React.useState('');
+  const used = (c, x) => store.products.filter((p) => p.cat === c && window.fdtSubOf(p, subs) === x).length;
+  const saveSubs = (next, msg) => S.save((s) => ({ ...s, subcats: next }));
+  const addSub = (c) => { const v = (adding[c] || '').trim().slice(0, 40); if (!v) return; const list = subs[c] || []; if (list.some((x) => x.toLowerCase() === v.toLowerCase())) { window.FDT_SERVER.toast('Já existe "' + v + '" em ' + c + '.', true); return; } window.confirmSave({ title: 'Criar "' + v + '" em ' + c + '?', text: 'Aparece no menu do site, dentro de ' + c + '.', confirm: 'Criar', saved: 'Subcategoria criada' }, () => { saveSubs({ ...subs, [c]: [...list, v] }); setAdding({ ...adding, [c]: '' }); }); };
+  const delSub = (c, x) => window.confirmSave({ title: 'Tirar "' + x + '" do menu?', text: used(c, x) ? 'Os ' + used(c, x) + ' produto(s) dela continuam em ' + c + ', só sem subcategoria.' : 'Nenhum produto usa esta subcategoria.', confirm: 'Tirar', tone: 'danger', saved: 'Subcategoria removida' }, () => S.save((s) => ({ ...s, subcats: { ...subs, [c]: (subs[c] || []).filter((y) => y !== x) }, products: s.products.map((p) => (p.cat === c && p.sub === x ? { ...p, sub: undefined } : p)) })));
+  const move = (c, i, d) => { const l = [...(subs[c] || [])]; const j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; saveSubs({ ...subs, [c]: l }); };
+  const addCat = () => { const v = newCat.trim().slice(0, 30); if (!v || store.categories.includes(v)) return; window.confirmSave({ title: 'Criar a categoria "' + v + '"?', text: 'Ela aparece no menu do site assim que tiver um produto.', confirm: 'Criar', saved: 'Categoria criada' }, () => { S.save((s) => ({ ...s, categories: [...s.categories, v] })); setNewCat(''); }); };
+  const chip = { display: 'inline-flex', alignItems: 'center', gap: 2, minHeight: 36, padding: '0 4px 0 12px', borderRadius: 999, background: 'var(--surface-page)', border: '1px solid var(--border-soft)', fontSize: 13.5, fontWeight: 700, color: 'var(--text-strong)' };
+  const mini = { width: 30, height: 30, border: 0, background: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'grid', placeItems: 'center', borderRadius: 999 };
+  return (
+    <AdCard title="Categorias do cardápio" action={<PrButton size="sm" variant="ghost" onClick={onClose}>Fechar</PrButton>}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <span style={{ fontSize: 13.5, color: 'var(--text-muted)', marginBottom: 8 }}>O que você monta aqui vira o menu do site: a categoria no topo e, ao passar o mouse ou tocar, as subcategorias.</span>
+        {store.categories.map((c) => (
+          <div key={c} style={{ display: 'grid', gridTemplateColumns: 'minmax(120px, 180px) minmax(0, 1fr)', gap: '8px 16px', padding: '14px 0', borderTop: '1px solid var(--border-soft)', alignItems: 'start' }} className="cm-row">
+            <b style={{ fontSize: 15, color: 'var(--text-strong)', paddingTop: 8 }}>{c} <span style={{ fontWeight: 600, fontSize: 12.5, color: 'var(--text-muted)' }}>· {store.products.filter((p) => p.cat === c).length} produto(s)</span></b>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+              {(subs[c] || []).map((x, i) => (
+                <span key={x} style={chip}>{x}<span style={{ fontSize: 11.5, color: 'var(--text-muted)', marginLeft: 6 }}>{used(c, x)}</span>
+                  <button type="button" style={mini} aria-label={'Mover ' + x + ' para a esquerda'} title="Mover" disabled={!i} onClick={() => move(c, i, -1)}><PrIcon name="chevron-left" size={14} /></button>
+                  <button type="button" style={mini} aria-label={'Tirar ' + x} title="Tirar do menu" onClick={() => delSub(c, x)}><PrIcon name="x" size={14} /></button>
+                </span>
+              ))}
+              <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                <input value={adding[c] || ''} onChange={(e) => setAdding({ ...adding, [c]: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') addSub(c); }} placeholder="Nova subcategoria" aria-label={'Nova subcategoria em ' + c} style={{ ...ad.input, height: 38, width: 190 }} />
+                <PrButton size="sm" variant="secondary" icon="plus" disabled={!(adding[c] || '').trim()} onClick={() => addSub(c)}>Adicionar</PrButton>
+              </span>
+            </div>
+          </div>
+        ))}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', paddingTop: 14, borderTop: '1px solid var(--border-soft)' }}>
+          <input value={newCat} onChange={(e) => setNewCat(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addCat(); }} placeholder="Ex.: Bolos de pote" aria-label="Nova categoria" style={{ ...ad.input, height: 40, width: 220 }} />
+          <PrButton size="sm" icon="plus" disabled={!newCat.trim()} onClick={addCat}>Nova categoria</PrButton>
+        </div>
+      </div>
+      <style>{'@media (max-width:640px){.cm-row{grid-template-columns:minmax(0,1fr)!important}.cm-row b{padding-top:0!important}}'}</style>
+    </AdCard>
+  );
+}
+
 function AdminProducts({ store }) {
+  const [managing, setManaging] = React.useState(false);
   const S = window.FDT_STORE;
   const [editing, setEditing] = React.useState(null);
   const [cat, setCat] = React.useState('Todas');
@@ -189,7 +242,8 @@ function AdminProducts({ store }) {
   if (editing) return <ProductEditor store={store} initial={editing} onClose={() => setEditing(null)} />;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}><h1 style={ad.h1}>Produtos</h1><PrButton icon="plus" onClick={() => setEditing({ ...prBlank(), cat: cat === 'Todas' ? store.categories[0] : cat })}>Novo produto</PrButton></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}><h1 style={ad.h1}>Produtos</h1><span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><PrButton variant="secondary" onClick={() => setManaging(!managing)}>Categorias e subcategorias</PrButton><PrButton icon="plus" onClick={() => setEditing({ ...prBlank(), cat: cat === 'Todas' ? store.categories[0] : cat })}>Novo produto</PrButton></span></div>
+      {managing ? <CategoryManager store={store} onClose={() => setManaging(false)} /> : null}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
         {['Todas', ...store.categories].map((c) => { const on = cat === c; return (
           <span key={c} style={{ display: 'inline-flex', alignItems: 'center', borderRadius: 999, border: on ? '1.5px solid var(--magenta-500)' : '1px solid var(--border-soft)', background: on ? 'var(--magenta-50)' : 'var(--surface-card)' }}>

@@ -164,7 +164,7 @@ function App() {
   const btnChip = { height: 24, padding: '0 10px', borderRadius: 999, border: '1px solid currentColor', background: 'transparent', color: 'inherit', fontFamily: 'var(--font-sans)', fontWeight: 700, fontSize: 12, cursor: 'pointer' };
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--surface-page)' }}>
-      <AppHeader nav={store.categories} active={route.name === 'catalog' ? route.arg : undefined} cartCount={count} cartTotal={count ? window.FDT_brl(cart.reduce((s, i) => s + i.price * i.qty, 0)) : undefined} onAccount={() => go('tracking')} onCart={() => go('cart')} onLogo={() => go('home')} onOrder={() => go('catalog', 'Bolos')} onNavigate={(n) => go('catalog', n)}
+      <AppHeader nav={store.categories} sub={window.fdtSubcats()} active={route.name === 'catalog' && route.arg ? route.arg.split('|')[0] : undefined} activeSub={route.name === 'catalog' && route.arg ? route.arg.split('|')[1] : undefined} cartCount={count} cartTotal={count ? window.FDT_brl(cart.reduce((s, i) => s + i.price * i.qty, 0)) : undefined} onAccount={() => go('tracking')} onCart={() => go('cart')} onLogo={() => go('home')} onOrder={() => go('catalog', 'Bolos')} onNavigate={(n, x) => go('catalog', x ? n + '|' + x : n)}
         announcement={season === 'natal' ? (daysLeft > 0 ? `Faltam ${daysLeft} dias para encerrar as encomendas de Natal (20/12)` : 'Encomendas de Natal encerradas') : 'Encomendas com 48 h de antecedência · entregamos em toda Porto Velho'} />
       <div key={route.name + (route.arg || '')} className="fdt-page" style={{ flex: 1, paddingBottom: mobile ? 76 : 0 }}>{screen}</div>
       <div className="fdt-footer-edge" aria-hidden="true"></div>

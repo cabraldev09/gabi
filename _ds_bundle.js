@@ -724,6 +724,19 @@ const HEADER_CSS = `
 @media (max-width:1180px){.fdth-cart>span:nth-child(2){display:none!important}.fdth-cart{padding:0!important}}
 @media (max-width:520px){header [style*="--container-max"]{gap:4px!important;padding:0 12px!important}header a[aria-label^="Flor"]>span:first-child{display:none!important}.fdth-cart>span:nth-child(2){display:none!important}.fdth-cart{padding:0!important}}
 @media (max-width:360px){header a[aria-label^="Flor"]>span:last-child{zoom:.82}}
+.fdth-dd{position:relative;display:inline-flex;align-items:center}
+.fdth-caret{margin-left:4px;transition:transform .25s;vertical-align:middle}
+.fdth-dd:hover .fdth-caret,.fdth-dd:focus-within .fdth-caret{transform:rotate(180deg)}
+.fdth-menu{position:absolute;top:100%;left:50%;transform:translate(-50%,4px);min-width:230px;padding:8px;box-sizing:border-box;border-radius:18px;background:var(--surface-card);border:1px solid var(--border-soft);box-shadow:0 18px 40px rgba(74,44,24,.16);display:flex;flex-direction:column;gap:2px;opacity:0;visibility:hidden;transition:opacity .18s,transform .22s cubic-bezier(.16,1,.3,1),visibility .18s;z-index:40}
+.fdth-menu::before{content:"";position:absolute;left:0;right:0;top:-14px;height:14px}
+.fdth-dd:hover .fdth-menu,.fdth-dd:focus-within .fdth-menu{opacity:1;visibility:visible;transform:translate(-50%,10px)}
+.fdth-menu a{display:flex;align-items:center;min-height:42px;padding:0 12px;border-radius:12px;font-family:var(--font-sans);font-size:14.5px;font-weight:600;color:var(--text-body);text-decoration:none;white-space:nowrap}
+.fdth-menu a:hover,.fdth-menu a:focus-visible{background:var(--magenta-50);color:var(--magenta-800);outline:none}
+.fdth-menu a[aria-current="page"]{color:var(--magenta-700);font-weight:800}
+.fdth-menu .fdth-all{margin-top:4px;padding-top:2px;border-top:1px solid var(--border-soft);border-radius:0 0 12px 12px;color:var(--magenta-700);font-weight:800}
+.fdth-subs{display:flex;flex-direction:column;padding:2px 0 8px 14px;border-bottom:1px solid var(--border-soft)}
+.fdth-subs a{min-height:44px;display:flex;align-items:center;font-family:var(--font-sans);font-size:16px;font-weight:600;color:var(--text-body);text-decoration:none}
+.fdth-subs a[aria-current="page"]{color:var(--magenta-500);font-weight:800}
 @keyframes fdthDrawer{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 `;
 function useHeaderCss() {
@@ -737,6 +750,8 @@ function useHeaderCss() {
 }
 function Header({
   nav = DEFAULT_NAV,
+  sub = {},
+  activeSub,
   active,
   onNavigate,
   cartCount = 0,
@@ -760,10 +775,10 @@ function Header({
     });
     return () => window.removeEventListener('scroll', f);
   }, []);
-  const go = n => e => {
+  const go = (n, x) => e => {
     e.preventDefault();
     setOpen(false);
-    onNavigate && onNavigate(n);
+    onNavigate && onNavigate(n, x);
   };
   const scallop = 'linear-gradient(var(--border-soft), var(--border-soft)) 0 0 / 100% 1px no-repeat';
   return /*#__PURE__*/React.createElement("header", {
@@ -918,7 +933,40 @@ function Header({
     cy: "10",
     r: "2.2",
     fill: "#F5B83D"
-  }))), n) : /*#__PURE__*/React.createElement("a", {
+  }))), n) : sub[n] && sub[n].length ? /*#__PURE__*/React.createElement("span", {
+    key: n,
+    className: "fdth-dd"
+  }, /*#__PURE__*/React.createElement("a", {
+    href: "#",
+    onClick: go(n),
+    className: "fdth-link",
+    "aria-haspopup": "true",
+    "aria-current": n === active ? 'page' : undefined
+  }, n, /*#__PURE__*/React.createElement("svg", {
+    className: "fdth-caret",
+    width: "10",
+    height: "10",
+    viewBox: "0 0 10 10",
+    "aria-hidden": "true"
+  }, /*#__PURE__*/React.createElement("path", {
+    d: "M2 3.5l3 3 3-3",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "1.6",
+    strokeLinecap: "round",
+    strokeLinejoin: "round"
+  }))), /*#__PURE__*/React.createElement("span", {
+    className: "fdth-menu"
+  }, sub[n].map(x => /*#__PURE__*/React.createElement("a", {
+    key: x,
+    href: "#",
+    onClick: go(n, x),
+    "aria-current": n === active && x === activeSub ? 'page' : undefined
+  }, x)), /*#__PURE__*/React.createElement("a", {
+    href: "#",
+    className: "fdth-all",
+    onClick: go(n)
+  }, "Ver tudo em ", n))) : /*#__PURE__*/React.createElement("a", {
     key: n,
     href: "#",
     onClick: go(n),
@@ -1016,8 +1064,9 @@ function Header({
       gap: 2,
       animation: 'fdthDrawer .3s cubic-bezier(.22,.8,.32,1) both'
     }
-  }, nav.map(n => /*#__PURE__*/React.createElement("a", {
-    key: n,
+  }, nav.map(n => /*#__PURE__*/React.createElement(React.Fragment, {
+    key: n
+  }, /*#__PURE__*/React.createElement("a", {
     href: "#",
     onClick: go(n),
     style: {
@@ -1025,7 +1074,7 @@ function Header({
       display: 'flex',
       alignItems: 'center',
       gap: 10,
-      borderBottom: '1px solid var(--border-soft)',
+      borderBottom: sub[n] && sub[n].length ? 'none' : '1px solid var(--border-soft)',
       fontFamily: 'var(--font-serif)',
       fontSize: 22,
       fontWeight: 600,
@@ -1056,7 +1105,14 @@ function Header({
     cy: "10",
     r: "2.2",
     fill: "#F5B83D"
-  }))) : null, n)), /*#__PURE__*/React.createElement("div", {
+  }))) : null, n), sub[n] && sub[n].length ? /*#__PURE__*/React.createElement("div", {
+    className: "fdth-subs"
+  }, sub[n].map(x => /*#__PURE__*/React.createElement("a", {
+    key: x,
+    href: "#",
+    onClick: go(n, x),
+    "aria-current": n === active && x === activeSub ? 'page' : undefined
+  }, x))) : null)), /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: 14
     }
