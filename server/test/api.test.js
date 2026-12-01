@@ -615,3 +615,11 @@ test('agente: trava de saída barra preço inventado, link de fora, pedido de ca
   const sp = await (await agentEnv(() => text('x'))).agent.systemPrompt(await (await agentEnv(() => text('x'))).agent.getConfig(), null, 'web');
   assert.match(sp, /Só converse sobre a Flor de Tangerina/); assert.match(sp, /Nunca prometa desconto/);
 });
+
+test('endereço público: PUBLIC_URL, domínio de produção da Vercel ou local', () => {
+  const { publicUrl } = require('../http');
+  assert.equal(publicUrl({ PUBLIC_URL: 'https://flor.com.br/' }), 'https://flor.com.br');
+  assert.equal(publicUrl({ VERCEL_PROJECT_PRODUCTION_URL: 'flor-de-tangerina.vercel.app', VERCEL_URL: 'x-123.vercel.app' }), 'https://flor-de-tangerina.vercel.app');
+  assert.equal(publicUrl({ VERCEL_URL: 'x-123.vercel.app' }), 'https://x-123.vercel.app');
+  assert.equal(publicUrl({}, 8080), 'http://127.0.0.1:8080');
+});

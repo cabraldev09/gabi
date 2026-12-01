@@ -2,7 +2,7 @@
 // Os textos reais vêm da tabela message_templates (o admin sincroniza o que a confeiteira edita);
 // FALLBACK só vale enquanto o admin ainda não enviou nada.
 const ATELIE = process.env.ATELIE_NAME || 'Condomínio Total Ville 2';
-const PUBLIC_URL = (process.env.PUBLIC_URL || 'http://127.0.0.1:8080').replace(/\/$/, '');
+const PUBLIC_URL = require('./http').publicUrl();
 
 const FALLBACK = {
   recebido: { subject: 'Recebemos seu pedido {pedido}', wa: 'Oi, {nome}! Recebemos seu pedido {pedido}.\n{itens}\nTotal: {total}\n{modo}: {data}\n\nAssim que o pagamento for confirmado, ele entra na nossa agenda. Acompanhe aqui: {link}' },

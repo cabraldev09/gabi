@@ -12,7 +12,7 @@ const { send, readRaw, readBody, parseJson, httpError } = H;
 const ROOT = path.join(__dirname, '..');
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '127.0.0.1';
-const PUBLIC_URL = (process.env.PUBLIC_URL || `http://127.0.0.1:${PORT}`).replace(/\/$/, '');
+const PUBLIC_URL = H.publicUrl(process.env, PORT);
 const CONNECTION_STRING = process.env.DATABASE_URL;
 
 // Tudo que depende do banco é montado uma vez (init) e reaproveitado entre chamadas (também em serverless "morno").

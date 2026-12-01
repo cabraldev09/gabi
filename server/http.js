@@ -86,4 +86,11 @@ const token = (n = 24) => crypto.randomBytes(n).toString('base64url');
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const safeEq = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 
-module.exports = { PROD, securityHeaders, isHttps, clientIp, parseCookies, setCookie, rateLimiter, sameOrigin, send, readRaw, readBody, parseJson, httpError, token, sha256, safeEq };
+
+// endereço público do site: PUBLIC_URL, se definido; na Vercel, o domínio de produção que ela informa; senão, o local
+function publicUrl(env = process.env, port = env.PORT || 8080) {
+  const v = env.PUBLIC_URL || (env.VERCEL_PROJECT_PRODUCTION_URL ? 'https://' + env.VERCEL_PROJECT_PRODUCTION_URL : env.VERCEL_URL ? 'https://' + env.VERCEL_URL : 'http://127.0.0.1:' + port);
+  return String(v).replace(/\/$/, '');
+}
+
+module.exports = { publicUrl, PROD, securityHeaders, isHttps, clientIp, parseCookies, setCookie, rateLimiter, sameOrigin, send, readRaw, readBody, parseJson, httpError, token, sha256, safeEq };

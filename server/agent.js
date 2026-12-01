@@ -66,7 +66,7 @@ const mask = (p) => '••••' + String(p).slice(-4);
 function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.env, client: injected }) {
   const q = (sql) => db.prepare(sql);
   const iso = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
-  const siteUrl = (env.PUBLIC_URL || 'http://127.0.0.1:8080').replace(/\/$/, '') + '/ui_kits/site/index.html';
+  const siteUrl = require('./http').publicUrl(env) + '/ui_kits/site/index.html';
   let anthropic = injected || null;
   const hasKey = !!(injected || env.ANTHROPIC_API_KEY);
   const getAnthropic = () => {
