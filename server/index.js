@@ -51,7 +51,7 @@ async function initOnce() {
     const ready = require('./ready').create({ db, orders, catalog });
     const errors = require('./errors').create({ db });
     const nfseCerts = require('./nfse-cert').create({ db });
-    const nfse = require('./nfse').create({ db, orders, certs: nfseCerts });
+    const nfse = require('./nfse').create({ db, orders, certs: nfseCerts, emailer });
     const checkout = require('./checkout').create({ db, orders, quote, simulated: simulatedPayments, rewards, ready });
 
     // ---------- iFood ----------

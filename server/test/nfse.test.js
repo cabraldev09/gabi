@@ -47,8 +47,9 @@ test('NFS-e: regras do MEI, Id da DPS, leiaute por ambiente e assinatura RSA-SHA
 async function env(responder) {
   process.env.NFSE_KEY = 'k'.repeat(40);
   const db = await open('sqlite::memory:'); const certs = C.create({ db, env: process.env }); const calls = [];
-  const nfse = N.create({ db, orders: null, certs, transport: async (r) => { calls.push(r); return responder(r, calls.length); } });
-  return { db, certs, nfse, calls };
+  const emailer = require('../email').mock();
+  const nfse = N.create({ db, orders: null, certs, emailer, transport: async (r) => { calls.push(r); return responder(r, calls.length); } });
+  return { db, certs, nfse, calls, emailer };
 }
 const okEmit = (n = '15') => ({ status: 201, json: { chaveAcesso: '1100205' + '2'.repeat(43), nfseXmlGZipB64: N.gz64(`<NFSe><infNFSe><nNFSe>${n}</nNFSe></infNFSe></NFSe>`), alertas: [] } });
 
@@ -96,4 +97,21 @@ test('NFS-e: emite, numera sem repetir, guarda rejeição, confere quando a Rece
   const canc = N.ungz64(e.calls[e.calls.length - 1].body.pedidoRegistroEventoXmlGZipB64);
   assert.match(canc, /<cMotivo>2<\/cMotivo>/); assert.match(canc, /Id="PRE1100205/);
   await assert.rejects(() => e.nfse.saveCfg({ serie: '60000' }), /Série/);
+});
+
+test('NFS-e por e-mail: em produção vai sozinha com o XML anexo; em homologação só quando a dona manda', async () => {
+  const e = await env(() => okEmit('31'));
+  await e.certs.save({ pfxBase64: PFX.toString('base64'), password: 'teste123' });
+  await e.nfse.saveCfg({ env: 'homologacao', cTribNac: '171101' });
+  let n = await e.nfse.emit({ valor: 80, descricao: 'Teste', email: 'maria@exemplo.com' });
+  assert.equal(n.status, 'autorizada'); assert.equal(e.emailer.sent.length, 0, 'homologação não manda sozinha');
+  n = await e.nfse.sendEmail(n.id, 'dona@exemplo.com');
+  assert.equal(e.emailer.sent.length, 1); assert.match(e.emailer.sent[0].subject, /^\[TESTE\]/); assert.equal(n.email, 'dona@exemplo.com'); assert.ok(n.emailAt);
+  await e.nfse.saveCfg({ env: 'producao', cTribNac: '171101' });
+  n = await e.nfse.emit({ valor: 120, descricao: 'Bolo personalizado', toma: { cpf: '52998224725', nome: 'Maria Souza' }, email: 'Maria@Exemplo.com' });
+  assert.equal(e.emailer.sent.length, 2, 'produção: e-mail automático'); const m = e.emailer.sent[1];
+  assert.equal(m.to, 'maria@exemplo.com'); assert.match(m.subject, /Nota fiscal nº 31/); assert.ok(!/TESTE/.test(m.subject));
+  assert.equal(m.attachments[0].filename, 'nfse-31.xml'); assert.match(Buffer.from(m.attachments[0].content, 'base64').toString(), /<nNFSe>31<\/nNFSe>/);
+  assert.match(m.html, /Maria/); assert.ok(n.emailAt);
+  await assert.rejects(() => e.nfse.sendEmail(n.id, 'nao-e-email'), /e-mail válido/);
 });

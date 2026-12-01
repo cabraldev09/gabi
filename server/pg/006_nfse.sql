@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS nfse (
   dps_xml       TEXT,
   nfse_xml      TEXT,
   erro          TEXT,
+  email         TEXT,
+  email_at      TEXT,
   created_at    TEXT NOT NULL,
   updated_at    TEXT NOT NULL,
   UNIQUE (env, serie, n_dps)

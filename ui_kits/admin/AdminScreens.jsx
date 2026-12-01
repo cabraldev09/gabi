@@ -69,6 +69,7 @@ const ORD_CSS = `
 .ord-cards{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
 .ord-card{width:100%;display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-radius:16px;border:1px solid var(--border-soft);background:var(--surface-card);text-align:left;font-family:var(--font-sans);color:var(--text-body);cursor:pointer;transition:transform .12s}
 .ord-card:active{transform:scale(.99)}
+.ord-card:hover{border-color:var(--magenta-200)}.ord-card.is-on{border-color:var(--magenta-500);background:var(--magenta-50);box-shadow:0 0 0 3px rgba(194,24,91,.08)}
 .ord-search{position:relative;flex:1 1 260px;max-width:420px}.ord-search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-muted);pointer-events:none}
 @media (max-width:1080px){.ord-grid{grid-template-columns:minmax(0,1fr)}.ord-panel{display:none}}
 `;
@@ -153,10 +154,11 @@ function AdminOrders({ store }) {
   React.useEffect(() => { if (document.getElementById('ord-css')) return; const el = document.createElement('style'); el.id = 'ord-css'; el.textContent = ORD_CSS; document.head.appendChild(el); }, []);
   const wide = useWide(1081);
   const roomy = useWide(821);
+  const spacious = useWide(1500);   // com o pedido aberto ao lado, a tabela só cabe em tela bem larga; antes disso, cartões
   const [sel, setSel] = React.useState(null);
   const [filter, setFilter] = React.useState('Todos');
   const [q, setQ] = React.useState('');
-  const setStatus = (code, status) => { const ord = store.orders.find((x) => x.code === code); const st = window.FDT_STORE.statusesFor(ord).find((x) => x.id === status); const m = window.FDT_STORE.messages({ ...ord, status }, status); window.confirmSave({ title: 'Mudar ' + code + ' para "' + st.label + '"?', text: [m.channels.wa ? 'WhatsApp' : null, m.channels.email ? 'e-mail' : null].filter(Boolean).length ? 'A cliente recebe a mensagem desta etapa por ' + [m.channels.wa ? 'WhatsApp' : null, m.channels.email ? 'e-mail' : null].filter(Boolean).join(' e ') + '.' : 'Nenhuma mensagem é enviada nesta etapa.', confirm: 'Confirmar', saved: 'Pedido atualizado' }, () => { window.FDT_STORE.save((s) => ({ ...s, orders: s.orders.map((x) => x.code === code ? { ...x, status, stockDone: x.stockDone || (status === 'producao' && s.stockAuto) } : x) })); if (status === 'producao' && store.stockAuto && !ord.stockDone) window.FDT_STORE.consumeOrder(ord); }); };
+  const setStatus = (code, status) => { const ord = store.orders.find((x) => x.code === code); const st = window.FDT_STORE.statusesFor(ord).find((x) => x.id === status); const m = window.FDT_STORE.messages({ ...ord, status }, status); window.confirmSave({ title: 'Mudar ' + code + ' para "' + st.label + '"?', text: [m.channels.wa ? 'WhatsApp' : null, m.channels.email ? 'e-mail' : null].filter(Boolean).length ? 'A cliente recebe a mensagem desta etapa por ' + [m.channels.wa ? 'WhatsApp' : null, m.channels.email ? 'e-mail' : null].filter(Boolean).join(' e ') + '.' : 'Nenhuma mensagem é enviada nesta etapa.', confirm: 'Confirmar', saved: 'Pedido atualizado' }, () => { window.FDT_STORE.save((s) => ({ ...s, orders: s.orders.map((x) => x.code === code ? { ...x, status, stockDone: x.stockDone || (status === 'producao' && s.stockAuto) } : x) })); if (status === 'producao' && store.stockAuto && !ord.stockDone) window.FDT_STORE.consumeOrder(ord); if (status === 'pronto' && window.nfseAfterReady) setTimeout(() => window.nfseAfterReady({ ...ord, status }), 600); }); };
   const openN = store.orders.filter((x) => x.status !== 'entregue').length;
   const counts = { 'Todos': store.orders.length, 'Em aberto': openN, 'Entregues': store.orders.length - openN };
   const nq = ordNorm(q.trim()), dq = q.replace(/\D/g, '');
@@ -182,11 +184,11 @@ function AdminOrders({ store }) {
         </div>
       </div>
       <div className="ord-grid">
-        {list.length && !roomy ? (
+        {list.length && (!roomy || (wide && !spacious)) ? (
           <ul className="ord-cards" aria-label="Lista de pedidos">
             {list.map((x) => (
               <li key={x.code}>
-                <button type="button" className="ord-card" onClick={() => openOrder(x.code)} aria-label={'Abrir ' + x.code + ', ' + x.customer.name}>
+                <button type="button" className={'ord-card' + (wide && shownSel && x.code === shownSel.code ? ' is-on' : '')} aria-current={wide && shownSel && x.code === shownSel.code ? 'true' : undefined} onClick={() => openOrder(x.code)} aria-label={'Abrir ' + x.code + ', ' + x.customer.name}>
                   <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}><b style={{ fontSize: 16, color: 'var(--text-strong)' }}>{x.code}</b><b style={{ fontSize: 16, color: 'var(--text-price)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{window.FDT_brl(x.total)}</b></span>
                   <span style={{ fontSize: 15, color: 'var(--text-strong)' }}>{x.customer.name} · {x.date}</span>
                   <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}><span style={{ fontSize: 13, color: 'var(--text-muted)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.mode === 'Entrega' ? window.FDT_WHERE(x) : x.mode === 'Digital' ? 'Vale-presente (digital)' : 'Retirada'}</span><OrderStatus order={x} /></span>
@@ -202,11 +204,11 @@ function AdminOrders({ store }) {
               <tbody>
                 {list.map((x) => (
                   <tr key={x.code} className={'ord-row' + (shownSel && wide && x.code === shownSel.code ? ' is-on' : '')} onClick={() => openOrder(x.code)} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openOrder(x.code); } }} aria-label={'Abrir ' + x.code}>
-                    <td style={ad.td}><b>{x.code}</b><div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{x.mode === 'Entrega' ? window.FDT_WHERE(x) : x.mode === 'Digital' ? 'Vale-presente (digital)' : 'Retirada'}</div></td>
-                    <td style={ad.td}>{x.customer.name}</td>
+                    <td style={ad.td}><b>{x.code}</b><div style={{ fontSize: 12, color: 'var(--text-muted)', maxWidth: 220, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.mode === 'Entrega' ? window.FDT_WHERE(x) : x.mode === 'Digital' ? 'Vale-presente (digital)' : 'Retirada'}</div></td>
+                    <td style={{ ...ad.td, minWidth: 120 }}>{x.customer.name}</td>
                     <td style={{ ...ad.td, whiteSpace: 'nowrap' }}>{x.date}</td>
                     <td style={{ ...ad.td, textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{window.FDT_brl(x.total)}</td>
-                    <td style={ad.td}><OrderStatus order={x} /></td>
+                    <td style={{ ...ad.td, whiteSpace: 'nowrap' }}><OrderStatus order={x} /></td>
                   </tr>
                 ))}
               </tbody>

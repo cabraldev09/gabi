@@ -94,7 +94,7 @@ function mtlsRequest({ method, url, body, cert, timeout = 30000 }) {
   });
 }
 
-function create({ db, orders, certs, transport: tr = mtlsRequest, now = () => Date.now() }) {
+function create({ db, orders, certs, emailer = null, transport: tr = mtlsRequest, now = () => Date.now() }) {
   let transport = tr;   // testes trocam por uma Receita falsa
   const q = (sql) => db.prepare(sql);
   const iso = () => new Date(now()).toISOString().replace(/\.\d+Z$/, 'Z');
@@ -111,15 +111,15 @@ function create({ db, orders, certs, transport: tr = mtlsRequest, now = () => Da
     await q("INSERT INTO app_state(key, value, rev, updated_at) VALUES ('_nfse_cfg', ?, 1, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at").run(JSON.stringify(cfg), iso());
     return cfg;
   }
-  const row = (r) => r && ({ id: Number(r.id), order: r.order_code, nDps: Number(r.n_dps), serie: r.serie, env: r.env, status: r.status, chave: r.chave, numero: r.numero, valor: Number(r.valor_cents) / 100, tomador: r.tomador, descricao: r.descricao, erro: r.erro ? JSON.parse(r.erro) : null, createdAt: r.created_at, updatedAt: r.updated_at });
+  const row = (r) => r && ({ email: r.email || '', emailAt: r.email_at || null, id: Number(r.id), order: r.order_code, nDps: Number(r.n_dps), serie: r.serie, env: r.env, status: r.status, chave: r.chave, numero: r.numero, valor: Number(r.valor_cents) / 100, tomador: r.tomador, descricao: r.descricao, erro: r.erro ? JSON.parse(r.erro) : null, createdAt: r.created_at, updatedAt: r.updated_at });
 
   // emite uma NFS-e (de um pedido ou avulsa). Reserva o número antes de enviar: nunca repete DPS.
-  async function emit({ orderCode, valor, descricao, toma }) {
+  async function emit({ orderCode, valor, descricao, toma, email }) {
     const cfg = await getCfg();
     if (!cfg.cTribNac) throw httpError(400, 'Informe o código de tributação nacional em Configurações → Nota fiscal (confirme com o seu contador).');
     const cert = await certs.load();
     if (!/^\d{14}$/.test(cert.cnpj)) throw httpError(400, 'Não achei o CNPJ dentro do certificado. Ele precisa ser um e-CNPJ.');
-    let valorCents = Math.round(Number(valor) * 100), tomador = toma || null, descr = descricao, code = null;
+    let valorCents = Math.round(Number(valor) * 100), tomador = toma || null, descr = descricao, code = null, mail = String(email || '').trim().toLowerCase().slice(0, 254);
     if (orderCode) {
       const o = await q('SELECT data FROM orders WHERE code = ?').get(String(orderCode));
       if (!o) throw httpError(404, 'Pedido não encontrado.');
@@ -129,6 +129,7 @@ function create({ db, orders, certs, transport: tr = mtlsRequest, now = () => Da
       if (!(valorCents > 0)) valorCents = Math.round(Number(od.total) * 100);
       if (!tomador && od.customer) tomador = { cpf: od.customer.cpf, nome: od.customer.name };
       if (!descr) descr = cfg.descricao + ' · Pedido ' + code;
+      if (!mail && od.customer && od.customer.email) mail = String(od.customer.email).toLowerCase();
     }
     if (!(valorCents > 0 && valorCents < 1e11)) throw httpError(400, 'Valor da nota inválido.');
     const ts = iso();
@@ -136,7 +137,7 @@ function create({ db, orders, certs, transport: tr = mtlsRequest, now = () => Da
     const nDps = await db.tx(async () => {
       const m = await q('SELECT MAX(n_dps) m FROM nfse WHERE env = ? AND serie = ?').get(cfg.env, cfg.serie);
       const n = Number(m && m.m || 0) + 1;
-      await q("INSERT INTO nfse(order_code, n_dps, serie, env, status, valor_cents, tomador, descricao, created_at, updated_at) VALUES (?,?,?,?,'enviando',?,?,?,?,?)").run(code, n, cfg.serie, cfg.env, valorCents, tomador && tomador.nome ? txt(tomador.nome, 120) : null, desc(descr, 2000), ts, ts);
+      await q("INSERT INTO nfse(order_code, n_dps, serie, env, status, valor_cents, tomador, descricao, email, created_at, updated_at) VALUES (?,?,?,?,'enviando',?,?,?,?,?,?)").run(code, n, cfg.serie, cfg.env, valorCents, tomador && tomador.nome ? txt(tomador.nome, 120) : null, desc(descr, 2000), /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail) ? mail : null, ts, ts);
       return n;
     });
     const signed = sign(buildDps({ cfg, cnpj: cert.cnpj, nDps, now: now(), valorCents, descricao: descr, toma: tomador }), cert, { root: 'DPS', signed: 'infDPS' });
@@ -161,9 +162,30 @@ function create({ db, orders, certs, transport: tr = mtlsRequest, now = () => Da
       const errs = errorsOf(j); const list = errs.length ? errs : [{ codigo: 'HTTP ' + res.status, descricao: (res.text || 'Resposta inesperada da Receita.').slice(0, 300) }];
       // Receita fora do ar ou conexão caída (5xx sem lista de erros): não dá para saber se a nota saiu. Conferir antes de emitir de novo.
       const unknown = res.status >= 500 && !errs.length;
+      if (unknown) list.splice(0, list.length, { codigo: 'RECEITA ' + res.status, descricao: 'A Receita não respondeu (fora do ar ou conexão recusada). Não sabemos se a nota saiu: toque em Conferir daqui a alguns minutos.' });
       await q("UPDATE nfse SET status = '" + (unknown ? 'verificar' : 'rejeitada') + "', erro = ?, updated_at = ? WHERE env = ? AND serie = ? AND n_dps = ?").run(JSON.stringify(list), iso(), cfg.env, cfg.serie, nDps);
     }
-    return byNumber(cfg, nDps);
+    const out = await byNumber(cfg, nDps);
+    // em produção, a nota autorizada vai sozinha para o e-mail da cliente (em homologação só se a dona mandar)
+    if (out && out.status === 'autorizada' && out.env === 'producao' && out.email && !out.emailAt) { try { return await sendEmail(out.id); } catch (e) { return { ...out, aviso: 'Nota autorizada, mas o e-mail não saiu: ' + e.message }; } }
+    return out;
+  }
+
+  // e-mail da nota para a cliente: resumo no corpo e o XML autorizado (o documento fiscal) em anexo
+  async function sendEmail(idNum, to) {
+    const r = await q('SELECT * FROM nfse WHERE id = ?').get(idNum); if (!r) throw httpError(404, 'Nota não encontrada.');
+    if (!['autorizada', 'cancelada'].includes(r.status) || !r.nfse_xml) throw httpError(409, 'Só dá para enviar nota autorizada.');
+    const dest = String(to || r.email || '').trim().toLowerCase();
+    if (!/^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(dest)) throw httpError(400, 'Informe um e-mail válido para enviar a nota.');
+    if (!emailer) throw httpError(400, 'E-mail não configurado no servidor.');
+    const cert = await certs.meta(); const teste = r.env !== 'producao'; const valor = 'R$ ' + (Number(r.valor_cents) / 100).toFixed(2).replace('.', ',');
+    const e = (v) => String(v == null ? '' : v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const linhas = [['Número', r.numero || '-'], ['Chave de acesso', r.chave || '-'], ['Emissão', new Date(r.created_at).toLocaleString('pt-BR', { timeZone: 'America/Porto_Velho' })], ['Prestador', (cert && cert.holder ? cert.holder + ' · ' : '') + 'CNPJ ' + (cert ? cert.cnpj : '')], ['Serviço', r.descricao || ''], ['Valor', valor], ...(r.order_code ? [['Pedido', r.order_code]] : [])];
+    const html = `<div style="font-family:Arial,sans-serif;color:#2b1b12;max-width:560px">${teste ? '<p style="background:#fff2d6;padding:10px;border-radius:8px"><b>TESTE (homologação): esta nota não tem valor fiscal.</b></p>' : ''}<h2 style="margin:0 0 6px">Sua nota fiscal${r.status === 'cancelada' ? ' (CANCELADA)' : ''}</h2><p>Olá${r.tomador ? ', ' + e(r.tomador.split(' ')[0]) : ''}! Segue a nota fiscal de serviço (NFS-e) da Flor de Tangerina. O arquivo XML em anexo é o documento fiscal; guarde-o.</p><table style="border-collapse:collapse;width:100%">${linhas.map(([k, v]) => `<tr><td style="padding:6px 8px;border:1px solid #eee;color:#7a5a48;width:34%">${e(k)}</td><td style="padding:6px 8px;border:1px solid #eee;word-break:break-all">${e(v)}</td></tr>`).join('')}</table><p style="font-size:13px;color:#7a5a48">Você pode consultar a nota pela chave de acesso em nfse.gov.br.</p></div>`;
+    const text = (teste ? 'TESTE (homologação): sem valor fiscal.\n\n' : '') + 'Sua nota fiscal da Flor de Tangerina\n' + linhas.map(([k, v]) => k + ': ' + v).join('\n') + '\nO XML em anexo é o documento fiscal.';
+    await emailer.send({ to: dest, subject: (teste ? '[TESTE] ' : '') + 'Nota fiscal ' + (r.numero ? 'nº ' + r.numero + ' ' : '') + '· Flor de Tangerina', html, text, attachments: [{ filename: 'nfse-' + (r.numero || r.n_dps) + '.xml', content: Buffer.from(r.nfse_xml, 'utf8').toString('base64') }] });
+    await q('UPDATE nfse SET email = ?, email_at = ?, updated_at = ? WHERE id = ?').run(dest, iso(), iso(), r.id);
+    return row(await q('SELECT * FROM nfse WHERE id = ?').get(r.id));
   }
 
   // nota que ficou sem resposta: pergunta à Receita pelo Id da DPS
@@ -201,8 +223,14 @@ function create({ db, orders, certs, transport: tr = mtlsRequest, now = () => Da
     if (M === 'PUT' && p === '/api/admin/nfse/config') return send(res, 200, { config: await saveCfg(parseJson(await readBody(req, 8e3))) });
     if (M === 'POST' && p === '/api/admin/nfse/cert') { const b = parseJson(await readBody(req, 120e3)); return send(res, 200, { cert: await certs.save(b) }); }
     if (M === 'DELETE' && p === '/api/admin/nfse/cert') { await certs.remove(); return send(res, 200, { cert: null }); }
-    if (M === 'POST' && p === '/api/admin/nfse/emitir') { const b = parseJson(await readBody(req, 8e3)); return send(res, 201, { nota: await emit({ orderCode: b.order, valor: b.valor, descricao: b.descricao, toma: b.toma }) }); }
-    if ((m = /^\/api\/admin\/nfse\/(\d+)\/(conferir|cancelar|xml)$/.exec(p))) {
+    if (M === 'POST' && p === '/api/admin/nfse/emitir') { const b = parseJson(await readBody(req, 8e3)); return send(res, 201, { nota: await emit({ orderCode: b.order, valor: b.valor, descricao: b.descricao, toma: b.toma, email: b.email }) }); }
+    if (M === 'GET' && (m = /^\/api\/admin\/nfse\/pedido\/(FT-\d+)$/.exec(p))) {   // situação da nota de um pedido (para perguntar ao deixar pronto)
+      const cfg = await getCfg(); const cert = await certs.meta();
+      const nota = row(await q('SELECT * FROM nfse WHERE order_code = ? AND env = ? ORDER BY id DESC LIMIT 1').get(m[1], cfg.env));
+      return send(res, 200, { ready: !!(certs.hasKey() && cert && cfg.cTribNac), env: cfg.env, nota });
+    }
+    if ((m = /^\/api\/admin\/nfse\/(\d+)\/(conferir|cancelar|xml|email)$/.exec(p))) {
+      if (M === 'POST' && m[2] === 'email') { const b = parseJson(await readBody(req, 2e3)); return send(res, 200, { nota: await sendEmail(Number(m[1]), b.email) }); }
       if (M === 'POST' && m[2] === 'conferir') return send(res, 200, { nota: await check(Number(m[1])) });
       if (M === 'POST' && m[2] === 'cancelar') { const b = parseJson(await readBody(req, 4e3)); return send(res, 200, { nota: await cancel(Number(m[1]), b) }); }
       if (M === 'GET' && m[2] === 'xml') { const r = await q('SELECT nfse_xml, dps_xml FROM nfse WHERE id = ?').get(Number(m[1])); if (!r) throw httpError(404, 'Nota não encontrada.'); return send(res, 200, r.nfse_xml || r.dps_xml || '', 'application/xml; charset=utf-8'); }
@@ -210,7 +238,7 @@ function create({ db, orders, certs, transport: tr = mtlsRequest, now = () => Da
     throw httpError(404, 'Rota não encontrada.');
   }
 
-  return { getCfg, saveCfg, emit, check, cancel, adminRoute, setTransport: (fn) => { transport = fn; } };
+  return { getCfg, saveCfg, emit, check, cancel, sendEmail, adminRoute, setTransport: (fn) => { transport = fn; } };
 }
 
 module.exports = { create, buildDps, buildCancel, sign, dpsId, gz64, ungz64, errorsOf, localDateTime, BASE, DEFAULT_CFG };

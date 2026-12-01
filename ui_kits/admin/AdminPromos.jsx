@@ -27,7 +27,7 @@ function AdminConfirmHost() {
             {req.text ? <span style={{ fontSize: 15, lineHeight: 1.5 }}>{req.text}</span> : null}
             {req.changes && req.changes.length ? <ul style={{ margin: 0, padding: '10px 14px 10px 30px', borderRadius: 12, background: 'var(--surface-page)', border: '1px solid var(--border-soft)', fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}>{req.changes.map((c) => <li key={c}>{c}</li>)}</ul> : null}
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap', marginTop: 4 }}>
-              <CfButton variant="ghost" onClick={() => done(false)}>Cancelar</CfButton>
+              <CfButton variant="ghost" onClick={() => done(false)}>{req.cancel || 'Cancelar'}</CfButton>
               <CfButton onClick={() => done(true)} style={danger ? { background: 'var(--magenta-800)' } : undefined}>{req.confirm || 'Salvar'}</CfButton>
             </div>
           </div>
