@@ -8,12 +8,12 @@ const agnApi = async (method, url, body) => {
   return j;
 };
 const agnWhen = (iso) => { const d = new Date(iso); return Number.isNaN(+d) ? '' : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
-const agnPhone = (p) => (/^55\d{2}9?\d{8}$/.test(p) ? `(${p.slice(2, 4)}) ${p.slice(4, -4)}-${p.slice(-4)}` : p);
+const agnPhone = (p) => (String(p).startsWith('web:') ? 'Chat do site' : /^55\d{2}9?\d{8}$/.test(p) ? `(${p.slice(2, 4)}) ${p.slice(4, -4)}-${p.slice(-4)}` : p);
 const AGN_MODE = { ai: ['IA respondendo', 'var(--oliva-100)', 'var(--oliva-700)'], human: ['Com a equipe', 'var(--magenta-50)', 'var(--magenta-700)'], closed: ['Encerrada', 'var(--creme-200)', 'var(--text-muted)'] };
 
 function AgnTabs({ tab, setTab, unread }) {
-  const tabs = [['config', 'Ajustes'], ['test', 'Testar'], ['chats', 'Conversas' + (unread ? ` (${unread})` : '')], ['examples', 'Exemplos']];
-  return <div role="tablist" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} style={{ height: 38, padding: '0 16px', borderRadius: 999, cursor: 'pointer', fontFamily: 'var(--font-sans)', fontWeight: 700, fontSize: 14, border: tab === k ? '1.5px solid var(--magenta-500)' : '1px solid var(--border-strong)', background: tab === k ? 'var(--magenta-50)' : 'var(--surface-page)', color: tab === k ? 'var(--magenta-700)' : 'var(--text-body)' }}>{l}</button>)}</div>;
+  const tabs = [['copilot', 'Responder no WhatsApp'], ['quick', 'Respostas prontas'], ['chats', 'Conversas' + (unread ? ` (${unread})` : '')], ['config', 'Ajustes'], ['test', 'Testar'], ['examples', 'Exemplos']];
+  return <div role="tablist" style={{ display: 'flex', gap: 8, overflowX: 'auto', scrollbarWidth: 'none', margin: '0 -16px', padding: '0 16px 2px' }}>{tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} style={{ flex: 'none', whiteSpace: 'nowrap', height: 40, padding: '0 16px', borderRadius: 999, cursor: 'pointer', fontFamily: 'var(--font-sans)', fontWeight: 700, fontSize: 14, border: tab === k ? '1.5px solid var(--magenta-500)' : '1px solid var(--border-strong)', background: tab === k ? 'var(--magenta-50)' : 'var(--surface-page)', color: tab === k ? 'var(--magenta-700)' : 'var(--text-body)' }}>{l}</button>)}</div>;
 }
 
 function AgnConfig({ data, reload }) {
@@ -24,7 +24,7 @@ function AgnConfig({ data, reload }) {
   const loadHist = () => agnApi('GET', '/api/admin/agent/history').then((r) => setHist(r.items)).catch(() => {});
   React.useEffect(() => { loadHist(); }, []);
   const dirty = JSON.stringify(c) !== JSON.stringify(data.config);
-  const save = () => window.confirmSave({ title: c.enabled ? 'Salvar e deixar a IA respondendo?' : 'Salvar ajustes?', text: c.enabled ? 'A atendente passa a responder as mensagens que chegarem no WhatsApp da loja.' : undefined, changes: [(c.enabled ? 'Ligada' : 'Desligada') + ' · modelo ' + c.model, 'Instruções: ' + c.instructions.length + ' caracteres · conhecimento: ' + c.knowledge.length], saved: 'Ajustes da atendente salvos' }, async () => { await agnApi('PUT', '/api/admin/agent/config', { config: c }); await reload(); loadHist(); });
+  const save = () => window.confirmSave({ title: c.enabled ? 'Salvar e deixar a IA respondendo?' : 'Salvar ajustes?', text: c.enabled ? 'A atendente aparece no chat do site e responde sozinha (e no WhatsApp, se um dia a API oficial for ligada).' : undefined, changes: [(c.enabled ? 'Ligada' : 'Desligada') + ' · modelo ' + c.model, 'Instruções: ' + c.instructions.length + ' caracteres · conhecimento: ' + c.knowledge.length], saved: 'Ajustes da atendente salvos' }, async () => { await agnApi('PUT', '/api/admin/agent/config', { config: c }); await reload(); loadHist(); });
   const restore = (h) => window.confirmSave({ title: 'Voltar para a versão de ' + agnWhen(h.created_at) + '?', text: 'Os ajustes atuais serão substituídos (ficam no histórico).', confirm: 'Voltar a esta versão', saved: 'Versão restaurada' }, async () => { await agnApi('POST', '/api/admin/agent/restore', { id: h.id }); await reload(); loadHist(); });
   const set = (k) => (e) => setC({ ...c, [k]: e.target.value });
   const area = { ...ad.input, height: 'auto', padding: 12, lineHeight: 1.5, resize: 'vertical', fontFamily: 'var(--font-sans)' };
@@ -32,7 +32,7 @@ function AgnConfig({ data, reload }) {
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 16, alignItems: 'start' }}>
       <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: 14, borderRadius: 14, background: c.enabled ? 'var(--oliva-100)' : 'var(--creme-200)' }}>
-          <span><b style={{ color: 'var(--text-strong)' }}>Atendente {c.enabled ? 'ligada' : 'desligada'}</b><div style={{ fontSize: 13 }}>{c.enabled ? 'Responde sozinha as dúvidas e passa para a equipe quando precisa.' : 'As mensagens chegam normalmente e só a equipe responde.'}</div></span>
+          <span><b style={{ color: 'var(--text-strong)' }}>Atendente {c.enabled ? 'ligada' : 'desligada'}</b><div style={{ fontSize: 13 }}>{c.enabled ? 'O chat "Tirar dúvidas" aparece no site e responde sozinho; quando precisa, manda a cliente para o seu WhatsApp.' : 'O chat do site fica escondido. O copiloto e as respostas prontas continuam funcionando.'}</div></span>
           <Toggle label="Ligar atendente" on={!!c.enabled} onChange={(v) => setC({ ...c, enabled: v })} />
         </div>
         {data.mode !== 'claude' ? <div role="alert" style={{ fontSize: 13.5, padding: 12, borderRadius: 12, background: 'var(--magenta-50)', color: 'var(--magenta-700)', fontWeight: 700 }}>Falta a chave da IA no servidor (<code>ANTHROPIC_API_KEY</code>). Sem ela a atendente só encaminha as conversas para a equipe.</div> : null}
@@ -213,9 +213,90 @@ function AgnExamples({ data, reload }) {
   );
 }
 
+function AgnNoKey() {
+  return (
+    <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 8, background: 'var(--magenta-50)', borderColor: 'var(--magenta-100)' }}>
+      <b style={{ color: 'var(--magenta-800)' }}>A IA ainda não está ligada no servidor</b>
+      <span style={{ fontSize: 14 }}>Para ativar: crie uma chave em console.anthropic.com e coloque em <b>ANTHROPIC_API_KEY</b> nas variáveis de ambiente da Vercel (Settings → Environment Variables) e publique de novo. As respostas prontas funcionam sem a chave.</span>
+    </div>
+  );
+}
+
+function AgnCopilot({ data, reload }) {
+  const [msg, setMsg] = React.useState(''); const [phone, setPhone] = React.useState(''); const [ctx, setCtx] = React.useState('');
+  const [busy, setBusy] = React.useState(false); const [out, setOut] = React.useState(null); const [edit, setEdit] = React.useState('');
+  const [showCtx, setShowCtx] = React.useState(false);
+  const noKey = data.mode === 'sem-chave';
+  const gen = () => { setBusy(true); setOut(null); agnApi('POST', '/api/admin/agent/draft', { text: msg, phone, context: ctx }).then((r) => { setOut(r); setEdit(r.text || ''); }).catch((e) => window.FDT_SERVER.toast(e.message, true)).finally(() => setBusy(false)); };
+  const digits = phone.replace(/\D/g, ''); const num = digits.length >= 10 ? (digits.length <= 11 ? '55' + digits : digits) : '';
+  const waUrl = num && edit.trim() ? 'https://wa.me/' + num + '?text=' + encodeURIComponent(edit.trim()) : '';
+  const copy = () => { try { navigator.clipboard.writeText(edit.trim()); window.FDT_SERVER.toast('Resposta copiada. Cole no WhatsApp.'); } catch (e) { window.FDT_SERVER.toast('Não consegui copiar. Selecione o texto e copie.', true); } };
+  const saveExample = () => agnApi('POST', '/api/admin/agent/examples', { question: msg, answer: edit.trim() }).then(() => { window.FDT_SERVER.toast('Salvo como exemplo: a IA vai seguir esse jeito de responder.'); reload(); }).catch((e) => window.FDT_SERVER.toast(e.message, true));
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {noKey ? <AgnNoKey /> : null}
+      <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <span style={{ fontSize: 14, color: 'var(--text-muted)' }}>Cole aqui a mensagem que a cliente mandou no WhatsApp. A IA escreve a resposta com o cardápio, a agenda e o frete de verdade. Você revisa e envia pelo seu WhatsApp. Nada é enviado sozinho.</span>
+        <AdField label="Mensagem da cliente"><textarea value={msg} onChange={(e) => setMsg(e.target.value.slice(0, 1500))} rows={4} placeholder="Ex.: Oi! Vocês fazem bolo de cenoura para sábado? Entrega no Aeroclube?" style={{ ...ad.input, height: 'auto', padding: 12, lineHeight: 1.5, resize: 'vertical' }} /></AdField>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 12 }}>
+          <AdField label="WhatsApp da cliente (opcional)"><input style={ad.input} inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value.slice(0, 20))} placeholder="(69) 99999-0000" /></AdField>
+        </div>
+        <span style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: -6 }}>Com o número, a IA consegue ver os pedidos dessa cliente e o botão abre a conversa dela já com o texto.</span>
+        {showCtx ? <AdField label="Mensagens anteriores (opcional)"><textarea value={ctx} onChange={(e) => setCtx(e.target.value.slice(0, 2000))} rows={3} placeholder="Cole o que já foi conversado, se ajudar" style={{ ...ad.input, height: 'auto', padding: 12, lineHeight: 1.5, resize: 'vertical' }} /></AdField> : <button type="button" onClick={() => setShowCtx(true)} style={{ alignSelf: 'flex-start', minHeight: 40, border: 0, background: 'none', padding: 0, color: 'var(--magenta-700)', font: '700 14px var(--font-sans)', cursor: 'pointer' }}>+ Colar conversa anterior</button>}
+        <div><AgnButton icon="arrow-right" disabled={noKey || busy || !msg.trim()} onClick={gen}>{busy ? 'Escrevendo…' : 'Gerar resposta'}</AgnButton></div>
+      </div>
+      {out ? (
+        <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {out.handoff ? <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--magenta-800)', background: 'var(--magenta-50)', padding: '10px 12px', borderRadius: 10 }}>A IA recomenda que você responda pessoalmente: {out.handoff}</div> : null}
+          {out.text ? <>
+            <AdField label="Resposta sugerida (pode editar)"><textarea value={edit} onChange={(e) => setEdit(e.target.value)} rows={5} style={{ ...ad.input, height: 'auto', padding: 12, lineHeight: 1.5, resize: 'vertical' }} /></AdField>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {waUrl ? <a href={waUrl} target="_blank" rel="noopener" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '0 18px', borderRadius: 999, background: 'var(--action-whatsapp)', color: '#fff', fontWeight: 800, fontSize: 14, textDecoration: 'none' }}><AgnIcon name="brand-whatsapp" size={18} />Abrir no WhatsApp</a> : null}
+              <AgnButton variant="secondary" onClick={copy}>Copiar resposta</AgnButton>
+              {edit.trim() !== out.text ? <AgnButton variant="ghost" onClick={saveExample}>Salvar minha versão como exemplo</AgnButton> : null}
+            </div>
+            {out.tools && out.tools.length ? <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Consultou: {out.tools.map((t) => ({ consultar_cardapio: 'cardápio', verificar_data: 'agenda', calcular_entrega: 'frete iFood', consultar_pedido: 'pedido', transferir_para_humana: 'equipe' }[t.tool] || t.tool)).join(', ')}</span> : null}
+          </> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function AgnQuick() {
+  const store = window.useFdtStore();
+  const shop = store.shop || {};
+  const site = location.origin + '/';
+  const brl = (n) => 'R$ ' + Number(n).toFixed(2).replace('.', ',');
+  const byCat = {};
+  (store.products || []).filter((p) => p.active !== false && !p.soldOut).forEach((p) => { (byCat[p.cat] = byCat[p.cat] || []).push(p); });
+  const menu = Object.keys(byCat).map((c) => c + ':\n' + byCat[c].map((p) => '• ' + p.name + ' — a partir de ' + brl(Math.min(...(p.sizes || [{ price: 0 }]).map((s) => s.price)))).join('\n')).join('\n\n');
+  const items = [
+    ['Saudação (mensagem de boas-vindas do WhatsApp Business)', 'Oi! Que bom que você chamou a Flor de Tangerina. A gente faz bolos, doces e sobremesas sob encomenda, com ' + '48 h de antecedência. O cardápio e os pedidos ficam no site: ' + site + ' Se preferir, me conta o que você procura que eu te ajudo.'],
+    ['Ausência (fora do horário)', 'Oi! Agora estamos fora do horário de atendimento (' + (shop.hours || '9h às 18h') + '). Você pode ver o cardápio e fazer o pedido pelo site a qualquer hora: ' + site + ' Amanhã a gente responde por aqui.'],
+    ['/cardapio', 'Nosso cardápio de hoje:\n\n' + menu + '\n\nPara pedir é só escolher no site: ' + site],
+    ['/prazo', 'As encomendas pedem 48 h de antecedência (alguns itens de Natal, um pouco mais). No site você escolhe o dia e só aparecem as datas que ainda dão tempo: ' + site],
+    ['/entrega', 'Entregamos em Porto Velho por motoboy do iFood. O valor é calculado pelo seu CEP no site, na hora do pedido. A retirada no ateliê (' + (shop.address || 'Total Ville 2, Aeroclube') + ') é grátis.'],
+    ['/pagamento', 'O pagamento é pelo site, com Pix ou cartão de crédito, processado com segurança pelo Efí Bank. O pedido entra na agenda assim que o pagamento é confirmado.'],
+    ['/natal', 'As encomendas de Natal vão até ' + (shop.cutoff || '20/12') + '. Os panetones e as cestas são feitos em pouca quantidade, então vale garantir logo: ' + site],
+  ];
+  const copy = (t) => { try { navigator.clipboard.writeText(t); window.FDT_SERVER.toast('Copiado. Cole no WhatsApp Business.'); } catch (e) { window.FDT_SERVER.toast('Não consegui copiar.', true); } };
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <span style={{ fontSize: 14, color: 'var(--text-muted)' }}>Textos prontos montados com o seu cardápio e as suas configurações. No app WhatsApp Business: Ferramentas comerciais → Mensagem de saudação, Mensagem de ausência e Respostas rápidas (o atalho, como /cardapio, você digita na conversa).</span>
+      {items.map(([t, body]) => (
+        <div key={t} style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><b style={{ color: 'var(--text-strong)' }}>{t}</b><AgnButton size="sm" variant="secondary" onClick={() => copy(body)}>Copiar</AgnButton></div>
+          <div style={{ fontSize: 14, lineHeight: 1.55, whiteSpace: 'pre-wrap', color: 'var(--text-body)', background: 'var(--surface-page)', borderRadius: 10, padding: 12 }}>{body}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function AdminAgente() {
   const [data, setData] = React.useState(null);
-  const [tab, setTab] = React.useState('config');
+  const [tab, setTab] = React.useState('copilot');
   const [err, setErr] = React.useState('');
   const [unread, setUnread] = React.useState(0);
   const reload = React.useCallback(() => agnApi('GET', '/api/admin/agent').then(setData).catch((e) => setErr(e.message)), []);
@@ -223,11 +304,11 @@ function AdminAgente() {
   React.useEffect(() => { const f = () => agnApi('GET', '/api/admin/agent/conversations').then((r) => setUnread(r.items.filter((c) => c.unread).length)).catch(() => {}); f(); const t = setInterval(f, 6000); return () => clearInterval(t); }, []);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <div><h1 style={ad.h1}>Atendente IA</h1><span style={{ fontSize: 14, color: 'var(--text-muted)' }}>Faz o pré-atendimento no WhatsApp: tira dúvidas com os dados reais da loja e passa para a equipe quando precisa. Você ajusta tudo aqui.</span></div>
+      <AdPageHeader title="Atendente IA" subtitle={'Sem a API oficial do WhatsApp: a IA responde no chat do site (' + (data && data.config.enabled && data.mode !== 'sem-chave' ? 'ligado' : 'desligado') + ') e escreve respostas para você enviar pelo seu WhatsApp Business.'} />
       {err ? <div role="alert" style={{ ...ad.card, color: 'var(--magenta-700)', fontWeight: 700 }}>{err}</div> : null}
       {data ? (<>
         <AgnTabs tab={tab} setTab={setTab} unread={unread} />
-        {tab === 'config' ? <AgnConfig data={data} reload={reload} /> : tab === 'test' ? <AgnTest data={data} reload={reload} /> : tab === 'chats' ? <AgnChats reload={reload} sim={data.whatsapp === 'mock'} /> : <AgnExamples data={data} reload={reload} />}
+        {tab === 'copilot' ? <AgnCopilot data={data} reload={reload} /> : tab === 'quick' ? <AgnQuick /> : tab === 'config' ? <AgnConfig data={data} reload={reload} /> : tab === 'test' ? <AgnTest data={data} reload={reload} /> : tab === 'chats' ? <AgnChats reload={reload} sim={data.whatsapp === 'mock'} /> : <AgnExamples data={data} reload={reload} />}
       </>) : !err ? <span style={{ fontSize: 14, color: 'var(--text-muted)' }}>Carregando…</span> : null}
     </div>
   );

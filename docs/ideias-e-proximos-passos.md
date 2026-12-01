@@ -1,0 +1,91 @@
+# Flor de Tangerina — ideias e próximos passos
+
+Prioridade: **Agora** (traz venda ou evita problema já), **Próximo** (próximas semanas), **Depois** (quando o básico estiver rodando).
+Esforço: P (horas), M (1–3 dias), G (1 semana ou mais).
+
+## 1. O que falta para vender de verdade (Agora)
+
+| O quê | Por quê | Esforço |
+|---|---|---|
+| Ligar o Efí Bank (Pix e cartão reais) | Hoje o pagamento é simulado: nenhum dinheiro entra. Precisa do Client ID, Secret, certificado e chave Pix. Guia: `docs/pagamentos-efi.md` | M |
+| Colocar a chave da IA (`ANTHROPIC_API_KEY` na Vercel) e ligar a atendente | Libera o chat do site e o copiloto de respostas | P |
+| Preencher o WhatsApp e o Instagram em Configurações | Faz aparecer os botões de WhatsApp no site e no chat | P |
+| Fotos próprias dos 11 produtos (e das 2 que estão sem foto) | As fotos atuais são de banco público e pedem crédito ao autor; foto própria vende mais | M (sessão de fotos) |
+| Trocar a senha do banco (Supabase) | Ela foi colada numa conversa; troque e atualize na Vercel | P |
+| Ligar o iFood Entrega Fácil | Hoje a cotação de frete é simulada | M |
+| Domínio próprio (ex.: flordetangerina.com.br) | Passa confiança e ajuda no Google | P |
+
+## 2. Funcionalidades
+
+**Agora / Próximo**
+- **Pedido rápido pelo WhatsApp**: botão "Pedir pelo WhatsApp" no produto, que abre a conversa já com o produto, tamanho e sabor escritos (sem API).
+- **Lista de espera** quando um produto esgota ou a agenda enche: a cliente deixa o WhatsApp e recebe o aviso quando abrir vaga.
+- **Encomenda personalizada** (bolo de aniversário com tema): formulário com foto de referência, número de pessoas e data → vira orçamento no painel.
+- **Sinal de 50%** para pedidos grandes (já existe no checkout para alguns casos; deixar configurável por produto).
+- **Cupom de primeira compra** e **cupom de aniversário** (a cliente informa a data de nascimento).
+- **Recompra em 1 toque** em "Meus pedidos" (já existe; destacar no e-mail de entrega).
+
+**Depois**
+- **Assinatura / clube**: uma caixa de doces por mês com desconto.
+- **Programa de pontos**: a cada R$ 100, ganha um mimo.
+- **Vale-presente** digital (a cliente compra um valor e manda para alguém).
+- **Encomendas corporativas** (kits de fim de ano para empresas) com tabela por quantidade.
+- **App instalável (PWA)**: o site vira ícone no celular, abre rápido e funciona sem sinal para ver o cardápio.
+
+## 3. Atendente IA (sem a API oficial do WhatsApp)
+
+Como ficou:
+1. **Chat do site** ("Tirar dúvidas"): responde na hora com cardápio, agenda e frete reais. Quando precisa de uma pessoa, mostra **Continuar no WhatsApp** com a pergunta já escrita.
+2. **Copiloto** (painel → Atendente IA → Responder no WhatsApp): você cola a mensagem da cliente, a IA escreve a resposta, você revisa e toca em **Abrir no WhatsApp**.
+3. **Respostas prontas** para o WhatsApp Business (saudação, ausência e atalhos como /cardapio, /prazo, /entrega).
+
+Próximos passos:
+- **Treinar com exemplos**: toda vez que você corrigir uma resposta no copiloto, salve como exemplo. Em 2–3 semanas ela responde do seu jeito.
+- **Perguntas frequentes do mês**: relatório no painel com o que mais perguntam (vira post e melhora o cardápio).
+- **Recuperar carrinho**: se a cliente conversou no chat e não comprou, mostrar no painel para você chamar no WhatsApp.
+- **Quando o volume crescer**: ligar a API oficial do WhatsApp (o sistema já está pronto: é só configurar as chaves e os modelos aprovados).
+
+## 4. Implementação e qualidade
+
+- **Monitoramento de erros** (ex.: Sentry) no site e no servidor: você fica sabendo de um erro antes da cliente reclamar.
+- **Alerta de pedido novo** no seu celular (notificação do navegador ou e-mail), mesmo com o painel fechado.
+- **Backup**: o Supabase já faz; ative o "Point in time recovery" quando o volume de pedidos crescer.
+- **Testes automáticos de ponta a ponta** do fluxo de compra (já temos 43 testes de servidor; falta simular a compra no navegador a cada publicação).
+- **Imagens em tamanho certo**: gerar versões menores das fotos para celular (site mais rápido no 4G).
+- **Tirar o React de modo de desenvolvimento** e pré-compilar as telas (o site carrega ~3× mais rápido).
+
+## 5. Segurança
+
+- **Trocar a senha do banco** (item do "Agora").
+- **Duas etapas no login do painel** (código no e-mail ou app autenticador).
+- **Usuários separados** para quem ajuda na cozinha (vê produção, não vê faturamento).
+- **Política de privacidade e termos** no rodapé (LGPD): o que guardamos, por quanto tempo, e como pedir para apagar.
+- **Prazo para apagar conversas** do chat (ex.: 180 dias) e mascarar telefone nas listas.
+- **Revisão de segurança** antes de ligar o pagamento real (já foi feita uma; repetir com o Efí ligado).
+
+## 6. Design e experiência
+
+- **Fotos próprias com o mesmo fundo e luz** (mesa de madeira clara, luz de janela): o site fica com cara de marca.
+- **Página "Sobre a confeiteira"**: foto sua, história, por que tangerina. Gente compra de gente.
+- **Selo de prazo no card** ("pronto em 48 h") e **avaliações com estrela** nos produtos.
+- **Filtro por ocasião** (Natal, aniversário, presente, café da tarde) além das categorias.
+- **Modo escuro** no painel (você usa à noite).
+- **Calendário de produção imprimível** e etiqueta de embalagem com QR do pedido (a base já existe).
+
+## 7. Marketing
+
+**Agora**
+- **Google Meu Negócio** com fotos, horário, link do site e WhatsApp: é o que aparece quando procuram "confeitaria Porto Velho".
+- **Instagram**: link do site na bio, destaques "Cardápio", "Natal", "Como pedir", "Avaliações".
+- **Campanha de Natal**: contagem regressiva nos stories até 20/12 usando o link do site.
+- **Pedir avaliação** depois da entrega (o sistema já manda o link): ofereça 10% na próxima compra.
+
+**Próximo**
+- **Indique uma amiga**: cupom para quem indica e para quem compra.
+- **Lista de transmissão no WhatsApp Business** com quem aceitou receber novidades (o checkout já pede a permissão).
+- **Datas fortes do ano**: Dia das Mães, Dia dos Namorados, Páscoa, Festa Junina, Dia dos Pais, Natal. Monte um cardápio especial para cada uma.
+- **Parcerias**: floriculturas, cafés e lojas de presente de Porto Velho (combo flor + bolo).
+
+**Depois**
+- **Anúncios locais** (Instagram/Google) com raio de 10 km, só nas semanas das datas fortes.
+- **E-mail mensal** com o cardápio do mês para quem aceitou receber.

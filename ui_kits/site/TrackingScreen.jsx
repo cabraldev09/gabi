@@ -30,7 +30,8 @@ function TrackingScreen({ code, go, reorder }) {
   if (!order) {
     const found = srv ? store.orders : q.replace(/\D/g, '').length >= 8 ? store.orders.filter((o) => o.customer.whatsapp.replace(/\D/g, '').endsWith(q.replace(/\D/g, '').slice(-8))) : [];
     return (
-      <main style={{ maxWidth: 640, margin: '0 auto', padding: '48px var(--gutter) 80px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <main style={{ maxWidth: 640, margin: '0 auto', padding: '16px var(--gutter) 80px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div><BackBar go={go} to="home" /></div>
         <h1 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 42, color: 'var(--text-strong)' }}>Meus pedidos</h1>
         {srv ? (
           <p style={{ margin: 0, fontSize: 16 }}>{store.orders.length ? 'Os pedidos feitos neste aparelho ficam aqui.' : 'Você ainda não tem pedidos neste aparelho.'} Para ver um pedido feito em outro aparelho, abra o link que a gente mandou no seu WhatsApp ou e-mail.</p>
@@ -55,7 +56,8 @@ function TrackingScreen({ code, go, reorder }) {
   const done = order.status === 'entregue';
   const advance = () => idx < steps.length - 1 && window.FDT_STORE.save((s) => ({ ...s, orders: s.orders.map((o) => o.code === code ? { ...o, status: steps[idx + 1].id } : o) }));
   return (
-    <main style={{ maxWidth: 'var(--container-max)', margin: '0 auto', padding: '40px var(--gutter) 80px', boxSizing: 'border-box' }}>
+    <main style={{ maxWidth: 'var(--container-max)', margin: '0 auto', padding: '16px var(--gutter) 80px', boxSizing: 'border-box' }}>
+      <BackBar go={go} to="tracking" label="Meus pedidos" />
       <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-muted)' }}>Pedido {order.code}</span>
       <h1 style={{ margin: '8px 0 24px', fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 42, color: 'var(--text-strong)' }}>{st.label}</h1>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 40, alignItems: 'start' }}>
@@ -88,12 +90,7 @@ function TrackingScreen({ code, go, reorder }) {
         </div>
         <aside style={{ display: 'flex', flexDirection: 'column', gap: 14, background: 'var(--surface-card)', border: '1px solid var(--border-soft)', borderRadius: 'var(--radius-lg)', padding: 22 }}>
           <span style={ctLabel}>Resumo do pedido</span>
-          {order.items.map((it, i) => (
-            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 15 }}>
-              <span>{it.qty}× {it.name}{it.size ? ' · ' + it.size : ''}{it.flavor ? ' · ' + it.flavor : ''}</span>
-              <b style={{ color: 'var(--text-strong)', whiteSpace: 'nowrap' }}>{window.FDT_brl(it.price * it.qty)}</b>
-            </div>
-          ))}
+          {order.items.map((it, i) => <ItemLine key={i} item={it} size={52} />)}
           {order.fee ? <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15 }}><span>Entrega{order.bairro ? ' · ' + order.bairro : ''}</span><b style={{ color: 'var(--text-strong)' }}>{window.FDT_brl(order.fee)}</b></div> : null}
           <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 12, borderTop: '1px solid var(--border-soft)', fontSize: 17 }}><b style={{ color: 'var(--text-strong)' }}>Total</b><b style={{ color: 'var(--text-price)' }}>{window.FDT_brl(order.total)}</b></div>
           <div style={{ fontSize: 14, color: 'var(--text-muted)', lineHeight: 1.5 }}>{order.mode === 'Entrega' ? 'Entrega' : 'Retirada no ateliê'} em {order.date}{order.mode === 'Entrega' && order.address ? ' · ' + order.address : ''}</div>

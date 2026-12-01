@@ -105,7 +105,7 @@ function AdminSettings({ store }) {
   const shop = store.shop || { name: 'Flor de Tangerina', address: 'Total Ville 2, Aeroclube · Porto Velho', closed: 'Domingo e segunda', hours: '9h às 18h', cutoff: '20/12' };
   const [s, setS] = React.useState(shop);
   const dirty = JSON.stringify(s) !== JSON.stringify(shop);
-  const saveShop = () => window.confirmSave({ title: 'Salvar dados da loja?', changes: [s.address, 'Atendimento: ' + s.hours], saved: 'Dados da loja salvos' }, () => window.FDT_STORE.save((x) => ({ ...x, shop: s })));
+  const saveShop = () => window.confirmSave({ title: 'Salvar dados da loja?', changes: [s.address, 'Atendimento: ' + s.hours, s.whatsapp ? 'WhatsApp: ' + s.whatsapp : 'Sem WhatsApp no site'], saved: 'Dados da loja salvos' }, () => window.FDT_STORE.save((x) => ({ ...x, shop: s })));
   const [ifLive, setIfLive] = React.useState(false);
   React.useEffect(() => { window.FDT_SERVER.admin.health().then((h) => setIfLive(!!h && h.ifood === 'ifood')); }, []);
   const connected = Object.entries(integ).filter(([k, x]) => (k === 'ifood' ? ifLive : x.ok)).length;
@@ -124,6 +124,8 @@ function AdminSettings({ store }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 12 }}>
           <AdField label="Endereço de saída"><input style={ad.input} value={s.address} onChange={(e) => setS({ ...s, address: e.target.value })} /></AdField>
           <AdField label="Horário de atendimento"><input style={ad.input} value={s.hours} onChange={(e) => setS({ ...s, hours: e.target.value })} /></AdField>
+          <AdField label="WhatsApp da loja (com DDD)"><input style={ad.input} inputMode="tel" placeholder="(69) 99999-0000" value={s.whatsapp || ''} onChange={(e) => setS({ ...s, whatsapp: e.target.value.replace(/[^\d() -]/g, '').slice(0, 16) })} /></AdField>
+          <AdField label="Instagram"><input style={ad.input} placeholder="@flordetangerina" value={s.instagram || ''} onChange={(e) => setS({ ...s, instagram: e.target.value.replace(/\s/g, '').slice(0, 31) })} /></AdField>
           <AdField label="Dias de atendimento"><button onClick={() => window.adminGo && window.adminGo('agenda')} style={{ ...ad.input, textAlign: 'left', cursor: 'pointer', color: 'var(--magenta-700)', fontWeight: 700 }}>Abrir a Agenda →</button></AdField>
           <AdField label="Último dia de encomendas de Natal"><input style={ad.input} value={s.cutoff} onChange={(e) => setS({ ...s, cutoff: e.target.value.replace(/[^\d/]/g, '').slice(0, 5) })} /></AdField>
         </div>

@@ -54,9 +54,9 @@ function AdminAgenda({ store }) {
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 16, alignItems: 'start' }}>
         <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 12, gridColumn: '1 / -1' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-            <AgButton size="sm" variant="secondary" icon="chevron-left" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>Mês anterior</AgButton>
-            <b style={{ fontFamily: 'var(--font-serif)', fontSize: 24, fontWeight: 500, color: 'var(--text-strong)' }}>{AG_MONTHS[month.getMonth()]} {month.getFullYear()}</b>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <AgButton size="sm" variant="secondary" icon="chevron-left" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>Anterior</AgButton>
+            <b style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(19px, 2.4vw, 24px)', fontWeight: 500, color: 'var(--text-strong)', textAlign: 'center', whiteSpace: 'nowrap' }}>{AG_MONTHS[month.getMonth()]} {month.getFullYear()}</b>
             <AgButton size="sm" variant="secondary" iconRight="chevron-right" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>Próximo</AgButton>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6 }}>
@@ -103,7 +103,7 @@ function AdminAgenda({ store }) {
               <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: 'var(--text-muted)' }}>{ag.weekly[wd].open ? 'atende' : 'fechado'}<Toggle label={'Atender ' + AG_WEEK[i]} on={!!ag.weekly[wd].open} onChange={(v) => setWeekly(wd, { open: v })} /></span>
             </div>
           ))}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, borderTop: '1px solid var(--border-soft)', paddingTop: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 112px), 1fr))', gap: 10, borderTop: '1px solid var(--border-soft)', paddingTop: 12 }}>
             <AdField label="Pedidos/dia"><input style={ad.input} inputMode="numeric" value={ag.defaultCapacity} onChange={(e) => A.save({ ...ag, defaultCapacity: Math.max(0, parseInt(e.target.value.replace(/\D/g, '') || '0', 10)) })} /></AdField>
             <AdField label="Abre"><input style={ad.input} type="time" value={ag.hours.open} onChange={(e) => A.save({ ...ag, hours: { ...ag.hours, open: e.target.value } })} /></AdField>
             <AdField label="Fecha"><input style={ad.input} type="time" value={ag.hours.close} onChange={(e) => A.save({ ...ag, hours: { ...ag.hours, close: e.target.value } })} /></AdField>

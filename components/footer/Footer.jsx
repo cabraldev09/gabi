@@ -3,7 +3,7 @@ import { Logo } from '../brand/Logo.jsx';
 import { Icon } from '../core/Icon.jsx';
 import { PaymentBrands } from '../core/PaymentBrands.jsx';
 
-const heading = { fontFamily: 'var(--font-serif)', fontSize: 13, fontWeight: 700, letterSpacing: 'var(--tracking-eyebrow)', textTransform: 'uppercase', margin: '0 0 14px', color: 'var(--creme-100)' };
+const heading = { fontFamily: 'var(--font-sans)', fontSize: 15, fontWeight: 800, margin: '0 0 14px', color: 'var(--creme-100)' };
 const row = { display: 'flex', alignItems: 'flex-start', gap: 10, fontFamily: 'var(--font-sans)', fontSize: 15, lineHeight: 1.5, color: '#fff', textDecoration: 'none' };
 
 export function Footer({

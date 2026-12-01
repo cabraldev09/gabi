@@ -20,7 +20,7 @@ function AdminPayments({ store }) {
   const fees = tx.filter((t) => t.ok).reduce((s, t) => s + t.fee, 0);
   const cardPending = tx.filter((t) => t.ok && t.m !== 'PIX').reduce((s, t) => s + t.net, 0);
   const rows = [['Pix', 'pix', 1], ['Cartão à vista', 'card', 1], ['Cartão 2–6×', 'card', 3], ['Cartão 7–12×', 'card', 10]];
-  const kpi = (l, v, sub, tone) => <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 4 }}><span style={ad.label}>{l}</span><b style={{ fontSize: 26, fontWeight: 800, color: tone || 'var(--text-strong)', fontVariantNumeric: 'tabular-nums' }}>{v}</b>{sub ? <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{sub}</span> : null}</div>;
+  const kpi = (l, v, sub, tone) => <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 4 }}><span style={ad.label}>{l}</span><b style={{ fontSize: 'clamp(19px, 2.2vw, 26px)', fontWeight: 800, whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', color: tone || 'var(--text-strong)', fontVariantNumeric: 'tabular-nums' }}>{v}</b>{sub ? <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{sub}</span> : null}</div>;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
@@ -86,7 +86,7 @@ function AdminOverview({ store, go }) {
     store.ingredients && store.ingredients.filter((i) => i.qty <= i.min).length && ['package', `${store.ingredients.filter((i) => i.qty <= i.min).length} insumo(s) abaixo do mínimo`, 'stock', 'Ver estoque'],
     orders.filter((o) => o.status === 'recebido').length && ['clock', `${orders.filter((o) => o.status === 'recebido').length} pedido(s) aguardando pagamento`, 'orders', 'Ver'],
   ].filter(Boolean);
-  const kpi = (l, v, d) => <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 4 }}><span style={ad.label}>{l}</span><b style={{ fontSize: 28, fontWeight: 800, color: 'var(--text-strong)', fontVariantNumeric: 'tabular-nums' }}>{v}</b>{d ? <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--oliva-700)' }}>{d}</span> : null}</div>;
+  const kpi = (l, v, d) => <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 4 }}><span style={ad.label}>{l}</span><b style={{ fontSize: 'clamp(19px, 2.2vw, 26px)', fontWeight: 800, whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--text-strong)', fontVariantNumeric: 'tabular-nums' }}>{v}</b>{d ? <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--oliva-700)' }}>{d}</span> : null}</div>;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
@@ -113,12 +113,12 @@ function AdminOverview({ store, go }) {
         </div>
         <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <b style={{ color: 'var(--text-strong)' }}>Precisa da sua atenção</b>
-          {alerts.length ? alerts.map(([ic, t, tab, cta]) => <div key={t} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 12, background: 'var(--surface-page)', border: '1px solid var(--border-soft)' }}><PyIcon name={ic} size={18} color="var(--magenta-500)" /><span style={{ flex: 1, fontSize: 14 }}>{t}</span><PyButton size="sm" variant="ghost" onClick={() => go(tab)}>{cta}</PyButton></div>) : <span style={{ fontSize: 14, color: 'var(--text-muted)' }}>Tudo em dia.</span>}
+          {alerts.length ? alerts.map(([ic, t, tab, cta]) => <div key={t} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px 10px', padding: '10px 12px', borderRadius: 12, background: 'var(--surface-page)', border: '1px solid var(--border-soft)' }}><PyIcon name={ic} size={18} color="var(--magenta-500)" /><span style={{ flex: 1, fontSize: 14 }}>{t}</span><PyButton size="sm" variant="ghost" onClick={() => go(tab)}>{cta}</PyButton></div>) : <span style={{ fontSize: 14, color: 'var(--text-muted)' }}>Tudo em dia.</span>}
         </div>
       </div>
       <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><b style={{ color: 'var(--text-strong)' }}>Pedidos por etapa</b><PyButton size="sm" variant="ghost" iconRight="arrow-right" onClick={() => go('orders')}>Abrir pedidos</PyButton></div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 110px), 1fr))', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 132px), 1fr))', gap: 8 }}>
           {byStatus.map((s) => <button key={s.id} onClick={() => go('orders')} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, padding: 12, borderRadius: 14, border: '1px solid var(--border-soft)', background: s.n ? 'var(--magenta-50)' : 'var(--surface-page)', cursor: 'pointer', fontFamily: 'var(--font-sans)', textAlign: 'left' }}><PyIcon name={s.icon} size={16} color={s.n ? 'var(--magenta-500)' : 'var(--text-muted)'} /><b style={{ fontSize: 22, color: 'var(--text-strong)' }}>{s.n}</b><span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', lineHeight: 1.2 }}>{s.label}</span></button>)}
         </div>
       </div>

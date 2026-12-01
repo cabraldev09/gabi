@@ -35,7 +35,8 @@ function GiftBoxScreen({ go, addToCart, season }) {
     go('cart');
   };
   return (
-    <main style={{ maxWidth: 'var(--container-max)', margin: '0 auto', padding: '40px var(--gutter) 80px', boxSizing: 'border-box' }}>
+    <main style={{ maxWidth: 'var(--container-max)', margin: '0 auto', padding: '16px var(--gutter) 80px', boxSizing: 'border-box' }}>
+      <BackBar go={go} to="home" />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 28 }}>
         
         <h1 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 'clamp(34px, 4.6vw, 48px)', lineHeight: 1.05, color: 'var(--text-strong)' }}>Sua caixa de doces, do seu jeito</h1>
@@ -43,7 +44,7 @@ function GiftBoxScreen({ go, addToCart, season }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 32, alignItems: 'start' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <GbStep n="1" title="Para quem é?">
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 10 }}>
               {[['Para presentear', 'gift', 'Com tag, laço e cartão escrito à mão'], ['Para mim', 'heart', 'Caixa simples, sem cartão']].map(([v, ic, d]) => (
                 <button key={v} onClick={() => setForWho(v)} className="fdt-press" style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 6, padding: 14, borderRadius: 'var(--radius-md)', cursor: 'pointer', fontFamily: 'var(--font-sans)', border: forWho === v ? '1.5px solid var(--magenta-500)' : '1px solid var(--border-soft)', background: forWho === v ? 'var(--magenta-50)' : 'var(--surface-page)', transition: 'all var(--dur-base) var(--ease-out)' }}>
                   <GbIcon name={ic} size={22} color="var(--magenta-500)" />
@@ -61,9 +62,8 @@ function GiftBoxScreen({ go, addToCart, season }) {
             <div style={{ height: 6, borderRadius: 999, background: 'var(--creme-200)', overflow: 'hidden' }}><div style={{ width: Math.min(100, used / slots * 100) + '%', height: '100%', background: 'var(--oliva-500)', transition: 'width var(--dur-slow) var(--ease-out)' }}></div></div>
             <div>
               {GB_ITEMS.map((it) => (
-                <div key={it.id} style={{ display: 'grid', gridTemplateColumns: '1fr auto auto', gap: 14, alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--border-soft)' }}>
-                  <span style={{ fontSize: 15, color: 'var(--text-strong)', fontWeight: 600 }}>{it.name}</span>
-                  <span style={{ fontSize: 14, color: 'var(--text-muted)' }}>{window.FDT_brl(it.price)}</span>
+                <div key={it.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 12, alignItems: 'center', padding: '10px 0', borderBottom: '1px solid var(--border-soft)' }}>
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}><span style={{ fontSize: 15, color: 'var(--text-strong)', fontWeight: 600, lineHeight: 1.3 }}>{it.name}</span><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{window.FDT_brl(it.price)}</span></span>
                   <GbQty value={qty[it.id] || 0} min={0} max={slots} onChange={(n) => (n <= (qty[it.id] || 0) || used < slots) && setItem(it.id, n)} />
                 </div>
               ))}

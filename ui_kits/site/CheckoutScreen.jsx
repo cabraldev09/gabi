@@ -42,7 +42,7 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
   const placeNow = () => {
     const code = window.FDT_STORE.newCode();
     const gift = cart.find((i) => i.gift) ? cart.find((i) => i.gift).gift : null;
-    const order = { code, createdAt: new Date().toISOString().slice(0, 16), customer: { name: f.name, cpf: f.cpf, whatsapp: f.whatsapp, email: f.email, optin: !!f.optin }, items: cart.map(({ name, size, flavor, price, qty }) => ({ name, size, flavor, price, qty })), mode: checkout.mode, cep: checkout.cep, address: checkout.mode === 'Entrega' ? checkout.address + (f.complement.trim() ? ' · ' + f.complement.trim() : '') : '', delivery: checkout.mode === 'Entrega' && checkout.delivery ? { provider: 'iFood', quoteId: checkout.delivery.quoteId, km: checkout.delivery.km, eta: checkout.delivery.eta, quote: { original: checkout.delivery.original, discount: checkout.delivery.discount, final: checkout.delivery.final, eta: checkout.delivery.eta, km: checkout.delivery.km } } : null, fee: checkout.fee, discount, coupon: lost ? '' : checkout.coupon, total, deposit: split ? dueNow : null, date: fmtDay(date), pay: f.pay, payment: { gateway: P.provider, method: isCard ? 'CREDIT_CARD' : 'PIX', installments: isCard ? f.inst : 1, brand: isCard ? ccBrand : '', last4: isCard ? f.cc.replace(/\D/g, '').slice(-4) : '', fee: P.fee(total, isCard ? 'card' : 'pix', f.inst), status: isCard ? 'CONFIRMED' : 'PENDING' }, notes: f.notes, status: isCard ? 'confirmado' : 'recebido', gift, deliveryCode: String(Math.floor(1000 + Math.random() * 9000)) };
+    const order = { code, createdAt: new Date().toISOString().slice(0, 16), customer: { name: f.name, cpf: f.cpf, whatsapp: f.whatsapp, email: f.email, optin: !!f.optin }, items: cart.map(({ id, name, size, flavor, price, qty, note }) => ({ id, name, size, flavor, price, qty, note })), mode: checkout.mode, cep: checkout.cep, address: checkout.mode === 'Entrega' ? checkout.address + (f.complement.trim() ? ' · ' + f.complement.trim() : '') : '', delivery: checkout.mode === 'Entrega' && checkout.delivery ? { provider: 'iFood', quoteId: checkout.delivery.quoteId, km: checkout.delivery.km, eta: checkout.delivery.eta, quote: { original: checkout.delivery.original, discount: checkout.delivery.discount, final: checkout.delivery.final, eta: checkout.delivery.eta, km: checkout.delivery.km } } : null, fee: checkout.fee, discount, coupon: lost ? '' : checkout.coupon, total, deposit: split ? dueNow : null, date: fmtDay(date), pay: f.pay, payment: { gateway: P.provider, method: isCard ? 'CREDIT_CARD' : 'PIX', installments: isCard ? f.inst : 1, brand: isCard ? ccBrand : '', last4: isCard ? f.cc.replace(/\D/g, '').slice(-4) : '', fee: P.fee(total, isCard ? 'card' : 'pix', f.inst), status: isCard ? 'CONFIRMED' : 'PENDING' }, notes: f.notes, status: isCard ? 'confirmado' : 'recebido', gift, deliveryCode: String(Math.floor(1000 + Math.random() * 9000)) };
     window.FDT_STORE.save((s) => ({ ...s, orders: [order, ...s.orders], coupons: order.coupon ? s.coupons.map((x) => x.code === order.coupon ? { ...x, used: (x.used || 0) + 1 } : x) : s.coupons }));
     onPlaced(order);
   };
@@ -50,7 +50,8 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
     <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><span style={ctLabel}>{label}</span><input value={f[k]} onChange={k === 'whatsapp' ? (e) => setF({ ...f, whatsapp: phone(e.target.value) }) : set(k)} style={ctInput} {...props} /></label>
   );
   return (
-    <main style={{ maxWidth: 'var(--container-max)', margin: '0 auto', padding: '40px var(--gutter) 80px', boxSizing: 'border-box' }}>
+    <main style={{ maxWidth: 'var(--container-max)', margin: '0 auto', padding: '16px var(--gutter) 80px', boxSizing: 'border-box' }}>
+      <BackBar go={go} to="cart" label="Voltar para a sacola" />
       <CheckoutSteps step={2} />
       <h1 style={{ margin: '0 0 24px', fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 'clamp(34px, 4.6vw, 48px)', lineHeight: 1.05, color: 'var(--text-strong)' }}>Seus dados</h1>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 40, alignItems: 'start' }}>
@@ -94,7 +95,7 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
         </div>
         <aside style={{ background: 'var(--surface-card)', border: '1px solid var(--border-soft)', borderRadius: 'var(--radius-lg)', padding: 24, display: 'flex', flexDirection: 'column', gap: 12, boxShadow: 'var(--shadow-sm)' }}>
           <span style={ctLabel}>Resumo</span>
-          {cart.map((i, k) => <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, gap: 12 }}><span>{i.qty}× {i.name}{i.size ? ' · ' + i.size : ''}</span><span>{brl(i.price * i.qty)}</span></div>)}
+          {cart.map((i, k) => <ItemLine key={k} item={i} size={52} />)}
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}><span>{checkout.mode === 'Entrega' ? 'Entrega (motoboy iFood)' : 'Retirada'}</span><span>{checkout.fee ? brl(checkout.fee) : 'grátis'}</span></div>
           {lost ? <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--magenta-700)', background: 'var(--magenta-50)', padding: '8px 10px', borderRadius: 10 }}>Cupom {checkout.coupon} removido: {recheck.msg.toLowerCase()}</div> : null}
           {discount ? <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: 'var(--oliva-700)', fontWeight: 700 }}><span>Cupom {checkout.coupon}</span><span>− {brl(discount)}</span></div> : null}
@@ -138,6 +139,7 @@ function ConfirmationScreen({ order, go }) {
               {window.FDT_DEMO && (!window.FDT_SERVER.server || window.FDT_PAYMENTS_SIMULATED) ? <button onClick={() => (window.FDT_SERVER.server ? window.FDT_SERVER.site.demoPay(order.code).catch((e) => window.FDT_SERVER.toast(e.message, true)) : simulatePix())} style={{ alignSelf: 'flex-start', border: 'none', background: 'none', color: 'var(--magenta-500)', fontWeight: 700, fontSize: 13, cursor: 'pointer', padding: 0, textDecoration: 'underline' }}>Simular Pix recebido (protótipo)</button> : null}
             </div>
           ) : null}
+          {order.items && order.items.length ? <div style={{ width: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 12, padding: 16, borderRadius: 16, background: 'var(--surface-card)', border: '1px solid var(--border-soft)' }}>{order.items.map((it, k) => <ItemLine key={k} item={it} size={48} />)}</div> : null}
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <CkButton icon="package" onClick={() => go('tracking', order.code)}>Acompanhar pedido</CkButton>
             <CkButton variant="ghost" onClick={() => go('home')}>Voltar ao início</CkButton>

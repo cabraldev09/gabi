@@ -42,7 +42,7 @@ function ShopCard({ product: p, onOpen, onAdd }) {
     <article className="shop-card">
       <button type="button" className="shop-media" onClick={onOpen} aria-label={'Ver ' + p.name} style={{ filter: p.soldOut ? 'grayscale(.6)' : 'none' }}>
         <ShopPhoto src={p.image} alt={p.name} />
-        {badge ? <span style={{ position: 'absolute', top: 10, left: 10 }}><ScBadge size="sm" variant={badge.variant} date={badge.date}>{badge.label}</ScBadge></span> : null}
+        {badge ? <span style={{ position: 'absolute', top: 8, left: 8, maxWidth: 'calc(100% - 16px)', overflow: 'hidden', borderRadius: 999 }}><ScBadge size="sm" variant={badge.variant} date={badge.date}>{badge.label}</ScBadge></span> : null}
       </button>
       <div>
         <h3 className="shop-name" onClick={onOpen}>{p.name}</h3>
@@ -65,4 +65,25 @@ function ShopGrid({ products, go, addToCart, style }) {
   );
 }
 
-Object.assign(window, { ShopCard, ShopGrid, ShopPhoto, shopBRL });
+// foto do item de um pedido/sacola: pelo id; pedidos antigos sem id caem pelo nome
+function fdtImg(id, name) {
+  const P = window.FDT_PRODUCTS || [];
+  const p = (id && P.find((x) => x.id === id)) || (name && P.find((x) => x.name === name));
+  return p ? p.image : null;
+}
+
+function ItemLine({ item, size = 56 }) {
+  const src = item.id === 'caixa' ? null : fdtImg(item.id, item.name);
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: size + 'px minmax(0,1fr) auto', gap: 12, alignItems: 'center' }}>
+      <span style={{ width: size, height: size, borderRadius: 12, overflow: 'hidden', background: 'var(--creme-200)', display: 'block' }}>{src ? <img src={src} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : <ShopPhoto alt="" />}</span>
+      <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <span style={{ fontWeight: 700, color: 'var(--text-strong)', fontSize: 15, lineHeight: 1.3 }}>{item.qty}× {item.name}</span>
+        {item.size || item.flavor ? <span style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.35 }}>{[item.size, item.flavor].filter(Boolean).join(' · ')}</span> : null}
+      </span>
+      <b style={{ whiteSpace: 'nowrap', color: 'var(--text-strong)', fontSize: 15 }}>{shopBRL(item.price * item.qty)}</b>
+    </div>
+  );
+}
+
+Object.assign(window, { ShopCard, ShopGrid, ShopPhoto, shopBRL, fdtImg, ItemLine });

@@ -242,7 +242,7 @@ test('agente: desligado não responde; ligado responde pela API oficial com as f
   await e.agent.handleInbound({ from: '5569999990000', text: 'Quanto custa um bolo?', id: 'm2' });
   assert.equal(e.sent.length, 1); assert.match(e.sent[0].body, /R\$ 89/);
   const req = e.calls[0];
-  assert.equal(req.model, 'claude-opus-5-5'); assert.equal(req.tool_choice, undefined, 'tool_choice forçado dá 400 no Opus 5.5');
+  assert.equal(req.model, 'claude-haiku-5-5', 'padrão é o modelo rápido e barato'); assert.equal(req.tool_choice, undefined, 'sem tool_choice forçado');
   assert.equal(req.temperature, undefined); assert.deepEqual(req.thinking, { type: 'adaptive' });
   assert.equal(req.fallbacks, 'default'); assert.ok(req.betas.includes('server-side-fallback-2026-07-01'));
   assert.match(req.system[0].text, /Nunca invente/); assert.match(req.system[0].text, /Regras fixas/);
@@ -303,6 +303,46 @@ test('agente: limite diário e erro da API viram transferência, nunca silêncio
   const d = await agentEnv(() => text('ok')); await d.agent.saveConfig({ ...(await d.agent.getConfig()), enabled: true, dailyLimit: 1 }, 't');
   await d.agent.handleInbound({ from: '5569666660000', text: 'oi', id: 'd1' }); await d.agent.handleInbound({ from: '5569666660001', text: 'oi', id: 'd2' });
   assert.equal(d.calls.length, 1); assert.equal((await d.db.prepare("SELECT mode FROM conversations WHERE phone='5569666660001'").get()).mode, 'human');
+});
+
+test('chat do site: desligado some; ligado responde sem WhatsApp, avisa o canal e tem limite por sessão', async () => {
+  const e = await agentEnv(() => text('Temos panetone de tangerina a partir de R$ 79,00.'));
+  const sid = 'a'.repeat(32);
+  assert.equal(await e.agent.webChatOn(), false);
+  await assert.rejects(() => e.agent.webChat({ session: sid, text: 'oi' }), (x) => x.status === 404);
+  await e.agent.saveConfig({ ...(await e.agent.getConfig()), enabled: true }, 't');
+  await e.orders.putState('shop', { whatsapp: '(69) 99999-1234' });
+  const r = await e.agent.webChat({ session: sid, text: 'Tem panetone?' });
+  assert.match(r.text, /panetone/); assert.equal(r.handoff, false);
+  assert.match(r.whatsapp, /^https:\/\/wa\.me\/5569999991234\?text=/);
+  assert.equal(e.sent.length, 0, 'chat do site não envia nada pelo WhatsApp');
+  assert.match(e.calls[0].system[0].text, /chat do site/);
+  await assert.rejects(() => e.agent.webChat({ session: 'curta', text: 'oi' }), (x) => x.status === 400);
+  for (let i = 0; i < 20; i++) await e.agent.webChat({ session: 'b'.repeat(32), text: 'pergunta ' + i }).catch(() => {});
+  await assert.rejects(() => e.agent.webChat({ session: 'b'.repeat(32), text: 'mais uma' }), (x) => x.status === 429);
+  const h = await e.agent.webChat({ session: 'c'.repeat(32), text: 'quero falar com um atendente' });
+  assert.equal(h.handoff, true); assert.match(h.whatsapp, /wa\.me/);
+});
+
+test('chat do site: só vê pedido com o token do próprio aparelho', async () => {
+  let step = 0;
+  const e = await agentEnv(() => { step++; return step % 2 ? useTool('consultar_pedido', { codigo: 'FT-7' }) : text('ok'); });
+  await e.agent.saveConfig({ ...(await e.agent.getConfig()), enabled: true }, 't');
+  await e.orders.syncOrder({ code: 'FT-7', status: 'producao', mode: 'Retirada no ateliê', date: 'Qua, 02/12', total: 50, createdAt: '2026-11-30T10:00', customer: customer(), items: [{ name: 'Bolo', qty: 1, price: 50 }] }, { baseline: true });
+  await e.db.prepare("UPDATE orders SET track_token='tok-certo' WHERE code='FT-7'").run();
+  await e.agent.webChat({ session: 'd'.repeat(32), text: 'cadê o FT-7?', own: [{ code: 'FT-7', t: 'tok-errado' }] });
+  assert.ok(JSON.parse(e.calls[1].messages.at(-1).content[0].content).erro, 'token errado: nada');
+  await e.agent.webChat({ session: 'e'.repeat(32), text: 'cadê o FT-7?', own: [{ code: 'FT-7', t: 'tok-certo' }] });
+  assert.equal(JSON.parse(e.calls[3].messages.at(-1).content[0].content).situacao, 'em produção');
+});
+
+test('copiloto: escreve a resposta para a equipe revisar, não envia e monta o link do WhatsApp', async () => {
+  const e = await agentEnv(() => text('Temos sim! O bolo de cenoura sai a partir de R$ 79,00.'));
+  const r = await e.agent.draft({ text: 'Tem bolo de cenoura pra sábado?', phone: '(69) 98888-7777' });
+  assert.match(r.text, /cenoura/); assert.equal(e.sent.length, 0);
+  assert.match(r.whatsapp, /^https:\/\/wa\.me\/5569988887777\?text=Temos/);
+  assert.match(e.calls[0].system[0].text, /rascunho para a equipe/);
+  assert.equal((await e.db.prepare('SELECT COUNT(*) n FROM conversations').get()).n, 0, 'copiloto não cria conversa');
 });
 
 // ---------- regressões da revisão de segurança ----------

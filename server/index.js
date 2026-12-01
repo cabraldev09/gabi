@@ -110,7 +110,7 @@ async function initOnce() {
       });
       const promos = (await orders.getState('promos', [])).filter((x) => x.active);
       const agenda = await orders.getAgenda(); const taken = await orders.takenByDate(today);
-      return { now: Date.now(), today, products, categories: await orders.getState('categories', null), promos, shop: await orders.getState('shop', {}), agenda: { ...agenda, taken }, giftbox: catalog.shared.FDT_GIFTBOX, paymentsSimulated: simulatedPayments };
+      return { now: Date.now(), today, products, categories: await orders.getState('categories', null), promos, shop: await orders.getState('shop', {}), agenda: { ...agenda, taken }, giftbox: catalog.shared.FDT_GIFTBOX, paymentsSimulated: simulatedPayments, chat: await agent.webChatOn() };
     }
     async function adminState() {
       const state = {};
@@ -201,6 +201,14 @@ async function initOnce() {
       // ----- público: vitrine, cotação, cupom, pedido, acompanhamento -----
       if (M === 'GET' && p === '/api/public/state') return send(res, 200, await publicState());
       if (M === 'GET' && p === '/api/public/reviews') return send(res, 200, { items: await orders.publicReviews() });
+      // chat do site com a atendente IA: sessão anônima em cookie HttpOnly; limites por IP e por sessão
+      if (M === 'POST' && p === '/api/public/chat') {
+        if (!(await limiter.hit('chat:' + ip(req), Number(process.env.CHAT_IP_LIMIT) || 60, 3600e3))) throw httpError(429, 'Muitas mensagens. Continue pelo WhatsApp ou tente mais tarde.');
+        let sid = H.parseCookies(req).fdt_chat;
+        if (!/^[a-f0-9]{32}$/.test(sid || '')) { sid = crypto.randomBytes(16).toString('hex'); H.setCookie(res, req, 'fdt_chat', sid, { maxAge: 7 * 86400e3 }); }
+        const b = parseJson(await readBody(req, 8e3));
+        return send(res, 200, await agent.webChat({ session: sid, text: b.text, own: b.own }));
+      }
       if (M === 'POST' && p === '/api/delivery/quote') {
         if (!(await limiter.hit('quote:' + ip(req), 30, 10 * 60e3))) throw httpError(429, 'Muitas consultas de entrega. Tente em alguns minutos.');
         const b = parseJson(await readBody(req, 5e3)); const cep = String(b.cep || ''), address = catalog.clean(b.address, 200);

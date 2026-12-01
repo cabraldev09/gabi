@@ -66,10 +66,10 @@ function AdminProduction({ store }) {
         <div><h1 style={ad.h1}>Produção</h1><span style={{ fontSize: 14, color: 'var(--text-muted)' }}>O que fazer em cada dia, com insumos e custo.</span></div>
         <div style={{ display: 'flex', gap: 6 }}><PdButton size="sm" variant="secondary" onClick={() => shift(-7)}>← Semana</PdButton><PdButton size="sm" variant="secondary" onClick={() => shift(7)}>Semana →</PdButton></div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0,1fr))', gap: 6 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(76px, 1fr))', gap: 6, overflowX: 'auto', scrollSnapType: 'x mandatory', paddingBottom: 4 }}>
         {days.map((d) => { const k = pdKey(d); const n = byDay(k).length; const on = k === sel; const closed = !window.FDT_AGENDA.state(d).open; const isToday = k === pdKey(today); return (
-          <button key={k} onClick={() => setSel(k)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4, minHeight: 74, padding: 10, borderRadius: 14, cursor: 'pointer', fontFamily: 'var(--font-sans)', textAlign: 'left', border: on ? '1.5px solid var(--magenta-500)' : '1px solid var(--border-soft)', background: on ? 'var(--magenta-50)' : closed ? 'transparent' : 'var(--surface-card)', opacity: closed ? .55 : 1 }}>
-            <span style={{ fontSize: 11.5, fontWeight: 800, color: isToday ? 'var(--magenta-700)' : 'var(--text-muted)' }}>{PD_WEEK[d.getDay()]}{isToday ? ' · hoje' : ''}</span>
+          <button key={k} onClick={() => setSel(k)} style={{ scrollSnapAlign: 'start', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4, minHeight: 74, padding: 10, borderRadius: 14, cursor: 'pointer', fontFamily: 'var(--font-sans)', textAlign: 'left', border: on ? '1.5px solid var(--magenta-500)' : '1px solid var(--border-soft)', background: on ? 'var(--magenta-50)' : closed ? 'transparent' : 'var(--surface-card)', opacity: closed ? .55 : 1 }}>
+            <span style={{ fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap', color: isToday ? 'var(--magenta-700)' : 'var(--text-muted)' }}>{isToday ? 'Hoje' : PD_WEEK[d.getDay()]}</span>
             <b style={{ fontSize: 18, color: 'var(--text-strong)' }}>{d.getDate()}</b>
             {n ? <span style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>{Array.from({ length: Math.min(n, 6) }).map((_, j) => <span key={j} style={{ width: 7, height: 7, borderRadius: 999, background: 'var(--magenta-500)' }}></span>)}</span> : closed ? <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>fechado</span> : null}
           </button>

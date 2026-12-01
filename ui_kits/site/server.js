@@ -39,6 +39,10 @@
     if (ps.categories) patch.categories = ps.categories;
     window.FDT_STORE.replace(patch);
     window.FDT_PAYMENTS_SIMULATED = !!ps.paymentsSimulated;
+    window.FDT_CHAT = !!ps.chat;
+    const shop = ps.shop || {}; const wa = String(shop.whatsapp || '').replace(/\D/g, '');
+    if (wa.length >= 10) { window.FDT_WA = wa.length <= 11 ? '55' + wa : wa; window.FDT_CONFIG.whatsapp = wa.length === 11 ? '(' + wa.slice(0, 2) + ') ' + wa.slice(2, 7) + '-' + wa.slice(7) : shop.whatsapp; }
+    if (shop.instagram) window.FDT_CONFIG.instagram = '@' + String(shop.instagram).replace(/^@/, '');
   }
   async function refreshMine() {
     const list = mine(); const got = [];
@@ -54,6 +58,7 @@
     async placeOrder(payload) { const r = await post('/api/orders', payload); remember(r.order.code, r.token); mergeOrder(r.order); return r.order; },
     async applyCoupon(payload) { return post('/api/coupons/apply', payload); },
     async review(code, stars, text, show) { const t = (mine().find((x) => x.code === code) || {}).token; const r = await post(`/api/orders/${code}/review`, { t, stars, text, show: !!show }); await refreshMine(); return r; },
+    async chat(text) { return post('/api/public/chat', { text, own: mine().map((x) => ({ code: x.code, t: x.token })) }); },
     async demoPay(code) { const t = (mine().find((x) => x.code === code) || {}).token; await post(`/api/orders/${code}/demo-pay`, { t }); await refreshMine(); },
     refreshMine,
     // abre o link "/pedido/FT-1046?t=..." (vem do WhatsApp/e-mail): confere o token e guarda o pedido neste aparelho

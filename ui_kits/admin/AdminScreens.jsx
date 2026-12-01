@@ -162,7 +162,10 @@ function AdminOrders({ store }) {
     .filter((x) => filter === 'Todos' || (filter === 'Em aberto' ? x.status !== 'entregue' : x.status === 'entregue'))
     .filter((x) => !nq || ordNorm([x.code, x.customer.name, x.customer.email, x.address].join(' ')).includes(nq) || (dq.length >= 3 && String(x.customer.whatsapp || '').replace(/\D/g, '').includes(dq)));
   const shownSel = wide ? (list.find((x) => x.code === sel) || list[0]) : store.orders.find((x) => x.code === sel);
-  React.useEffect(() => { if (!sel) return; const f = (e) => { if (e.key === 'Escape') setSel(null); }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [sel]);
+  const openOrder = (code) => { if (!wide && !(history.state && history.state.sheet === 'order')) history.pushState({ tab: 'orders', sheet: 'order' }, '', location.hash); setSel(code); };
+  const closeOrder = () => { if (history.state && history.state.sheet === 'order') history.back(); else setSel(null); };
+  React.useEffect(() => { const f = (e) => { if (!(e.state && e.state.sheet === 'order')) setSel((cur) => (wide ? cur : null)); }; window.addEventListener('popstate', f); return () => window.removeEventListener('popstate', f); }, [wide]);
+  React.useEffect(() => { if (!sel) return; const f = (e) => { if (e.key === 'Escape') closeOrder(); }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [sel]);
   const opts = ['Todos', 'Em aberto', 'Entregues'];
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -181,7 +184,7 @@ function AdminOrders({ store }) {
           <ul className="ord-cards" aria-label="Lista de pedidos">
             {list.map((x) => (
               <li key={x.code}>
-                <button type="button" className="ord-card" onClick={() => setSel(x.code)} aria-label={'Abrir ' + x.code + ', ' + x.customer.name}>
+                <button type="button" className="ord-card" onClick={() => openOrder(x.code)} aria-label={'Abrir ' + x.code + ', ' + x.customer.name}>
                   <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}><b style={{ fontSize: 16, color: 'var(--text-strong)' }}>{x.code}</b><b style={{ fontSize: 16, color: 'var(--text-price)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{window.FDT_brl(x.total)}</b></span>
                   <span style={{ fontSize: 15, color: 'var(--text-strong)' }}>{x.customer.name} · {x.date}</span>
                   <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}><span style={{ fontSize: 13, color: 'var(--text-muted)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.mode === 'Entrega' ? window.FDT_WHERE(x) : 'Retirada'}</span><OrderStatus order={x} /></span>
@@ -196,7 +199,7 @@ function AdminOrders({ store }) {
               <thead><tr><th style={ad.th}>Pedido</th><th style={ad.th}>Cliente</th><th style={ad.th}>Dia</th><th style={{ ...ad.th, textAlign: 'right' }}>Total</th><th style={ad.th}>Status</th></tr></thead>
               <tbody>
                 {list.map((x) => (
-                  <tr key={x.code} className={'ord-row' + (shownSel && wide && x.code === shownSel.code ? ' is-on' : '')} onClick={() => setSel(x.code)} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSel(x.code); } }} aria-label={'Abrir ' + x.code}>
+                  <tr key={x.code} className={'ord-row' + (shownSel && wide && x.code === shownSel.code ? ' is-on' : '')} onClick={() => openOrder(x.code)} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openOrder(x.code); } }} aria-label={'Abrir ' + x.code}>
                     <td style={ad.td}><b>{x.code}</b><div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{x.mode === 'Entrega' ? window.FDT_WHERE(x) : 'Retirada'}</div></td>
                     <td style={ad.td}>{x.customer.name}</td>
                     <td style={{ ...ad.td, whiteSpace: 'nowrap' }}>{x.date}</td>
@@ -218,9 +221,9 @@ function AdminOrders({ store }) {
         {wide && shownSel ? <aside className="ord-panel" style={ad.card} aria-label={'Detalhes do ' + shownSel.code}><OrderDetail o={shownSel} setStatus={setStatus} /></aside> : null}
       </div>
       {!wide && shownSel ? ReactDOM.createPortal(
-        <div className="adm-sheet-bg" onClick={() => setSel(null)}>
+        <div className="adm-sheet-bg" onClick={closeOrder}>
           <div className="adm-sheet" role="dialog" aria-modal="true" aria-label={'Pedido ' + shownSel.code} onClick={(e) => e.stopPropagation()} style={{ padding: '18px 16px calc(24px + env(safe-area-inset-bottom))', maxHeight: '88vh' }}>
-            <OrderDetail o={shownSel} setStatus={setStatus} onClose={() => setSel(null)} />
+            <OrderDetail o={shownSel} setStatus={setStatus} onClose={closeOrder} />
           </div>
         </div>, document.body
       ) : null}

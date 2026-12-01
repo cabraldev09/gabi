@@ -153,7 +153,7 @@ function AdminStock({ store }) {
   const groups = Array.from(new Set(ings.map((i) => i.group || 'Outros')));
   const shopping = low.map((i) => ({ i, need: Math.max(i.min * 2 - (i.qty - (reserved[i.id] || 0)), 0) }));
   const toggleAuto = (v) => window.confirmSave({ title: (v ? 'Ligar' : 'Desligar') + ' controle automático?', text: v ? 'Ao mover um pedido para "Em produção", os insumos saem do estoque, e produtos sem insumo aparecem como esgotados no site.' : 'O estoque deixa de ser baixado sozinho e não esgota produtos no site.', confirm: v ? 'Ligar' : 'Desligar', saved: 'Configuração salva' }, () => S.save((s) => ({ ...s, stockAuto: v })));
-  const kpi = (l, v, sub, tone) => <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 4 }}><span style={ad.label}>{l}</span><b style={{ fontSize: 26, fontWeight: 800, color: tone || 'var(--text-strong)', fontVariantNumeric: 'tabular-nums' }}>{v}</b>{sub ? <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{sub}</span> : null}</div>;
+  const kpi = (l, v, sub, tone) => <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 4 }}><span style={ad.label}>{l}</span><b style={{ fontSize: 'clamp(19px, 2.2vw, 26px)', fontWeight: 800, whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', color: tone || 'var(--text-strong)', fontVariantNumeric: 'tabular-nums' }}>{v}</b>{sub ? <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{sub}</span> : null}</div>;
   if (buying) return <PurchaseForm store={store} onClose={() => { setBuying(false); setTab('insumos'); }} />;
   if (recipe) return <RecipeEditor store={store} product={recipe} onClose={() => setRecipe(null)} />;
   return (

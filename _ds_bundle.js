@@ -421,11 +421,9 @@ function OptionChips({
   }, label ? /*#__PURE__*/React.createElement("span", {
     style: {
       fontFamily: 'var(--font-sans)',
-      fontSize: 12,
+      fontSize: 14,
       fontWeight: 700,
-      color: 'var(--text-muted)',
-      letterSpacing: '.06em',
-      textTransform: 'uppercase'
+      color: 'var(--text-strong)'
     }
   }, label) : null, /*#__PURE__*/React.createElement("div", {
     role: "radiogroup",
@@ -530,11 +528,9 @@ Object.assign(__ds_scope, { QuantityStepper });
 // components/footer/Footer.jsx
 try { (() => {
 const heading = {
-  fontFamily: 'var(--font-serif)',
-  fontSize: 13,
-  fontWeight: 700,
-  letterSpacing: 'var(--tracking-eyebrow)',
-  textTransform: 'uppercase',
+  fontFamily: 'var(--font-sans)',
+  fontSize: 15,
+  fontWeight: 800,
   margin: '0 0 14px',
   color: 'var(--creme-100)'
 };

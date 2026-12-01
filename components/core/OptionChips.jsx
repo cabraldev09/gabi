@@ -3,7 +3,7 @@ import React from 'react';
 export function OptionChips({ label, options = [], value, onChange, disabled = false }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      {label ? <span style={{ fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '.06em', textTransform: 'uppercase' }}>{label}</span> : null}
+      {label ? <span style={{ fontFamily: 'var(--font-sans)', fontSize: 14, fontWeight: 700, color: 'var(--text-strong)' }}>{label}</span> : null}
       <div role="radiogroup" aria-label={label} style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
         {options.map((o) => {
           const opt = typeof o === 'string' ? { value: o, label: o } : o;

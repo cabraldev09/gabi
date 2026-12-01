@@ -3,12 +3,16 @@
 // instruções, conhecimento, exemplos corrigidos e histórico de versões. Usa o SDK oficial da Anthropic.
 const { httpError } = require('./http');
 
-const DEFAULT_MODEL = 'claude-opus-5-5';
+const DEFAULT_MODEL = 'claude-haiku-5-5';
 const MODELS = [
-  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5 (padrão, mais capaz)' },
-  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (mais rápido e barato)' },
-  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 (o mais barato)' },
+  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 (padrão: rápido e o mais barato, ótimo para atendimento)' },
+  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (equilíbrio entre custo e capacidade)' },
+  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5 (o mais capaz e o mais caro)' },
 ];
+const CHANNEL_NOTES = {
+  web: 'Canal: chat do site. A cliente está no site agora; para pedir, ela usa o próprio site. Se precisar de uma pessoa, use transferir_para_humana: o chat mostra o botão "Continuar no WhatsApp".',
+  copilot: 'Canal: rascunho para a equipe. Você está escrevendo uma resposta que a confeiteira vai revisar e enviar pelo WhatsApp dela. Escreva pronta para enviar, sem comentários para a equipe.',
+};
 
 const DEFAULT_CONFIG = {
   enabled: false,                // começa DESLIGADO: ligue só depois de testar na aba
@@ -90,11 +94,11 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
   }
 
   // ---------- prompt ----------
-  async function systemPrompt(cfg, conv) {
+  async function systemPrompt(cfg, conv, channel) {
     const examples = (await q('SELECT question, answer FROM agent_examples WHERE active = 1 ORDER BY id DESC LIMIT 20').all()).reverse();
     const shop = await orders.getState('shop', {});
     return [
-      `Seu nome é ${cfg.name}.`, cfg.instructions, FIXED_RULES,
+      `Seu nome é ${cfg.name}.`, cfg.instructions, FIXED_RULES, CHANNEL_NOTES[channel] || '',
       cfg.knowledge ? `Conhecimento da confeitaria (use quando a pergunta couber aqui):\n${cfg.knowledge}` : '',
       `Dados fixos: site para pedir: ${siteUrl}. Atendimento: ${shop.hours || '9h às 18h'}. Hoje é ${catalog.todayISO()} (Porto Velho).`,
       examples.length ? 'Exemplos de respostas aprovadas pela equipe (siga o estilo e as informações):\n' + examples.map((e) => `Cliente: ${e.question}\nResposta: ${e.answer}`).join('\n\n') : '',
@@ -126,7 +130,8 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
       case 'consultar_pedido': {
         const code = String(input.codigo || '').toUpperCase().trim();
         const r = await q('SELECT o.code, o.status, o.date_label, o.mode, o.total_cents, u.phone FROM orders o JOIN customers u ON u.id = o.customer_id WHERE o.code = ?').get(code);
-        if (!r || r.phone !== ctx.phone) return { erro: 'Não encontrei um pedido com esse código neste número de WhatsApp.' };   // mesma resposta para "não existe" e "é de outra pessoa"
+        const mine = ctx.allowed ? ctx.allowed.has(code) : (r && ctx.phone && r.phone === ctx.phone);
+        if (!r || !mine) return { erro: ctx.allowed ? 'Só consigo ver pedidos feitos neste aparelho. A cliente pode abrir "Meus pedidos" no site ou usar o link do pedido.' : 'Não encontrei um pedido com esse código neste número de WhatsApp.' };   // mesma resposta para "não existe" e "é de outra pessoa"
         const d = await q('SELECT status FROM deliveries WHERE order_code = ?').get(code);
         return { codigo: r.code, situacao: STATUS_PT[r.status] || r.status, dia: r.date_label, modo: r.mode, total: 'R$ ' + (r.total_cents / 100).toFixed(2).replace('.', ','), entrega_ifood: d ? d.status : undefined };
       }
@@ -140,7 +145,7 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
     const messages = history.map((m) => ({ role: m.role === 'customer' ? 'user' : 'assistant', content: m.body }));
     while (messages.length && messages[0].role !== 'user') messages.shift();   // a API exige começar pela cliente (o recorte das últimas 20 pode cortar no meio)
     if (!messages.length) return { handoff: 'Conversa sem mensagem da cliente.', tools: [], usage: { in: 0, out: 0, cache: 0 } };
-    const system = [{ type: 'text', text: await systemPrompt(cfg, ctx.conv), cache_control: { type: 'ephemeral' } }];
+    const system = [{ type: 'text', text: await systemPrompt(cfg, ctx.conv, ctx.channel), cache_control: { type: 'ephemeral' } }];
     const used = []; let usage = { in: 0, out: 0, cache: 0 };
     for (let turn = 0; turn < 5; turn++) {
       const resp = await getAnthropic().beta.messages.create({
@@ -183,7 +188,7 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
   async function reply(phone, text, { system } = {}) { const c = await convOf(phone); try { await sendText(phone, text); await addMsg(c.id, system ? 'system' : 'ai', text); await touch(c.id, 0); } catch (e) { await addMsg(c.id, 'system', 'Falha ao enviar: ' + e.message); } }
 
   const locks = new Map();
-  const serial = (key, fn) => { const prev = locks.get(key) || Promise.resolve(); const next = prev.catch(() => {}).then(fn); locks.set(key, next); next.finally(() => { if (locks.get(key) === next) locks.delete(key); }); return next; };
+  const serial = (key, fn) => { const prev = locks.get(key) || Promise.resolve(); const next = prev.catch(() => {}).then(fn); locks.set(key, next); const done = () => { if (locks.get(key) === next) locks.delete(key); }; next.then(done, done); return next; };
 
   const handoff = (c, motivo) => q("UPDATE conversations SET mode='human', handoff_reason=?, unread=unread+1 WHERE id=?").run(motivo, c.id);
   const repliesToday = async () => (await q("SELECT COUNT(*) n FROM chat_messages WHERE role='ai' AND created_at >= ?").get(new Date().toISOString().slice(0, 10))).n;
@@ -220,6 +225,51 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
     });
   }
 
+  // ---------- chat do site (sem API do WhatsApp) ----------
+  const webChatOn = async () => hasKey && (await getConfig()).enabled;
+  const shopWa = async () => { const d = String(((await orders.getState('shop', {})) || {}).whatsapp || '').replace(/\D/g, ''); return d.length >= 10 ? (d.length <= 11 ? '55' + d : d) : null; };
+  const waLink = (num, text) => (num ? 'https://wa.me/' + num + '?text=' + encodeURIComponent(String(text || '').slice(0, 600)) : null);
+  async function webChat({ session, text, own }) {
+    if (!(await webChatOn())) throw httpError(404, 'Chat indisponível.');
+    const sid = String(session || ''); if (!/^[a-f0-9]{32}$/.test(sid)) throw httpError(400, 'Sessão inválida.');
+    const body = String(text || '').trim().slice(0, 800); if (!body) throw httpError(400, 'Escreva sua mensagem.');
+    return serial('web:' + sid, async () => {
+      const cfg = await getConfig(); const c = await convOf('web:' + sid, 'Visitante do site');
+      const lastHour = new Date(Date.now() - 3600e3).toISOString().replace(/\.\d+Z$/, 'Z');
+      if ((await q("SELECT COUNT(*) n FROM chat_messages WHERE conversation_id=? AND role='customer' AND created_at >= ?").get(c.id, lastHour)).n >= 20) throw httpError(429, 'Muitas mensagens seguidas. Continue pelo WhatsApp ou tente mais tarde.');
+      await addMsg(c.id, 'customer', body); await touch(c.id, 1);
+      const wa = await shopWa();
+      const cur = await q('SELECT * FROM conversations WHERE id = ?').get(c.id);
+      const handoffOut = async (reason, txt) => { if (cur.mode === 'ai') await handoff(c, reason); const msg = txt || 'Essa a equipe resolve melhor. Toque em "Continuar no WhatsApp" para falar com a gente.'; await addMsg(c.id, txt ? 'ai' : 'system', msg); return { text: msg, handoff: true, whatsapp: waLink(wa, 'Olá! Vim do site da Flor de Tangerina. ' + body) }; };
+      if (cur.mode !== 'ai') return handoffOut(cur.handoff_reason || 'Conversa com a equipe');
+      const lower = body.toLowerCase();
+      const aiCount = (await q("SELECT COUNT(*) n FROM chat_messages WHERE conversation_id=? AND role='ai'").get(c.id)).n;
+      if (cfg.handoffWords.some((w) => lower.includes(w))) return handoffOut('A cliente pediu para falar com uma pessoa (chat do site).');
+      if (aiCount >= cfg.maxAiReplies) return handoffOut('Limite de respostas da IA nesta conversa (chat do site).');
+      if (cfg.dailyLimit && (await repliesToday()) >= cfg.dailyLimit) return handoffOut('Limite diário da IA atingido.');
+      if ((await repliesLastHour()) >= (Number(env.AI_HOURLY_CAP) || 60)) return handoffOut('Limite por hora da IA atingido.');
+      const allowed = new Set();
+      for (const o of (Array.isArray(own) ? own : []).slice(0, 10)) { const code = String(o && o.code || '').toUpperCase(); if (/^FT-\d+$/.test(code) && (await orders.orderByToken(code, o.t))) allowed.add(code); }
+      const hist = (await q("SELECT role, body FROM chat_messages WHERE conversation_id=? AND role IN ('customer','ai') ORDER BY id DESC LIMIT 16").all(c.id)).reverse();
+      let out; try { out = await think(cfg, hist, { conv: cur, phone: null, allowed, channel: 'web' }); } catch (e) { console.error('agente (site):', e.message); out = { handoff: 'Erro ao consultar a IA.' }; }
+      if (out.handoff) return handoffOut(out.handoff, out.text);
+      await addMsg(c.id, 'ai', out.text, { tools: { calls: out.tools, usage: out.usage } }); await touch(c.id, 0);
+      return { text: out.text, handoff: false, whatsapp: waLink(wa, 'Olá! Vim do site da Flor de Tangerina.') };
+    });
+  }
+
+  // ---------- copiloto: a IA escreve, a equipe revisa e envia pelo WhatsApp dela ----------
+  async function draft({ text, phone, context }) {
+    if (!hasKey) throw httpError(400, 'Defina ANTHROPIC_API_KEY no servidor para usar o copiloto.');
+    const cfg = await getConfig(); const body = String(text || '').trim().slice(0, 1500); if (!body) throw httpError(400, 'Cole a mensagem da cliente.');
+    const prev = String(context || '').trim().slice(0, 2000);
+    const hist = [...(prev ? [{ role: 'customer', body: 'Contexto da conversa até aqui:\n' + prev }, { role: 'ai', body: 'Entendi o contexto.' }] : []), { role: 'customer', body }];
+    const ph = phone ? orders.normPhone(phone) : null;
+    const out = await think(cfg, hist, { conv: null, phone: ph && ph.valid ? ph.digits : null, channel: 'copilot' });
+    const num = ph && ph.valid ? ph.digits : null;
+    return { text: out.text || null, handoff: out.handoff || null, tools: out.tools, usage: out.usage, whatsapp: out.text && num ? waLink(num, out.text) : null };
+  }
+
   // simulação do admin: nada é enviado nem gravado como conversa real
   async function test(messages) {
     const cfg = await getConfig(); if (!hasKey) throw httpError(400, 'Defina ANTHROPIC_API_KEY no servidor para testar a IA.');
@@ -242,6 +292,7 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
     if (M === 'PUT' && p === '/api/admin/agent/config') { const b = parseJson(await readBody(req, 60e3)); return send(res, 200, { config: await saveConfig(b.config || {}, user.username) }); }
     if (M === 'GET' && p === '/api/admin/agent/history') return send(res, 200, { items: (await q('SELECT id, author, created_at, config FROM agent_config_history ORDER BY id DESC LIMIT 30').all()).map((r) => ({ ...r, config: JSON.parse(r.config) })) });
     if (M === 'POST' && p === '/api/admin/agent/restore') { const b = parseJson(await readBody(req, 2e3)); const r = await q('SELECT config FROM agent_config_history WHERE id = ?').get(Number(b.id)); if (!r) throw httpError(404, 'Versão não encontrada.'); return send(res, 200, { config: await saveConfig(JSON.parse(r.config), user.username) }); }
+    if (M === 'POST' && p === '/api/admin/agent/draft') { const b = parseJson(await readBody(req, 20e3)); return send(res, 200, await draft(b)); }
     if (M === 'POST' && p === '/api/admin/agent/test') { const b = parseJson(await readBody(req, 30e3)); const arr = b.messages || []; arr.phone = b.phone; return send(res, 200, await test(arr)); }
     if (M === 'GET' && p === '/api/admin/agent/conversations') return send(res, 200, { items: (await q('SELECT c.*, (SELECT body FROM chat_messages WHERE conversation_id = c.id ORDER BY id DESC LIMIT 1) AS last_body FROM conversations c ORDER BY c.last_at DESC LIMIT 100').all()).map((c) => ({ ...c, phone: c.phone })) });
     if (M === 'GET' && (m = p.match(/^\/api\/admin\/agent\/conversations\/(\d+)$/))) {
@@ -252,6 +303,7 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
       const c = await q('SELECT * FROM conversations WHERE id=?').get(m[1]); if (!c) throw httpError(404, 'Conversa não encontrada.'); const b = parseJson(await readBody(req, 10e3));
       if (m[2] === 'mode') { if (!['ai', 'human', 'closed'].includes(b.mode)) throw httpError(400, 'Modo inválido.'); await q('UPDATE conversations SET mode=?, handoff_reason=CASE WHEN ?=\'ai\' THEN NULL ELSE handoff_reason END WHERE id=?').run(b.mode, b.mode, c.id); return send(res, 200, { ok: true }); }
       const text = String(b.text || '').trim().slice(0, 1500); if (!text) throw httpError(400, 'Escreva a mensagem.');
+      if (String(c.phone).startsWith('web:')) throw httpError(400, 'Esta conversa veio do chat do site: não há número para responder. Se a cliente chamar no WhatsApp, responda por lá.');
       try { await sendText(c.phone, text); } catch (e) { throw httpError(502, 'Não foi possível enviar: ' + e.message); }
       await addMsg(c.id, 'human', text); await q("UPDATE conversations SET mode='human', last_at=? WHERE id=?").run(nowIso(), c.id); return send(res, 200, { ok: true });
     }
@@ -270,7 +322,7 @@ function create({ db, orders, outbox, whatsapp, catalog, ifood, env = process.en
     throw httpError(404, 'Rota não encontrada.');
   }
 
-  return { mode: hasKey ? 'claude' : 'sem chave', handleInbound, reply, test, adminRoute, getConfig, saveConfig, think, systemPrompt, TOOLS, DEFAULT_CONFIG };
+  return { mode: hasKey ? 'claude' : 'sem chave', handleInbound, reply, test, webChat, webChatOn, draft, adminRoute, getConfig, saveConfig, think, systemPrompt, TOOLS, DEFAULT_CONFIG };
 }
 
 module.exports = { create, DEFAULT_CONFIG, MODELS, TOOLS };

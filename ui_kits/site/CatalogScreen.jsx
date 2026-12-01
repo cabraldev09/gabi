@@ -8,7 +8,8 @@ function CatalogScreen({ category, setCategory, go, addToCart, date, setDate }) 
     .sort((a, b) => (b.image ? 1 : 0) - (a.image ? 1 : 0) || (a.soldOut ? 1 : 0) - (b.soldOut ? 1 : 0));
   const natal = category === 'Especial de Natal';
   return (
-    <main style={{ maxWidth: 'var(--container-max)', margin: '0 auto', padding: 'clamp(20px, 4vw, 40px) var(--gutter) 80px', boxSizing: 'border-box' }}>
+    <main style={{ maxWidth: 'var(--container-max)', margin: '0 auto', padding: '16px var(--gutter) 80px', boxSizing: 'border-box' }}>
+      <BackBar go={go} to="home" />
       {natal ? <div style={{ marginBottom: 28 }}><NatalSection go={go} /></div> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 24 }}>
           <h1 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 'clamp(34px, 4.6vw, 48px)', lineHeight: 1.05, color: 'var(--text-strong)' }}>{category}</h1>

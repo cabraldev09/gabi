@@ -10,7 +10,8 @@ function InfoScreen({ go }) {
     ['Tem opção sem lactose ou sem glúten?', 'Alguns sabores sim. Escreva nas observações do pedido e a gente confirma antes de produzir.'],
   ];
   return (
-    <main style={{ maxWidth: 'var(--container-max)', margin: '0 auto', padding: '40px var(--gutter) 80px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 40 }}>
+    <main style={{ maxWidth: 'var(--container-max)', margin: '0 auto', padding: '16px var(--gutter) 80px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 40 }}>
+        <div style={{ marginBottom: -32 }}><BackBar go={go} to="home" /></div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         
         <h1 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 'clamp(34px, 4.6vw, 48px)', lineHeight: 1.05, color: 'var(--text-strong)' }}>Encomendas, entregas e dúvidas</h1>
