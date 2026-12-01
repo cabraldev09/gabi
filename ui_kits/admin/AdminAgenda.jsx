@@ -55,9 +55,9 @@ function AdminAgenda({ store }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 16, alignItems: 'start' }}>
         <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 12, gridColumn: '1 / -1' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <AgButton size="sm" variant="secondary" icon="chevron-left" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>Anterior</AgButton>
+            <button type="button" aria-label="Mês anterior" title="Mês anterior" style={{ width: 44, height: 44, borderRadius: 999, border: '1px solid var(--border-soft)', background: 'var(--surface-card)', color: 'var(--text-strong)', display: 'grid', placeItems: 'center', cursor: 'pointer', flex: 'none' }} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><AdIcon name="chevron-left" size={20} /></button>
             <b style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(19px, 2.4vw, 24px)', fontWeight: 500, color: 'var(--text-strong)', textAlign: 'center', whiteSpace: 'nowrap' }}>{AG_MONTHS[month.getMonth()]} {month.getFullYear()}</b>
-            <AgButton size="sm" variant="secondary" iconRight="chevron-right" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>Próximo</AgButton>
+            <button type="button" aria-label="Próximo mês" title="Próximo mês" style={{ width: 44, height: 44, borderRadius: 999, border: '1px solid var(--border-soft)', background: 'var(--surface-card)', color: 'var(--text-strong)', display: 'grid', placeItems: 'center', cursor: 'pointer', flex: 'none' }} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><AdIcon name="chevron-right" size={20} /></button>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6 }}>
             {AG_WEEK.map((w) => <span key={w} style={{ ...ad.label, textAlign: 'center' }}>{w}</span>)}

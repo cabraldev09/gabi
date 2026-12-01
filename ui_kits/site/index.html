@@ -23,6 +23,12 @@
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
 <script>window.FDT_SCOPE = "site"</script>
+<script>(function () {   // erro na tela vai para "Saúde do site" no painel (no máximo 5 por visita, sem dado pessoal)
+  var n = 0;
+  function rep(m) { if (n++ >= 5 || !m || /^Script error\.?$/.test(m) || location.protocol === 'file:') return; try { fetch('/api/public/errors', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ source: 'site', message: String(m).slice(0, 300), place: (location.pathname + location.hash.split('?')[0]).slice(0, 200) }) }).catch(function () {}); } catch (e) { /* sem rede */ } }
+  window.addEventListener('error', function (e) { rep((e.message || 'erro') + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')); });
+  window.addEventListener('unhandledrejection', function (e) { var r = e.reason; rep('promessa: ' + (r && r.message ? r.message : r)); });
+})();</script>
 <script src="../../_ds_bundle.js"></script>
 <script src="data.js"></script>
 <script src="delivery.js"></script>
@@ -66,6 +72,7 @@ body{background-color:var(--surface-page)}
 <script type="text/babel" src="BackBar.jsx"></script>
 <script type="text/babel" src="ShopCard.jsx"></script>
 <script type="text/babel" src="ReadyShelf.jsx"></script>
+<script type="text/babel" src="Occasions.jsx"></script>
 <script type="text/babel" src="NatalSection.jsx"></script>
 <script type="text/babel" src="PromoCombo.jsx"></script>
 <script type="text/babel" src="ReviewsSection.jsx"></script>
@@ -92,7 +99,7 @@ function useReveal(dep) {
     return () => io.disconnect();
   }, [dep]);
 }
-const FDT_ROUTES = ['home', 'catalog', 'product', 'gift', 'cart', 'checkout', 'confirmed', 'tracking', 'info', 'custom', 'about', 'privacy', 'vale', 'checkout-vale', 'pronta'];
+const FDT_ROUTES = ['home', 'catalog', 'product', 'gift', 'cart', 'checkout', 'confirmed', 'tracking', 'info', 'custom', 'about', 'privacy', 'vale', 'checkout-vale', 'pronta', 'ocasiao'];
 function routeFromHash() {
   const m = /^#\/([a-z]+)(?:\/([^?#]*))?/.exec(location.hash);
   if (!m || !FDT_ROUTES.includes(m[1])) return { name: 'home' };
@@ -147,6 +154,7 @@ function App() {
   else if (route.name === 'tracking') screen = <TrackingScreen code={route.arg} go={go} reorder={reorder} />;
   else if (route.name === 'info') screen = <InfoScreen go={go} />;
   else if (route.name === 'custom') screen = <CustomScreen go={go} />;
+  else if (route.name === 'ocasiao') screen = <OccasionScreen occasion={route.arg} go={go} addToCart={addToCart} />;
   else if (route.name === 'pronta') screen = <ReadyScreen go={go} addToCart={addToCart} />;
   else if (route.name === 'vale') screen = <GiftCardScreen go={go} onBuy={(it) => { setVoucher([it]); go('checkout-vale'); }} />;
   else if (route.name === 'checkout-vale') screen = voucher ? <CheckoutScreen cart={voucher} date={null} checkout={{ mode: 'Digital', fee: 0, discount: 0, coupon: '', subtotal: voucher[0].price * voucher[0].qty, total: voucher[0].price * voucher[0].qty }} go={go} onPlaced={(o) => { setPlaced(o); setVoucher(null); go('confirmed', undefined, { replace: true }); }} /> : <GiftCardScreen go={go} onBuy={(it) => { setVoucher([it]); go('checkout-vale'); }} />;

@@ -100,13 +100,13 @@ function WhatsappConnection() {
 }
 
 const ST_CSS = `
-.st-wrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;align-items:start;max-width:1080px}
+.st-wrap>*{min-width:0}.st-wrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;align-items:start;max-width:1080px}
 .st-nav{position:sticky;top:24px;display:flex;flex-direction:column;gap:4px;padding:8px;background:var(--surface-card);border:1px solid var(--border-soft);border-radius:18px;box-shadow:0 1px 2px rgba(40,28,18,.04),0 6px 20px rgba(40,28,18,.04)}
 .st-tab{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 12px;border:0;border-radius:12px;background:none;cursor:pointer;font:600 14.5px var(--font-sans);color:var(--text-body);text-align:left;transition:background .15s,color .15s}
-.st-tab:hover{background:#F4F0EB;color:var(--text-strong)}
+.st-tab:hover{background:var(--adm-hover);color:var(--text-strong)}
 .st-tab.is-on{background:var(--magenta-50);color:var(--magenta-800);font-weight:800}
-.st-tab .st-ic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:#F4F0EB;color:var(--text-muted);flex:none;transition:background .15s,color .15s}
-.st-tab.is-on .st-ic{background:#fff;color:var(--magenta-500);box-shadow:0 2px 6px rgba(194,24,91,.15)}
+.st-tab .st-ic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--adm-hover);color:var(--text-muted);flex:none;transition:background .15s,color .15s}
+.st-tab.is-on .st-ic{background:var(--surface-card);color:var(--magenta-500);box-shadow:0 2px 6px rgba(194,24,91,.15)}
 .st-tab small{display:block;font-size:12px;font-weight:600;color:var(--text-muted);margin-top:1px}
 .st-panel{display:flex;flex-direction:column;gap:16px;min-width:0;animation:fdtPop .25s cubic-bezier(.22,.8,.32,1) both}
 .st-head{display:flex;flex-direction:column;gap:4px;margin-bottom:2px}
@@ -117,7 +117,7 @@ const ST_CSS = `
 .st-row+.st-row{border-top:1px solid var(--border-soft)}
 .st-row b{display:block;font-size:14.5px;color:var(--text-strong)}
 .st-row span.st-desc{display:block;margin-top:3px;font-size:13px;line-height:1.45;color:var(--text-muted)}
-.st-save{position:sticky;bottom:16px;z-index:20;display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;padding:12px 14px 12px 18px;border-radius:16px;background:#2B1B12;color:#fff;box-shadow:0 12px 32px rgba(43,27,18,.28);animation:fdtPop .25s cubic-bezier(.22,.8,.32,1) both}
+.st-save{position:sticky;bottom:16px;z-index:20;display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;padding:12px 14px 12px 18px;border-radius:16px;background:var(--adm-bar);color:#fff;box-shadow:0 12px 32px rgba(43,27,18,.28);animation:fdtPop .25s cubic-bezier(.22,.8,.32,1) both}
 .st-chips{display:flex;gap:8px;flex-wrap:wrap}
 .st-chip{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:999px;background:var(--surface-card);border:1px solid var(--border-soft);font-size:13px;font-weight:700;color:var(--text-body)}
 .st-chip i{width:8px;height:8px;border-radius:999px;background:#C9BBAA}
@@ -130,8 +130,48 @@ const ST_ICONS = {
   loja: '<path d="M3 9.5 4.5 4h15L21 9.5"/><path d="M3 9.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8M10 20v-5h4v5"/>',
   sobre: '<path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14l-4-3H6a2 2 0 0 1-2-2Z"/><path d="M8 8h8M8 12h5"/>',
   seguranca: '<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6Z"/><path d="m9 12 2 2 4-4"/>',
+  saude: '<path d="M3 12h4l2-5 4 10 2-5h6"/>',
   integracoes: '<path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0Z"/><path d="M12 16v5"/>',
 };
+function SiteHealth() {
+  const [h, setH] = React.useState(null); const [errs, setErrs] = React.useState(null);
+  const api = (m) => fetch('/api/admin/errors', { method: m, credentials: 'same-origin', headers: { 'X-FDT': '1' } }).then((r) => r.json());
+  React.useEffect(() => { window.FDT_SERVER.admin.health().then(setH); api('GET').then((j) => setErrs(j.items || [])).catch(() => setErrs([])); }, []);
+  const fmt = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
+  const items = h ? [
+    ['Pagamentos', h.paymentsSimulated ? 'Simulado: nenhum dinheiro entra' : 'Efí Bank ligado', !h.paymentsSimulated],
+    ['Atendente IA', h.ai === 'claude' ? 'Ligada e respondendo' : 'Desligada: falta a chave ANTHROPIC_API_KEY na Vercel', h.ai === 'claude'],
+    ['Motoboy iFood', h.ifood === 'ifood' ? 'Conectado' : 'Cotação simulada', h.ifood === 'ifood'],
+    ['WhatsApp automático', h.whatsapp === 'meta' ? 'API oficial ligada' : 'Pelo seu WhatsApp Business (copiloto)', h.whatsapp === 'meta'],
+    ['E-mail', h.email && h.email !== 'mock' && h.email !== 'simulado' ? 'Ligado' : 'Simulado', h.email && h.email !== 'mock' && h.email !== 'simulado'],
+  ] : [];
+  const SRC = { site: 'Site', admin: 'Painel', server: 'Servidor' };
+  return <>
+    <div className="st-card">
+      {items.map(([t, d, ok]) => <StRow key={t} title={t}><span style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, fontSize: 14, fontWeight: 700, color: ok ? 'var(--oliva-700)' : 'var(--text-body)' }}><span style={{ width: 10, height: 10, borderRadius: 999, flex: 'none', background: ok ? '#3f9b4f' : '#D9A441', boxShadow: ok ? '0 0 0 4px rgba(63,155,79,.18)' : '0 0 0 4px rgba(217,164,65,.18)' }}></span>{d}</span></StRow>)}
+      {!h ? <div style={{ padding: 18, fontSize: 14, color: 'var(--text-muted)' }}>Carregando…</div> : null}
+    </div>
+    <div className="st-card">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '16px 22px', flexWrap: 'wrap' }}>
+        <span><b style={{ fontSize: 15, color: 'var(--text-strong)' }}>Erros dos últimos 30 dias</b><span className="st-desc" style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>Quando algo quebra na tela da cliente, no painel ou no servidor, aparece aqui. Sem dados pessoais.</span></span>
+        {errs && errs.length ? <StButton size="sm" variant="ghost" onClick={() => window.confirmSave({ title: 'Limpar a lista de erros?', text: 'Use depois que o problema estiver resolvido.', confirm: 'Limpar', saved: 'Lista limpa' }, () => api('DELETE').then(() => setErrs([])))}>Limpar</StButton> : null}
+      </div>
+      {errs === null ? <div style={{ padding: '0 22px 18px', fontSize: 14, color: 'var(--text-muted)' }}>Carregando…</div>
+        : !errs.length ? <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 22px 20px', fontSize: 14, fontWeight: 700, color: 'var(--oliva-700)' }}><StIcon name="check" size={18} />Nenhum erro registrado. Tudo certo.</div>
+        : errs.map((e, i) => (
+          <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 12, padding: '14px 22px', borderTop: '1px solid var(--border-soft)', alignItems: 'start' }}>
+            <span style={{ minWidth: 0 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: e.source === 'server' ? 'var(--magenta-50)' : 'var(--adm-hover)', color: e.source === 'server' ? 'var(--magenta-800)' : 'var(--text-body)' }}>{SRC[e.source] || e.source}</span>
+              <span style={{ display: 'block', marginTop: 6, fontSize: 14, color: 'var(--text-strong)', overflowWrap: 'anywhere', fontFamily: 'ui-monospace, Menlo, monospace' }}>{e.message}</span>
+              {e.place ? <span style={{ display: 'block', fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2, overflowWrap: 'anywhere' }}>{e.place}</span> : null}
+            </span>
+            <span style={{ textAlign: 'right', fontSize: 12.5, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}><b style={{ display: 'block', fontSize: 15, color: 'var(--text-strong)' }}>{e.count}×</b>{fmt(e.last)}</span>
+          </div>
+        ))}
+    </div>
+  </>;
+}
+
 function StRow({ title, desc, children }) {
   return <div className="st-row"><div><b>{title}</b>{desc ? <span className="st-desc">{desc}</span> : null}</div><div style={{ minWidth: 0 }}>{children}</div></div>;
 }
@@ -159,6 +199,7 @@ function AdminSettings({ store }) {
     ['sobre', 'Página Sobre', 'a história da confeitaria'],
     ...(window.FDT_SERVER.server ? [['seguranca', 'Segurança e acesso', 'duas etapas e pessoas']] : []),
     ['integracoes', 'Integrações', connected + ' de 4 conectadas'],
+    ...(window.FDT_SERVER.server && owner ? [['saude', 'Saúde do site', 'erros e conexões']] : []),
   ];
   const cur = tabs.some((t) => t[0] === tab) ? tab : 'loja';
   const field = (k, props = {}) => <input style={ad.input} value={s[k] || ''} onChange={(e) => setS({ ...s, [k]: props.clean ? props.clean(e.target.value) : e.target.value })} {...{ placeholder: props.placeholder, inputMode: props.inputMode, 'aria-label': props.label }} />;
@@ -212,6 +253,10 @@ function AdminSettings({ store }) {
             <IfoodConnection />
             <WhatsappConnection />
             <IntegCard id="email" name="E-mail" mark="email" desc="Confirmação e acompanhamento por e-mail" value={integ.email} onSave={(v) => saveInteg('email', v)} fields={[{ k: 'from', label: 'Remetente', req: true }, { k: 'apiKey', label: 'Chave do serviço (Resend)', secret: true, req: true }]} />
+          </> : null}
+          {cur === 'saude' ? <>
+            <div className="st-head"><h2>Saúde do site</h2><p>O que está ligado de verdade e o que deu erro recentemente.</p></div>
+            <SiteHealth />
           </> : null}
           {dirty ? (
             <div className="st-save" role="status">

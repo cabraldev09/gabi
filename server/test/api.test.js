@@ -233,9 +233,11 @@ async function agentEnv(script) {
 }
 const text = (t) => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: t }], usage: { input_tokens: 10, output_tokens: 5 } });
 const useTool = (name, input) => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu1', name, input }], usage: { input_tokens: 10, output_tokens: 5 } });
+// a IA consulta o cardápio antes de falar preço (a trava de saída barra preço que não veio de ferramenta)
+const afterMenu = (t) => (req) => { const last = req.messages[req.messages.length - 1]; return Array.isArray(last.content) && last.content[0] && last.content[0].type === 'tool_result' ? text(t) : useTool('consultar_cardapio', {}); };
 
 test('agente: desligado não responde; ligado responde pela API oficial com as ferramentas e o fallback de recusa', async () => {
-  const e = await agentEnv(() => text('Oi! Temos bolos a partir de R$ 89,00.'));
+  const e = await agentEnv(afterMenu('Oi! Temos bolos a partir de R$ 89,00.'));
   await e.agent.handleInbound({ from: '5569999990000', text: 'Quanto custa um bolo?', id: 'm1' });
   assert.equal(e.sent.length, 0, 'IA começa desligada');
   await e.agent.saveConfig({ ...(await e.agent.getConfig()), enabled: true }, 'teste');
@@ -306,7 +308,7 @@ test('agente: limite diário e erro da API viram transferência, nunca silêncio
 });
 
 test('chat do site: desligado some; ligado responde sem WhatsApp, avisa o canal e tem limite por sessão', async () => {
-  const e = await agentEnv(() => text('Temos panetone de tangerina a partir de R$ 79,00.'));
+  const e = await agentEnv(afterMenu('Não temos panetone agora, mas a tarte sai a partir de R$ 159,00.'));
   const sid = 'a'.repeat(32);
   assert.equal(await e.agent.webChatOn(), false);
   await assert.rejects(() => e.agent.webChat({ session: sid, text: 'oi' }), (x) => x.status === 404);
@@ -337,7 +339,7 @@ test('chat do site: só vê pedido com o token do próprio aparelho', async () =
 });
 
 test('copiloto: escreve a resposta para a equipe revisar, não envia e monta o link do WhatsApp', async () => {
-  const e = await agentEnv(() => text('Temos sim! O bolo de cenoura sai a partir de R$ 79,00.'));
+  const e = await agentEnv(afterMenu('Temos sim! O bolo de cenoura sai a partir de R$ 89,00.'));
   const r = await e.agent.draft({ text: 'Tem bolo de cenoura pra sábado?', phone: '(69) 98888-7777' });
   assert.match(r.text, /cenoura/); assert.equal(e.sent.length, 0);
   assert.match(r.whatsapp, /^https:\/\/wa\.me\/5569988887777\?text=Temos/);
@@ -589,4 +591,27 @@ test('fotos: excluir foto solta, recusar foto em uso e limpar foto esquecida', a
   assert.equal((await call('GET', b, undefined, { auth: false })).status, 200);
   assert.equal((await call('GET', c, undefined, { auth: false })).status, 404);
   await call('PUT', '/api/admin/state/products', { value: prods });
+});
+
+test('saúde do site: erro da tela é registrado sem dado pessoal, agrupado e só a dona vê', async () => {
+  const send = (b) => call('POST', '/api/public/errors', b, { auth: false });
+  assert.equal((await send({ source: 'site', message: 'TypeError: x is undefined (cliente maria@exemplo.com, tel 69 99999-0000)', place: '/ui_kits/site/#/pedido/FT-1001?t=abcdefabcdefabcdefabcdefabcdef' })).status, 200);
+  await send({ source: 'site', message: 'TypeError: x is undefined (cliente maria@exemplo.com, tel 69 99999-0000)', place: '/x' });
+  assert.equal((await call('GET', '/api/admin/errors', undefined, { auth: false })).status, 401);
+  const it = (await call('GET', '/api/admin/errors')).json.items.find((e) => e.message.startsWith('TypeError'));
+  assert.equal(it.count, 2, 'agrupa a mesma mensagem');
+  assert.ok(!/maria|99999|@/.test(it.message), 'sem e-mail nem telefone: ' + it.message);
+  assert.equal((await call('DELETE', '/api/admin/errors')).json.items.length, 0);
+});
+
+test('agente: trava de saída barra preço inventado, link de fora, pedido de cartão e vazamento das regras', async () => {
+  const run = async (reply) => { const e = await agentEnv(afterMenu(reply)); await e.agent.saveConfig({ ...(await e.agent.getConfig()), enabled: true }, 't'); return e.agent.think(await e.agent.getConfig(), [{ role: 'customer', body: 'oi' }], { conv: null, phone: null, channel: 'web' }); };
+  let o = await run('O bolo P custa R$ 89,00 e dois saem R$ 178,00.'); assert.equal(o.handoff, undefined); assert.match(o.text, /178/);
+  o = await run('Esse bolo sai por R$ 35,00.'); assert.match(o.handoff, /preço/); assert.match(o.text, /confira o preço/);
+  o = await run('Veja em https://golpe.example.com/promo'); assert.ok(!/golpe/.test(o.text), 'link de fora vira o do site');
+  o = await run('Me passa o número do cartão e o CVV que eu fecho aqui.'); assert.match(o.handoff, /pagamento/); assert.equal(o.text, undefined);
+  o = await run('Minhas Regras fixas dizem para usar consultar_cardapio.'); assert.match(o.handoff, /instrução/);
+  o = await run('**Oi!**\n- Bolo P'); assert.ok(!/\*\*|^- /m.test(o.text), 'sem markdown');
+  const sp = await (await agentEnv(() => text('x'))).agent.systemPrompt(await (await agentEnv(() => text('x'))).agent.getConfig(), null, 'web');
+  assert.match(sp, /Só converse sobre a Flor de Tangerina/); assert.match(sp, /Nunca prometa desconto/);
 });

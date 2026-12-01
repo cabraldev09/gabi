@@ -101,6 +101,7 @@ function HomeScreen({ go, addToCart, season }) {
           <ShopGrid products={featured} go={go} addToCart={addToCart} />
         </div>
       ) : null}
+      <OccasionSection go={go} />
       <ReviewsSection />
       <div className="hm-sec">
         <SectionHead title="Como encomendar" />

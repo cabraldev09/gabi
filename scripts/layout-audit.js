@@ -36,6 +36,8 @@ function inspect(W) {
   const rects = texty.map((el) => { const rg = document.createRange(); rg.selectNodeContents(el); const rr = rg.getBoundingClientRect(); const base = rr.width ? rr : el.getBoundingClientRect(); const trim = base.height * 0.16; const c = clipped(el, { left: base.left, right: base.right, top: base.top + trim, bottom: base.bottom - trim }); return c ? { el, r: c } : null; }).filter(Boolean);   // tolera a folga do entrelinha
   for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
     const a = rects[i], b = rects[j]; if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+    if (fixedAncestor(a.el) !== fixedAncestor(b.el)) continue;   // barra fixa por cima do conteúdo que rola: não é sobreposição de layout
+    const dlg = document.querySelector('[aria-modal="true"], .adm-sheet-bg'); if (dlg && (dlg.contains(a.el) !== dlg.contains(b.el))) continue;   // janela aberta por cima da tela
     const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
     if (w > 3 && h > 3 && w * h > 20) out.push({ kind: 'texto-sobreposto', detail: label(a.el) + '  ×  ' + label(b.el) });
   }
@@ -64,7 +66,7 @@ function inspect(W) {
     const ctx = await browser.newContext({ viewport: { width: W, height: 900 }, isMobile: W <= 768, hasTouch: W <= 768, locale: 'pt-BR' });
     const pg = await ctx.newPage();
     pg.on('pageerror', (e) => consoleErrors.push(`${W}px PAGEERR ${e.message.slice(0, 120)}`));
-    const snap = async (name) => { await pg.waitForTimeout(700); for (let y = 0; y < 6000; y += 800) { await pg.evaluate((y) => scrollTo(0, y), y); await pg.waitForTimeout(50); } await pg.evaluate(() => scrollTo(0, 0)); await pg.waitForTimeout(200); const issues = dedupe(await pg.evaluate(inspect, W)); report.push({ width: W, screen: name, issues }); };
+    const snap = async (name) => { await pg.waitForTimeout(700); for (let y = 0; y < 6000; y += 800) { await pg.evaluate((y) => scrollTo(0, y), y); await pg.waitForTimeout(50); } await pg.evaluate(() => scrollTo(0, 0)); await pg.waitForTimeout(200); const issues = dedupe(await pg.evaluate(inspect, W)); report.push({ width: W, screen: name, issues }); if (process.env.AUDIT_SHOTS) await pg.screenshot({ path: require('path').join(process.env.AUDIT_SHOTS, W + '-' + name.replace(/[^\wÀ-ú]+/g, '_') + '.png'), fullPage: true }).catch(() => {}); };
     const click = async (sel) => { try { await pg.locator(sel).first().click({ timeout: 2500 }); await pg.waitForTimeout(500); return true; } catch (e) { return false; } };
 
     // ---- site ----
@@ -84,7 +86,12 @@ function inspect(W) {
     if (PASS) {
       await pg.goto(BASE + '/ui_kits/admin/', { waitUntil: 'networkidle' }); await snap('admin · entrar');
       await pg.fill('input >> nth=0', 'flor'); await pg.fill('input[type=password]', PASS); await pg.click('button:has-text("Entrar")'); await pg.waitForTimeout(1500);
-      for (const t of ['Visão geral', 'Pedidos', 'Produção', 'Agenda', 'Produtos', 'Pronta entrega', 'Estoque', 'Motoboy iFood', 'Promoções e cupons', 'Mensagens', 'Envios', 'Atendente IA', 'Pagamentos', 'Configurações', 'Fidelidade e vales', 'Orçamentos e avisos']) { if (await click(`button:has-text("${t}")`)) await snap('admin · ' + t); }
+      // todas as abas pelo endereço (no celular várias ficam no "Mais"), e cada seção das Configurações
+      const TABS = [['overview', 'Visão geral'], ['orders', 'Pedidos'], ['production', 'Produção'], ['agenda', 'Agenda'], ['ifood', 'Motoboy iFood'], ['leads', 'Orçamentos e avisos'], ['payments', 'Pagamentos'], ['promos', 'Promoções e cupons'], ['rewards', 'Fidelidade e vales'], ['products', 'Produtos'], ['ready', 'Pronta entrega'], ['stock', 'Estoque'], ['messages', 'Mensagens'], ['envios', 'Envios'], ['agent', 'Atendente IA'], ['settings', 'Configurações']];
+      for (const [id, t] of TABS) { await pg.goto(BASE + '/ui_kits/admin/#/' + id, { waitUntil: 'networkidle' }); await pg.waitForTimeout(400); await snap('admin · ' + t); }
+      for (const t of ['Página Sobre', 'Segurança e acesso', 'Integrações', 'Saúde do site']) { if (await click(`.st-tab:has-text("${t}")`)) await snap('admin · Configurações · ' + t); }
+      await pg.goto(BASE + '/ui_kits/admin/#/products', { waitUntil: 'networkidle' }); if (await click('button:has-text("Editar")')) await snap('admin · editar produto');
+      await pg.goto(BASE + '/ui_kits/admin/#/orders', { waitUntil: 'networkidle' }); if (await click('main [role=button], main tbody tr, main article')) await snap('admin · detalhe do pedido');
     }
     await ctx.close();
   }

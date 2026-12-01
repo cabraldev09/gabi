@@ -4,7 +4,7 @@ const ad = {
   h1: { margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 'clamp(26px, 3vw, 32px)', lineHeight: 1.1, color: 'var(--text-strong)' },
   card: { background: 'var(--surface-card)', border: '1px solid var(--border-soft)', borderRadius: 18, padding: 20, boxShadow: '0 1px 2px rgba(40,28,18,.04), 0 6px 20px rgba(40,28,18,.04)' },
   label: { fontSize: 13, fontWeight: 700, color: 'var(--text-strong)' },
-  input: { height: 44, padding: '0 12px', borderRadius: 12, border: '1px solid var(--border-strong)', background: '#FDFCFB', transition: 'border-color .15s, box-shadow .15s', fontFamily: 'var(--font-sans)', fontSize: 15, color: 'var(--text-strong)', width: '100%', boxSizing: 'border-box' },
+  input: { height: 44, padding: '0 12px', borderRadius: 12, border: '1px solid var(--border-strong)', background: 'var(--adm-input)', transition: 'border-color .15s, box-shadow .15s', fontFamily: 'var(--font-sans)', fontSize: 15, color: 'var(--text-strong)', width: '100%', boxSizing: 'border-box' },
   th: { textAlign: 'left', padding: '10px 12px', fontSize: 13, fontWeight: 700, color: 'var(--text-muted)', borderBottom: '1px solid var(--border-soft)', background: 'var(--surface-page)', whiteSpace: 'nowrap' },
   td: { padding: '12px', fontSize: 14, borderBottom: '1px solid var(--border-soft)', verticalAlign: 'middle' },
 };

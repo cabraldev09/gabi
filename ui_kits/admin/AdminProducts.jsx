@@ -1,7 +1,7 @@
 const { Button: PrButton, Icon: PrIcon, Badge: PrBadge, ProductCard: PrCard } = window.FlorDeTangerinaDesignSystem_d2b2d4;
 
-const prBlank = () => ({ id: '', cat: '', name: '', description: '', sizes: [{ label: '', serves: '', price: '' }], flavors: [], natal: false, mais: false, prazo: '', leadDays: 2, image: '' });
-const prFromProduct = (p) => ({ id: p.id, cat: p.cat, name: p.name, description: p.description || '', sizes: p.sizes.map((s) => ({ label: s.label, serves: s.serves || '', price: String(s.price).replace('.', ',') })), flavors: p.flavors || [], natal: (p.badges || []).some((b) => b.variant === 'natal'), mais: (p.badges || []).some((b) => b.variant === 'mais-pedido'), prazo: ((p.badges || []).find((b) => b.variant === 'prazo') || {}).date || '', leadDays: p.leadDays ?? (window.FDT_LEAD[p.cat] || 2), image: p.image || '' });
+const prBlank = () => ({ id: '', cat: '', name: '', description: '', sizes: [{ label: '', serves: '', price: '' }], flavors: [], natal: false, mais: false, prazo: '', leadDays: 2, image: '', occasions: [] });
+const prFromProduct = (p) => ({ id: p.id, cat: p.cat, name: p.name, description: p.description || '', sizes: p.sizes.map((s) => ({ label: s.label, serves: s.serves || '', price: String(s.price).replace('.', ',') })), flavors: p.flavors || [], natal: (p.badges || []).some((b) => b.variant === 'natal'), mais: (p.badges || []).some((b) => b.variant === 'mais-pedido'), prazo: ((p.badges || []).find((b) => b.variant === 'prazo') || {}).date || '', leadDays: p.leadDays ?? (window.FDT_LEAD[p.cat] || 2), image: p.image || '', occasions: window.fdtOccasionsOf ? window.fdtOccasionsOf(p) : (p.occasions || []) });
 const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 
 function PrSection({ n, title, hint, children }) {
@@ -18,16 +18,16 @@ function PrSection({ n, title, hint, children }) {
 }
 
 const PH_CSS = `
-.ph-drop{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:180px;padding:20px;border-radius:18px;border:1.5px dashed var(--border-strong);background:#FBF9F6;cursor:pointer;text-align:center;transition:border-color .15s,background .15s}
+.ph-drop{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:180px;padding:20px;border-radius:18px;border:1.5px dashed var(--border-strong);background:var(--adm-soft);cursor:pointer;text-align:center;transition:border-color .15s,background .15s}
 .ph-drop:hover,.ph-drop.is-over{border-color:var(--magenta-500);background:var(--magenta-50)}
 .ph-drop:focus-within{outline:3px solid var(--magenta-500);outline-offset:2px}
-.ph-ic{width:52px;height:52px;border-radius:16px;background:#fff;display:grid;place-items:center;color:var(--magenta-500);box-shadow:0 4px 12px rgba(40,28,18,.08)}
+.ph-ic{width:52px;height:52px;border-radius:16px;background:var(--surface-card);display:grid;place-items:center;color:var(--magenta-500);box-shadow:0 4px 12px rgba(40,28,18,.08)}
 .ph-prev{position:relative;border-radius:18px;overflow:hidden;background:var(--creme-200);aspect-ratio:4/3;max-width:420px}
 .ph-prev img{width:100%;height:100%;object-fit:cover;display:block}
 .ph-acts{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
-.ph-btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;border:0;background:rgba(255,255,255,.95);color:var(--text-strong);font:700 13.5px var(--font-sans);cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.ph-btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;border:0;background:rgba(255,255,255,.95);color:#2B1B12;font:700 13.5px var(--font-sans);cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)}
 .ph-btn:hover{background:#fff}.ph-btn.is-danger{color:var(--magenta-700)}
-.ph-busy{position:absolute;inset:0;display:grid;place-items:center;background:rgba(255,255,255,.7);font-weight:800;color:var(--text-strong)}
+.ph-busy{position:absolute;inset:0;display:grid;place-items:center;background:rgba(255,255,255,.7);font-weight:800;color:#2B1B12}
 `;
 function PhotoDrop({ image, busy, onFile, onRemove }) {
   React.useEffect(() => { if (document.getElementById('ph-css')) return; const el = document.createElement('style'); el.id = 'ph-css'; el.textContent = PH_CSS; document.head.appendChild(el); }, []);
@@ -72,7 +72,7 @@ function ProductEditor({ store, initial, onClose: close }) {
   const addFlavor = () => { const v = flavor.trim(); if (v && !f.flavors.includes(v)) set({ flavors: [...f.flavors, v] }); setFlavor(''); };
   const sizes = f.sizes.filter((s) => s.label.trim() || s.price).map((s) => ({ label: s.label.trim() || 'Único', serves: s.serves.trim() || undefined, price: Number(String(s.price).replace(/\./g, '').replace(',', '.')) || 0 }));
   const badges = [f.natal && { variant: 'natal' }, f.mais && { variant: 'mais-pedido' }, f.prazo && { variant: 'prazo', date: f.prazo }].filter(Boolean);
-  const product = { id: f.id || slug(f.name) + '-' + Date.now().toString(36).slice(-3), cat: f.cat || cats[0], name: f.name.trim(), description: f.description.trim(), badges, sizes: sizes.length ? sizes : [{ label: 'Único', price: 0 }], flavors: f.flavors, leadDays: Number(f.leadDays) || 1, image: f.image || undefined, active: true };
+  const product = { id: f.id || slug(f.name) + '-' + Date.now().toString(36).slice(-3), cat: f.cat || cats[0], name: f.name.trim(), description: f.description.trim(), badges, sizes: sizes.length ? sizes : [{ label: 'Único', price: 0 }], flavors: f.flavors, leadDays: Number(f.leadDays) || 1, image: f.image || undefined, occasions: f.occasions || [], active: true };
   const valid = product.name && sizes.length && sizes.every((s) => s.price > 0);
   const save = () => window.confirmSave({ title: f.id ? 'Salvar alterações em "' + product.name + '"?' : 'Publicar "' + product.name + '" no site?', changes: [product.cat, product.sizes.map((s) => s.label + ' ' + window.FDT_brl(s.price)).join(' · '), product.flavors.length ? product.flavors.length + ' sabor(es)' : 'Sem sabores', badges.length ? badges.length + ' selo(s)' : 'Sem selos'], confirm: f.id ? 'Salvar' : 'Publicar', saved: f.id ? 'Produto atualizado' : 'Produto publicado' }, () => {
     S.save((s) => {
@@ -139,8 +139,8 @@ function ProductEditor({ store, initial, onClose: close }) {
         </PrSection>
         <PrSection n="5" title="Sabores" hint="opcional">
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', padding: 6, minHeight: 44, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-strong)', background: 'var(--surface-page)' }}>
-            {f.flavors.map((v) => <span key={v} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 30, padding: '0 6px 0 12px', borderRadius: 999, background: 'var(--magenta-50)', color: 'var(--magenta-800)', fontWeight: 700, fontSize: 13 }}>{v}<button type="button" aria-label={'Remover ' + v} onClick={() => set({ flavors: f.flavors.filter((x) => x !== v) })} style={{ width: 22, height: 22, border: 'none', background: 'none', cursor: 'pointer', color: 'inherit', display: 'grid', placeItems: 'center' }}><PrIcon name="x" size={13} /></button></span>)}
-            <input value={flavor} onChange={(e) => setFlavor(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addFlavor(); } }} onBlur={addFlavor} placeholder={f.flavors.length ? '' : 'Digite e aperte Enter'} style={{ flex: 1, minWidth: 140, border: 'none', outline: 'none', background: 'transparent', fontFamily: 'var(--font-sans)', fontSize: 14, height: 30 }} />
+            {f.flavors.map((v) => <span key={v} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 36, padding: '0 4px 0 12px', borderRadius: 999, background: 'var(--magenta-50)', color: 'var(--magenta-800)', fontWeight: 700, fontSize: 13 }}>{v}<button type="button" aria-label={'Remover ' + v} onClick={() => set({ flavors: f.flavors.filter((x) => x !== v) })} style={{ width: 32, height: 32, margin: '-2px -4px -2px 0', border: 'none', background: 'none', cursor: 'pointer', color: 'inherit', display: 'grid', placeItems: 'center' }}><PrIcon name="x" size={14} /></button></span>)}
+            <input value={flavor} onChange={(e) => setFlavor(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addFlavor(); } }} onBlur={addFlavor} placeholder={f.flavors.length ? 'Outro sabor' : 'Digite e aperte Enter'} aria-label="Adicionar sabor" style={{ flex: 1, minWidth: 140, border: 'none', outline: 'none', background: 'transparent', fontFamily: 'var(--font-sans)', fontSize: 15, height: 40, color: 'var(--text-strong)' }} />
           </div>
         </PrSection>
         <PrSection n="6" title="Selos e prazo">
@@ -153,7 +153,13 @@ function ProductEditor({ store, initial, onClose: close }) {
             <AdField label="Antecedência mínima"><select style={ad.input} value={f.leadDays} onChange={(e) => set({ leadDays: Number(e.target.value) })}>{[1, 2, 3, 4, 5, 7].map((d) => <option key={d} value={d}>{d === 1 ? '24 horas' : d + ' dias'}</option>)}</select></AdField>
           </div>
         </PrSection>
-        <PrSection n="7" title="Ingredientes" hint={'para 1 ' + ((f.sizes[0] && f.sizes[0].label) || 'unidade') + ' · liga ao estoque'}>
+        <PrSection n="7" title="Ocasiões" hint="onde aparece no filtro do site">
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {(window.FDT_OCCASIONS || []).map((o) => { const on = (f.occasions || []).includes(o.id); return <button key={o.id} type="button" aria-pressed={on} onClick={() => set({ occasions: on ? f.occasions.filter((x) => x !== o.id) : [...(f.occasions || []), o.id] })} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 38, padding: '0 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'var(--font-sans)', fontSize: 13.5, fontWeight: on ? 800 : 600, background: on ? 'var(--magenta-50)' : 'var(--surface-page)', color: on ? 'var(--magenta-800)' : 'var(--text-body)', border: on ? '1.5px solid var(--magenta-500)' : '1px solid var(--border-soft)' }}>{on ? <PrIcon name="check" size={14} /> : null}{o.id}</button>; })}
+          </div>
+          <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Já vem marcado com uma sugestão pela categoria. Ajuste e salve.</span>
+        </PrSection>
+        <PrSection n="8" title="Ingredientes" hint={'para 1 ' + ((f.sizes[0] && f.sizes[0].label) || 'unidade') + ' · liga ao estoque'}>
           <RecipeRows store={store} rows={recipeRows} setRows={setRecipeRows} />
         </PrSection>
 
@@ -197,7 +203,7 @@ function AdminProducts({ store }) {
         {list.map((p) => (
           <div key={p.id} style={{ ...ad.card, padding: 14, display: 'flex', flexDirection: 'column', gap: 10, opacity: p.active === false ? .6 : 1 }}>
             <div style={{ display: 'grid', gridTemplateColumns: '72px minmax(0,1fr) auto', gap: 12, alignItems: 'center' }}>
-              <button type="button" onClick={() => setEditing(prFromProduct(p))} aria-label={'Editar foto de ' + p.name} style={{ width: 72, height: 72, borderRadius: 16, overflow: 'hidden', border: p.image ? 0 : '1.5px dashed var(--border-strong)', background: p.image ? 'var(--creme-200)' : '#FBF9F6', padding: 0, cursor: 'pointer', display: 'grid', placeItems: 'center', color: 'var(--text-muted)' }}>
+              <button type="button" onClick={() => setEditing(prFromProduct(p))} aria-label={'Editar foto de ' + p.name} style={{ width: 72, height: 72, borderRadius: 16, overflow: 'hidden', border: p.image ? 0 : '1.5px dashed var(--border-strong)', background: p.image ? 'var(--creme-200)' : 'var(--adm-soft)', padding: 0, cursor: 'pointer', display: 'grid', placeItems: 'center', color: 'var(--text-muted)' }}>
                 {p.image ? <img src={p.image} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, fontSize: 11, fontWeight: 800 }}><PrIcon name="plus" size={16} />Sem foto</span>}
               </button>
               <div style={{ minWidth: 0 }}><b style={{ display: 'block', color: 'var(--text-strong)', fontSize: 15.5, lineHeight: 1.25 }}>{p.name}</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{p.cat} · a partir de {window.FDT_brl(Math.min(...p.sizes.map((s) => s.price)))}</span></div>

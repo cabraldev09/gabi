@@ -71,7 +71,7 @@ function UsersCard() {
               <b style={{ color: 'var(--text-strong)' }}>{u.username}{u.id === d.me ? ' (você)' : ''}</b>
               <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>{u.totp ? 'Duas etapas ligada' : 'Só senha'}{u.mustChange ? ' · ainda não trocou a senha temporária' : ''}</div>
             </div>
-            <select value={u.role} disabled={u.id === d.me} onChange={(e) => act(scApi('PATCH', '/api/admin/users/' + u.id, { role: e.target.value }))} aria-label={'Perfil de ' + u.username} style={{ ...ad.input, width: 'auto', height: 40 }}>{Object.keys(ROLE_LABEL).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
+            <select value={u.role} disabled={u.id === d.me} onChange={(e) => act(scApi('PATCH', '/api/admin/users/' + u.id, { role: e.target.value }))} aria-label={'Perfil de ' + u.username} style={{ ...ad.input, width: 'auto', flex: '1 1 200px', maxWidth: '100%', minWidth: 0, height: 40, textOverflow: 'ellipsis' }}>{Object.keys(ROLE_LABEL).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
             {u.id !== d.me ? <>
               <ScButton size="sm" variant="ghost" onClick={() => { setReset(u.id); setNp(''); }}>Nova senha</ScButton>
               <ScButton size="sm" variant="ghost" onClick={() => window.confirmSave({ title: 'Tirar o acesso de ' + u.username + '?', confirm: 'Remover', tone: 'danger', saved: 'Acesso removido' }, () => act(scApi('DELETE', '/api/admin/users/' + u.id)))}>Remover</ScButton>

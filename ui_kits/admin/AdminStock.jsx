@@ -68,15 +68,16 @@ function RecipeRows({ store, rows, setRows }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {rows.length ? (
-        <div style={{ borderRadius: 14, border: '1px solid var(--border-soft)', overflow: 'hidden' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 110px 86px 80px 34px', gap: 8, padding: '8px 12px', background: 'var(--surface-page)', ...ad.label }}><span>Ingrediente</span><span>Quantidade</span><span>Medida</span><span style={{ textAlign: 'right' }}>Custo</span><span></span></div>
+        <div className="rc-box" style={{ borderRadius: 14, border: '1px solid var(--border-soft)', overflow: 'hidden' }}>
+          <style>{'.rc-box{container-type:inline-size}.rc-row{display:grid;grid-template-columns:minmax(0,1fr) 96px 82px 76px 40px;gap:8px;align-items:center}@container (max-width:520px){.rc-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto 40px}.rc-row>.rc-name{grid-column:1/-1}.rc-head{display:none!important}}'}</style>
+          <div className="rc-row rc-head" style={{ padding: '8px 12px', background: 'var(--surface-page)', ...ad.label }}><span>Ingrediente</span><span>Quantidade</span><span>Medida</span><span style={{ textAlign: 'right' }}>Custo</span><span></span></div>
           {rows.map((r, k) => { const i = ingOf(r.ing); return (
-            <div key={r.ing} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 110px 86px 80px 34px', gap: 8, alignItems: 'center', padding: '8px 12px', borderTop: '1px solid var(--border-soft)', fontSize: 14 }}>
-              <span style={{ minWidth: 0 }}><b style={{ color: 'var(--text-strong)' }}>{i.name}</b><span style={{ display: 'block', fontSize: 12, color: 'var(--text-muted)' }}>tem {skFmt(i.qty, i.unit)}</span></span>
-              <input style={{ ...ad.input, height: 38 }} value={r.qty} onChange={(e) => setRows(rows.map((x, j) => (j === k ? { ...x, qty: e.target.value.replace(/[^\d,]/g, '') } : x)))} inputMode="decimal" placeholder="0" />
-              <select style={{ ...ad.input, height: 38, padding: '0 6px' }} value={r.unit || i.unit} onChange={(e) => setRows(rows.map((x, j) => (j === k ? { ...x, unit: e.target.value } : x)))}>{S.unitsFor(i.unit).map((u) => <option key={u}>{u}</option>)}</select>
+            <div key={r.ing} className="rc-row" style={{ padding: '10px 12px', borderTop: '1px solid var(--border-soft)', fontSize: 14 }}>
+              <span className="rc-name" style={{ minWidth: 0 }}><b style={{ color: 'var(--text-strong)' }}>{i.name}</b><span style={{ display: 'block', fontSize: 12, color: 'var(--text-muted)' }}>tem {skFmt(i.qty, i.unit)}</span></span>
+              <input style={{ ...ad.input, height: 38 }} value={r.qty} onChange={(e) => setRows(rows.map((x, j) => (j === k ? { ...x, qty: e.target.value.replace(/[^\d,]/g, '') } : x)))} inputMode="decimal" placeholder="0" aria-label={'Quantidade de ' + i.name} />
+              <select aria-label={'Medida de ' + i.name} style={{ ...ad.input, height: 38, padding: '0 6px' }} value={r.unit || i.unit} onChange={(e) => setRows(rows.map((x, j) => (j === k ? { ...x, unit: e.target.value } : x)))}>{S.unitsFor(i.unit).map((u) => <option key={u}>{u}</option>)}</select>
               <span style={{ textAlign: 'right', color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>{window.FDT_brl(lineCost(r))}</span>
-              <button aria-label="Remover" onClick={() => setRows(rows.filter((_, j) => j !== k))} style={{ width: 34, height: 34, border: 'none', background: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><SkIcon name="trash-2" size={15} /></button>
+              <button aria-label={'Remover ' + i.name} onClick={() => setRows(rows.filter((_, j) => j !== k))} style={{ width: 40, height: 40, border: 'none', background: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><SkIcon name="trash-2" size={15} /></button>
             </div>
           ); })}
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 12px', borderTop: '1px solid var(--border-soft)', background: 'var(--surface-page)', fontWeight: 800, fontSize: 14 }}><span>Custo da receita</span><span>{window.FDT_brl(total)}</span></div>
@@ -84,7 +85,7 @@ function RecipeRows({ store, rows, setRows }) {
       ) : <span style={{ fontSize: 13.5, color: 'var(--text-muted)' }}>Nenhum ingrediente ainda. Busque abaixo ou cadastre um novo.</span>}
       {!creating ? (
         <div style={{ position: 'relative' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, height: 44, padding: '0 12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-strong)', background: 'var(--surface-page)' }}><SkIcon name="search" size={16} color="var(--text-muted)" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar ingrediente (ex.: farinha, ovos, chocolate)" style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', fontFamily: 'var(--font-sans)', fontSize: 14.5 }} /></div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, height: 44, padding: '0 12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-strong)', background: 'var(--surface-page)' }}><SkIcon name="search" size={16} color="var(--text-muted)" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar ingrediente (ex.: farinha, ovos, chocolate)" style={{ flex: 1, minWidth: 0, height: 40, border: 'none', outline: 'none', background: 'transparent', fontFamily: 'var(--font-sans)', fontSize: 15, color: 'var(--text-strong)' }} aria-label="Buscar ingrediente" /></div>
           {q ? (
             <div className="fdt-pop" style={{ position: 'absolute', zIndex: 5, left: 0, right: 0, top: 48, background: 'var(--creme-50)', border: '1px solid var(--border-soft)', borderRadius: 14, boxShadow: 'var(--shadow-md)', overflow: 'hidden' }}>
               {matches.map((i) => <button key={i.id} onClick={() => addRow(i)} style={{ width: '100%', display: 'flex', justifyContent: 'space-between', gap: 10, minHeight: 42, padding: '0 14px', border: 'none', borderBottom: '1px solid var(--border-soft)', background: 'none', cursor: 'pointer', fontFamily: 'var(--font-sans)', fontSize: 14, textAlign: 'left' }}><span><b>{i.name}</b> <span style={{ color: 'var(--text-muted)' }}>· {i.group}</span></span><span style={{ color: 'var(--text-muted)' }}>{skFmt(i.qty, i.unit)}</span></button>)}

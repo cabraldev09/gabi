@@ -4,7 +4,9 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "PAYMENTS_MODE=simulated node server/index.js",
-    "test": "node --test \"server/test/*.test.js\""
+    "test": "node --test \"server/test/*.test.js\"",
+    "eval:agent": "node scripts/agent-eval.js",
+    "e2e": "node scripts/e2e.js"
   },
   "engines": {
     "node": ">=22.13"

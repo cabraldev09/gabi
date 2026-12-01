@@ -49,6 +49,7 @@ async function initOnce() {
     const rewards = require('./rewards').create({ db, orders });
     orders.setOnPaid(rewards.onPaid);
     const ready = require('./ready').create({ db, orders, catalog });
+    const errors = require('./errors').create({ db });
     const checkout = require('./checkout').create({ db, orders, quote, simulated: simulatedPayments, rewards, ready });
 
     // ---------- iFood ----------
@@ -159,7 +160,7 @@ async function initOnce() {
       if (M === 'GET' && p === '/api/health') return send(res, 200, { ok: true });
 
       // tarefas de fundo: sem timer em serverless, então aproveitamos chamadas frequentes (estado público) para adiantar o essencial
-      if (M === 'GET' && (p === '/api/public/state' || p === '/api/health')) { outbox.tick().catch(() => {}); reconcileDeliveries().catch(() => {}); limiter.hit('maint:purge', 1, 12 * 3600e3).then((go) => go && Promise.all([agent.purgeOld(), leads.purgeOld(), rewards.releaseStale(), purgeOrphanUploads()])).catch((e) => console.error('limpeza:', e.message)); limiter.hit('maint:ready', 1, 5 * 60e3).then((go) => go && ready.releaseStale()).catch((e) => console.error('pronta entrega:', e.message)); }
+      if (M === 'GET' && (p === '/api/public/state' || p === '/api/health')) { outbox.tick().catch(() => {}); reconcileDeliveries().catch(() => {}); limiter.hit('maint:purge', 1, 12 * 3600e3).then((go) => go && Promise.all([agent.purgeOld(), leads.purgeOld(), rewards.releaseStale(), purgeOrphanUploads(), errors.purgeOld()])).catch((e) => console.error('limpeza:', e.message)); limiter.hit('maint:ready', 1, 5 * 60e3).then((go) => go && ready.releaseStale()).catch((e) => console.error('pronta entrega:', e.message)); }
 
       // ----- webhooks (assinatura própria) -----
       if (M === 'POST' && p === '/api/ifood/webhook') {
@@ -227,6 +228,12 @@ async function initOnce() {
         return send(res, 200, await rewards.forPhone(ph.digits));
       }
       // lista de espera e encomenda especial: entram como contato para a equipe responder pelo WhatsApp
+      if (M === 'POST' && p === '/api/public/errors') {   // erro na tela de quem usa o site ou o painel (sem dado pessoal)
+        if (!(await limiter.hit('err:' + ip(req), 20, 10 * 60e3))) return send(res, 200, { ok: true });
+        const b = parseJson(await readBody(req, 4e3));
+        await errors.record({ source: b.source === 'admin' ? 'admin' : 'site', message: b.message, place: b.place });
+        return send(res, 200, { ok: true });
+      }
       if (M === 'POST' && p === '/api/public/leads') {
         if (!(await limiter.hit('lead:' + ip(req), Number(process.env.LEAD_RATE_LIMIT) || 8, 3600e3))) throw httpError(429, 'Muitos envios deste aparelho. Fale com a gente pelo WhatsApp.');
         return send(res, 201, await leads.createPublic(parseJson(await readBody(req, 8e3))));
@@ -350,6 +357,10 @@ async function initOnce() {
         if (p.startsWith('/api/admin/agent')) return agent.adminRoute(req, res, url, { readBody, parseJson, send, httpError, user: u });
         if (p.startsWith('/api/admin/leads')) return leads.adminRoute(req, res, url, { readBody, parseJson, send });
         if (p.startsWith('/api/admin/rewards')) return rewards.adminRoute(req, res, url, { send });
+        if (p === '/api/admin/errors') {
+          if (M === 'GET') return send(res, 200, { items: await errors.list() });
+          if (M === 'DELETE') { await errors.clear(); return send(res, 200, { items: [] }); }
+        }
         if (p === '/api/admin/ready' || p.startsWith('/api/admin/ready/')) return ready.adminRoute(req, res, url, { readBody, parseJson, send });
         // fila de envios
         if (M === 'GET' && p === '/api/outbox') return send(res, 200, { stats: await outbox.stats(), provider: whatsapp.name, email: emailer.name, items: await outbox.list({ state: url.searchParams.get('state') || undefined, channel: url.searchParams.get('channel') || undefined, limit: Number(url.searchParams.get('limit') || 100) }) });
@@ -408,12 +419,12 @@ async function initOnce() {
       try { return url.pathname.startsWith('/api/') ? await api(req, res, url) : await serveStatic(req, res, url); }
       catch (e) {
         const status = e.status && e.status >= 400 && e.status < 600 ? e.status : 500;
-        if (status >= 500) console.error('erro:', e.stack || e.message);
+        if (status >= 500) { console.error('erro:', e.stack || e.message); errors.record({ source: 'server', message: String(e.message || e), place: req.method + ' ' + url.pathname.replace(/FT-\d+/g, 'FT-…') }).catch(() => {}); }
         send(res, status, { error: status >= 500 ? 'Erro interno. Tente de novo.' : e.message, code: status < 500 && e.code && typeof e.code === 'string' ? e.code : undefined, ...(status === 409 && e.current !== undefined ? { current: e.current, rev: e.rev } : {}) });
       }
     }
 
-    return { requestHandler, db, outbox, orders, whatsapp, auth, checkout, quote, ready, purgeOrphanUploads, agent, boot, simulatedPayments, liveIfood, emailer, reconcileDeliveries };
+    return { requestHandler, db, outbox, orders, whatsapp, auth, checkout, quote, ready, errors, purgeOrphanUploads, agent, boot, simulatedPayments, liveIfood, emailer, reconcileDeliveries };
   }
 }
 

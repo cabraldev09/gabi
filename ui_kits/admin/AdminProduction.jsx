@@ -26,7 +26,7 @@ function ProductionSheet({ o, store, onClose }) {
   const use = S.consumption([o], store);
   return (
     <div role="dialog" aria-modal="true" onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 70, background: 'rgba(74,44,24,.32)', display: 'grid', placeItems: 'center', padding: 16, overflow: 'auto' }}>
-      <div id="pd-sheet" onClick={(e) => e.stopPropagation()} style={{ width: 'min(620px, 100%)', background: '#fff', borderRadius: 16, padding: 28, display: 'flex', flexDirection: 'column', gap: 16, boxShadow: 'var(--shadow-lg)', fontFamily: 'var(--font-sans)', color: 'var(--text-body)' }}>
+      <div id="pd-sheet" onClick={(e) => e.stopPropagation()} style={{ width: 'min(620px, 100%)', background: 'var(--surface-card)', borderRadius: 16, padding: 28, display: 'flex', flexDirection: 'column', gap: 16, boxShadow: 'var(--shadow-lg)', fontFamily: 'var(--font-sans)', color: 'var(--text-body)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, borderBottom: '2px solid var(--text-strong)', paddingBottom: 12 }}>
           <div><span style={ad.label}>Ficha de produção</span><b style={{ display: 'block', fontSize: 28, color: 'var(--text-strong)' }}>{o.code}</b><span style={{ fontSize: 14 }}>{o.customer.name} · {o.mode === 'Entrega' ? 'Entrega · ' + window.FDT_WHERE(o) : 'Retirada'} · <b>{o.date}</b></span></div>
           <PdLogo variant="symbol" height={44} />
