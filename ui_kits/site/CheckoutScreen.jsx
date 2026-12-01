@@ -1,4 +1,4 @@
-const { Button: CkButton, OptionChips: CkChips, Icon: CkIcon, Logo: CkLogo } = window.FlorDeTangerinaDesignSystem_d2b2d4;
+const { Button: CkButton, OptionChips: CkChips, Icon: CkIcon, Logo: CkLogo, PaymentBrands: CkBrands } = window.FlorDeTangerinaDesignSystem_d2b2d4;
 
 function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
   const brl = window.FDT_brl;
@@ -74,6 +74,7 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
             </div>
           ) : null}
           <CkChips label="Pagamento" options={['Pix', 'Cartão de crédito']} value={f.pay} onChange={(v) => setF({ ...f, pay: v })} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Aceitamos</span>{CkBrands ? <CkBrands marks={['pix', 'visa', 'mastercard', 'elo']} size={20} /> : null}</div>
           {isCard ? (
             <div className="fdt-pop" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 16, borderRadius: 'var(--radius-md)', border: '1px solid var(--border-soft)', background: 'var(--surface-card)' }}>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><span style={ctLabel}>Número do cartão</span>
@@ -85,7 +86,7 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
                 <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><span style={ctLabel}>CVV</span><input value={f.ccCvv} onChange={(e) => setF({ ...f, ccCvv: e.target.value.replace(/\D/g, '').slice(0, 4) })} inputMode="numeric" autoComplete="cc-csc" style={ctInput} /></label>
                 <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><span style={ctLabel}>Parcelas</span><select value={f.inst} onChange={(e) => setF({ ...f, inst: Number(e.target.value) })} style={ctInput}>{P.installmentsFor(total).map((n) => <option key={n} value={n}>{n}× de {brl(total / n)}{n > 1 ? ' sem juros' : ''}</option>)}</select></label>
               </div>
-              <span style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12.5, color: 'var(--text-muted)' }}><CkIcon name="check" size={14} />Pagamento processado com segurança pelo {P.provider}. Os dados do cartão não ficam com a gente.</span>
+              <span style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 12.5, color: 'var(--text-muted)' }}><CkIcon name="check" size={14} />Pagamento processado com segurança pelo {CkBrands ? <CkBrands marks={['efi']} size={17} /> : P.provider}. Os dados do cartão não ficam com a gente.</span>
             </div>
           ) : <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>O QR Code e o Pix copia e cola aparecem na próxima tela. Aprovação automática.</span>}
           {field('notes', 'Observações (opcional)', { placeholder: 'Ex.: sem castanhas, portão azul' })}
