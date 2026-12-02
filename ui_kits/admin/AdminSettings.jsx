@@ -60,6 +60,62 @@ function IfoodConnection() {
   );
 }
 
+// Efí Bank: credenciais cifradas no servidor (nada no navegador), certificado .p12, teste e webhook
+function EfiConnection() {
+  const [st, setSt] = React.useState(null); const [msg, setMsg] = React.useState(null); const [busy, setBusy] = React.useState('');
+  const [v, setV] = React.useState({ env: 'homologacao', clientId: '', clientSecret: '', pixKey: '', payeeCode: '' });
+  const [open, setOpen] = React.useState(false);
+  const load = () => emApi('GET', '/api/admin/efi').then((x) => { setSt(x); setV((y) => ({ ...y, env: x.env, pixKey: x.pixKey, payeeCode: x.payeeCode })); }).catch((e) => setMsg(['bad', e.message]));
+  React.useEffect(() => {
+    load();
+    // o cartão antigo guardava Client ID/Secret neste navegador: apaga
+    try { const i = JSON.parse(localStorage.getItem('fdt-integrations') || '{}'); if (i.efi) { delete i.efi; localStorage.setItem('fdt-integrations', JSON.stringify(i)); } } catch (e) { /* ok */ }
+  }, []);
+  const run = async (what, fn, ok) => { setBusy(what); setMsg(null); try { const r = await fn(); if (ok) setMsg(['good', typeof ok === 'function' ? ok(r) : ok]); return r; } catch (e) { setMsg(['bad', e.message]); } finally { setBusy(''); } };
+  const save = () => run('save', async () => { const r = await emApi('PUT', '/api/admin/efi', { env: v.env, clientId: v.clientId || undefined, clientSecret: v.clientSecret || undefined, pixKey: v.pixKey, payeeCode: v.payeeCode }); setSt(r); setV((y) => ({ ...y, clientId: '', clientSecret: '' })); return r; }, 'Dados salvos (cifrados no servidor).');
+  const onCert = (file) => { if (!file) return; const rd = new FileReader(); rd.onload = () => run('cert', async () => { const b64 = String(rd.result).split(',')[1]; const r = await emApi('POST', '/api/admin/efi/cert', { pfxBase64: b64, password: '' }); setSt(r); return r; }, 'Certificado guardado.'); rd.readAsDataURL(file); };
+  const badge = !st ? ['Carregando…', 'var(--creme-200)', 'var(--text-muted)'] : st.pix || st.card ? [(st.pix ? 'Pix' : '') + (st.pix && st.card ? ' e ' : '') + (st.card ? 'cartão' : '') + ' ligado' + (st.env === 'producao' ? '' : ' · homologação'), st.env === 'producao' ? 'var(--good-bg)' : 'var(--area-sales-bg)', st.env === 'producao' ? 'var(--good)' : 'var(--area-sales-fg)'] : ['Não conectado', 'var(--creme-200)', 'var(--text-muted)'];
+  const inp = (k, label, props = {}) => <AdField label={label}><input value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value.trim() })} style={ad.input} autoComplete="off" {...props} /></AdField>;
+  return (
+    <div style={{ ...ad.card, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+        <BrandTile brand="efi" />
+        <span style={{ flex: '1 1 200px', minWidth: 0 }}><b style={{ display: 'block', fontSize: 16, color: 'var(--text-strong)' }}>Efí Bank</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Pix com QR Code e cartão de crédito no checkout</span></span>
+        <span style={{ fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: badge[1], color: badge[2], whiteSpace: 'nowrap' }}>{badge[0]}</span>
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Mostrar configuração da Efí" style={{ width: 40, height: 40, border: 0, background: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'grid', placeItems: 'center' }}><AdIco name="chevron-down" size={18} style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} /></button>
+      </div>
+      {!open ? <span style={{ fontSize: 14 }}>{st && st.pix ? 'O Pix gera o QR Code de verdade e o pedido confirma sozinho quando cai o pagamento.' : 'Enquanto a Efí não está ligada, o site pede o Pix e você manda a chave pelo WhatsApp; o cartão fica escondido.'}</span> : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.6, fontSize: 14 }}>
+            <li>Na conta Efí: <b>API → Aplicações → Criar aplicação</b>, ative <b>API Pix</b> (escopos de cobrança, leitura e webhook) e <b>API de Emissão de cobranças</b>. Copie o <b>Client ID</b> e o <b>Client Secret</b>.</li>
+            <li><b>API → Meus certificados</b>: gere o certificado do mesmo ambiente e envie o arquivo .p12 aqui.</li>
+            <li>A <b>chave Pix</b> da conta e o <b>identificador de conta</b> (API → Introdução), para o cartão.</li>
+            <li>Comece em <b>homologação</b>: teste um Pix de R$ 1,00 (confirma sozinho) e um cartão de teste. Depois troque para produção com as credenciais de produção.</li>
+          </ol>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 10 }}>
+            <AdField label="Ambiente"><select value={v.env} onChange={(e) => setV({ ...v, env: e.target.value })} style={ad.input}><option value="homologacao">Homologação (testes)</option><option value="producao">Produção (dinheiro de verdade)</option></select></AdField>
+            {inp('clientId', st && st.clientId ? 'Client ID (salvo: ' + st.clientId + ')' : 'Client ID', { placeholder: 'Client_Id_...' })}
+            {inp('clientSecret', st && st.hasSecret ? 'Client Secret (salvo; cole para trocar)' : 'Client Secret', { placeholder: 'Client_Secret_...', type: 'password' })}
+            {inp('pixKey', 'Chave Pix da conta Efí', { placeholder: 'e-mail, CNPJ, telefone ou aleatória' })}
+            {inp('payeeCode', 'Identificador de conta (cartão)', { placeholder: '32 letras e números' })}
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <StButton size="sm" disabled={!!busy || !st || !st.canStore} onClick={save}>{busy === 'save' ? 'Salvando…' : 'Salvar dados'}</StButton>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 40, padding: '0 14px', borderRadius: 999, border: '1px solid var(--border-strong)', cursor: 'pointer', font: '700 14px var(--font-sans)', color: 'var(--text-strong)' }}><input type="file" accept=".p12,.pfx" style={{ display: 'none' }} onChange={(e) => { onCert(e.target.files[0]); e.target.value = ''; }} />{st && st.cert ? 'Trocar certificado .p12' : 'Enviar certificado .p12'}</label>
+            {st && st.cert ? <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Certificado válido até {String(st.cert.validTo).slice(0, 10).split('-').reverse().join('/')}</span> : null}
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', paddingTop: 10, borderTop: '1px solid var(--border-soft)' }}>
+            <StButton size="sm" variant="secondary" disabled={!!busy} onClick={() => run('test', () => emApi('POST', '/api/admin/efi/test', {}), (r) => 'Pix: ' + r.pix + ' · Cartão: ' + (r.card || 'não configurado'))}>{busy === 'test' ? 'Testando…' : 'Testar conexão'}</StButton>
+            <StButton size="sm" variant="secondary" disabled={!!busy || !st || !st.pix} onClick={() => run('hook', async () => { const r = await emApi('POST', '/api/admin/efi/webhook', {}); setSt(r); return r; }, 'Webhook registrado: a Efí avisa na hora quando o Pix cair.')}>{busy === 'hook' ? 'Registrando…' : st && st.webhook ? 'Registrar webhook de novo' : 'Registrar webhook'}</StButton>
+          </div>
+          {st && !st.canStore ? <span role="alert" style={{ fontSize: 13.5, color: 'var(--bad)', fontWeight: 700 }}>Falta a chave do servidor (NFSE_KEY) para guardar os dados cifrados.</span> : null}
+        </div>
+      )}
+      {msg ? <span role={msg[0] === 'bad' ? 'alert' : 'status'} style={{ fontSize: 13.5, fontWeight: 700, color: msg[0] === 'bad' ? 'var(--bad)' : 'var(--good)' }}>{msg[1]}</span> : null}
+    </div>
+  );
+}
+
 function WhatsappConnection() {
   return (
     <div style={{ ...ad.card, padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -175,7 +231,7 @@ function SiteHealth() {
   React.useEffect(() => { window.FDT_SERVER.admin.health().then(setH); api('GET').then((j) => setErrs(j.items || [])).catch(() => setErrs([])); }, []);
   const fmt = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
   const items = h ? [
-    ['Pagamentos', h.paymentsSimulated ? 'Simulado: nenhum dinheiro entra' : 'Efí Bank ligado', !h.paymentsSimulated],
+    ['Pagamentos', h.paymentsSimulated ? 'Simulado: nenhum dinheiro entra' : h.efi && (h.efi.pix || h.efi.card) ? 'Efí ligada' + (h.efi.env === 'producao' ? '' : ' (homologação)') : 'Pix manual pelo WhatsApp (Efí não ligada)', !!(h.efi && (h.efi.pix || h.efi.card) && h.efi.env === 'producao')],
     ['Atendente IA', h.ai === 'claude' ? 'Ligada e respondendo' : 'Desligada: falta a chave ANTHROPIC_API_KEY na Vercel', h.ai === 'claude'],
     ['Motoboy iFood', h.ifood === 'ifood' ? 'Conectado' : 'Cotação simulada', h.ifood === 'ifood'],
     ['WhatsApp automático', h.whatsapp === 'meta' ? 'API oficial ligada' : 'Pelo seu WhatsApp Business (copiloto)', h.whatsapp === 'meta'],
@@ -222,7 +278,7 @@ function AdminSettings({ store }) {
   const dirty = JSON.stringify(s) !== JSON.stringify(shop);
   const saveShop = () => window.confirmSave({ title: 'Salvar dados da loja?', changes: [s.address, 'Atendimento: ' + s.hours, s.whatsapp ? 'WhatsApp: ' + s.whatsapp : 'Sem WhatsApp no site'], saved: 'Dados da loja salvos' }, () => window.FDT_STORE.save((x) => ({ ...x, shop: s })));
   const [live, setLive] = React.useState({ ifood: false, pay: false, email: false });
-  React.useEffect(() => { window.FDT_SERVER.admin.health().then((h) => setLive((x) => ({ ...x, ifood: !!h && h.ifood === 'ifood', pay: !!h && h.paymentsSimulated === false && !!h.efi }))); fetch('/api/admin/email', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((e) => e && setLive((x) => ({ ...x, email: e.mode === 'real' }))).catch(() => {}); }, []);
+  React.useEffect(() => { window.FDT_SERVER.admin.health().then((h) => setLive((x) => ({ ...x, ifood: !!h && h.ifood === 'ifood', pay: !!h && !!h.efi && (h.efi.pix || h.efi.card) }))); fetch('/api/admin/email', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((e) => e && setLive((x) => ({ ...x, email: e.mode === 'real' }))).catch(() => {}); }, []);
   const [me, setMe] = React.useState(null);
   React.useEffect(() => { if (window.FDT_SERVER.server) fetch('/api/auth/me', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => setMe(j.user)).catch(() => {}); }, []);
   // o que está ligado de verdade no servidor (o WhatsApp é manual por enquanto, não conta como pendente)
@@ -286,7 +342,7 @@ function AdminSettings({ store }) {
           </> : null}
           {cur === 'integracoes' ? <>
             <div className="st-head"><h2>Integrações</h2><p>As chaves ficam guardadas com segurança. Enquanto não conectar, o site funciona em modo simulado.</p></div>
-            <IntegCard id="efi" name="Efí Bank" mark="efi" desc="Pix e cartão de crédito no checkout" value={integ.efi} onSave={(v) => saveInteg('efi', v)} docs="docs/pagamentos-efi.md" fields={[{ k: 'clientId', label: 'Client ID', req: true }, { k: 'secret', label: 'Client Secret', secret: true, req: true }, { k: 'pixKey', label: 'Chave Pix', req: true, ph: 'e-mail, CNPJ ou chave aleatória' }, { k: 'cert', label: 'Enviar certificado .p12', type: 'file', accept: '.p12,.pem', req: true }]} />
+            <EfiConnection />
             <IfoodConnection />
             <WhatsappConnection />
             <EmailConnection />

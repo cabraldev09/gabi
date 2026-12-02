@@ -8,7 +8,7 @@ const NAME = /^[\p{L}\p{M}][\p{L}\p{M} .'’-]{2,79}$/u;   // só letras: sem li
 const validDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;   // recusa 2027-02-30
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 
-function create({ db, orders, quote, simulated, rewards = null, ready = null, now = () => Date.now() }) {
+function create({ db, orders, quote, simulated, rewards = null, ready = null, efi = null, payLimits = async () => ({}), now = () => Date.now() }) {
   async function nextCode() {
     const maxRow = await db.prepare("SELECT MAX(CAST(SUBSTRING(code FROM 4) AS INTEGER)) m FROM orders").get();
     const seq = Math.max(Number(await orders.getState('seq', 0)) || 0, (maxRow.m || 1000) + 1);
@@ -94,11 +94,18 @@ function create({ db, orders, quote, simulated, rewards = null, ready = null, no
       const depositCents = split ? Math.round(totalCents / 2) : null;
 
       // pagamento: enquanto o gateway real (Efí) não estiver ligado, só o modo simulado aprova cartão
-      const inst = pay === 'Cartão de crédito' ? Math.min(12, Math.max(1, Number(b.installments) | 0 || 1)) : 1;
+      const lim = (await payLimits()) || {};
+      const inst = pay === 'Cartão de crédito' ? Math.min(Number(lim.maxInstallments) || 12, Math.max(1, Number(b.installments) | 0 || 1)) : 1;
       const isCard = pay === 'Cartão de crédito';
       let payFee = 0; try { payFee = shared.FDT_PAY.fee(reais(totalCents), isCard ? 'card' : 'pix', inst); } catch { /* sem taxa */ }
-      const approved = paidByVale || (simulated && isCard);
+      // pagamento real (Efí): cartão exige a Efí ligada; Pix sem Efí fica manual (a confeitaria manda a chave)
+      const live = !simulated && !paidByVale ? (efi ? await efi.state() : { pix: false, card: false }) : null;
+      if (live && isCard && !live.card) throw httpError(409, 'O pagamento com cartão ainda não está disponível. Use o Pix.', { code: 'CARD_OFF' });
+      const dueCents = depositCents != null ? depositCents : totalCents;
       const code = await nextCode();
+      let cardRes = null;
+      if (live && isCard) cardRes = await efi.payCard({ code, customer: { name, cpf: c.cpf, whatsapp: c.whatsapp, email } }, dueCents, { ...(b.card || {}), installments: inst });   // recusado → erro e nada é gravado
+      const approved = paidByVale || (simulated && isCard) || !!(cardRes && cardRes.approved);
       if (ready && items.some((i) => i.ready)) await ready.reserve(code, items);   // baixa as unidades prontas (falha se alguém levou antes)
       if (rewardApply) await rewardApply(code);   // reserva o saldo do vale / marca o cupom pessoal / registra a indicação
       const order = {
@@ -108,13 +115,16 @@ function create({ db, orders, quote, simulated, rewards = null, ready = null, no
         mode, addressBase: mode === 'Entrega' ? address : '', cep: mode === 'Entrega' ? cep : '', address: mode === 'Entrega' ? address + (clean(b.complement, 80) ? ' · ' + clean(b.complement, 80) : '') : '',
         delivery, subtotal: reais(subtotalCents), fee: reais(feeCents), discount: reais(discountCents), coupon, total: reais(totalCents), deposit: depositCents == null ? null : reais(depositCents),
         date: digital ? 'Vale digital' : dayLabel(date), dateISO: digital ? null : date, pay: paidByVale ? 'Vale-presente' : pay, reward,
-        payment: { gateway: paidByVale ? 'vale' : simulated ? 'simulado' : 'efi', method: paidByVale ? 'VALE' : isCard ? 'CREDIT_CARD' : 'PIX', installments: inst, brand: isCard ? clean(b.card && b.card.brand, 20) : '', last4: isCard ? String((b.card && b.card.last4) || '').replace(/\D/g, '').slice(-4) : '', fee: payFee, status: approved ? 'CONFIRMED' : 'PENDING' },
+        payment: { gateway: paidByVale ? 'vale' : simulated ? 'simulado' : live && (isCard || live.pix) ? 'efi' : 'manual', ...(cardRes ? { chargeId: cardRes.chargeId } : {}), method: paidByVale ? 'VALE' : isCard ? 'CREDIT_CARD' : 'PIX', installments: inst, brand: isCard ? clean(b.card && b.card.brand, 20) : '', last4: isCard ? String((b.card && b.card.last4) || '').replace(/\D/g, '').slice(-4) : '', fee: payFee, status: approved ? 'CONFIRMED' : 'PENDING' },
         notes: clean(b.notes, 300), status: approved ? 'confirmado' : 'recebido',
         gift: (items.find((i) => i.gift) || {}).gift || null, deliveryCode: String(crypto.randomInt(1000, 10000)),
       };
       if (rewards && c.birthday) await rewards.saveBirthday(c.whatsapp, c.birthday);   // opcional: dia/mês para o cupom de aniversário
       const r = await orders.syncOrder(order, { source: 'site' });
-      return { order, trackToken: r.trackToken };
+      if (cardRes) await efi.recordCard(code, dueCents, cardRes);
+      let pix = null;
+      if (live && !isCard && live.pix) pix = await efi.createPix(order, dueCents);   // QR Code e copia-e-cola reais; se falhar, nada é gravado
+      return { order, trackToken: r.trackToken, pix, payMode: live ? (isCard ? 'efi' : live.pix ? 'efi' : 'manual') : simulated ? 'simulado' : null };
     });
   }
   return { createOrder, cpfValid };

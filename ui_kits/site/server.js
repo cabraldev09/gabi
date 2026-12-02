@@ -44,6 +44,9 @@
     window.FDT_RATINGS = ps.ratings || {};
     window.FDT_REWARDS = ps.rewards || { loyalty: true, referral: true, giftcard: true };
     window.FDT_CORPORATE = ps.corporate || null;
+    // pagamento: simulado (testes), Efí (Pix com QR real e cartão) ou manual (a confeitaria manda a chave Pix)
+    window.FDT_PAYCFG = ps.payments || { mode: ps.paymentsSimulated ? 'simulado' : 'manual', card: !!ps.paymentsSimulated };
+    if (ps.payments && window.FDT_PAY) { window.FDT_PAY.maxInstallments = ps.payments.maxInstallments || 3; window.FDT_PAY.minInstallmentValue = ps.payments.minInstallment || 50; }
     const shop = ps.shop || {}; const wa = String(shop.whatsapp || '').replace(/\D/g, '');
     if (wa.length >= 10) { window.FDT_WA = wa.length <= 11 ? '55' + wa : wa; window.FDT_CONFIG.whatsapp = wa.length === 11 ? '(' + wa.slice(0, 2) + ') ' + wa.slice(2, 7) + '-' + wa.slice(7) : shop.whatsapp; }
     if (shop.instagram) window.FDT_CONFIG.instagram = '@' + String(shop.instagram).replace(/^@/, '');
@@ -59,7 +62,12 @@
   const site = {
     // o navegador só diz O QUE (id, tamanho, sabor, quantidade); o preço o servidor calcula
     items: (cart) => cart.map((i) => (i.id === 'vale' ? { id: 'vale', value: i.value, qty: i.qty, giftcard: i.giftcard } : i.id === 'caixa' ? { id: 'caixa', qty: i.qty, giftbox: i.giftbox, gift: i.gift } : i.ready ? { id: i.id, ready: i.ready, qty: i.qty } : { id: i.id, size: i.size, flavor: i.flavor, qty: i.qty })),
-    async placeOrder(payload) { const r = await post('/api/orders', payload); remember(r.order.code, r.token); mergeOrder(r.order); return r.order; },
+    async placeOrder(payload) { const r = await post('/api/orders', payload); remember(r.order.code, r.token); mergeOrder(r.order); if (r.pix) site.savePix(r.order.code, r.pix); return { ...r.order, payMode: r.payMode }; },
+    // Pix do pedido (QR e copia-e-cola reais) guardado nesta aba, e a consulta da situação do pagamento
+    savePix(code, pix) { try { sessionStorage.setItem('fdt-pix-' + code, JSON.stringify(pix)); } catch (e) { /* ok */ } },
+    loadPix(code) { try { return JSON.parse(sessionStorage.getItem('fdt-pix-' + code) || 'null'); } catch (e) { return null; } },
+    async payment(code) { const t = (mine().find((x) => x.code === code) || {}).token; return j(`/api/orders/${code}/payment?t=${encodeURIComponent(t || '')}`); },
+    async newPix(code) { const t = (mine().find((x) => x.code === code) || {}).token; const r = await post(`/api/orders/${code}/pix`, { t }); if (r.payment) site.savePix(code, r.payment); return r.payment; },
     async applyCoupon(payload) { return post('/api/coupons/apply', payload); },
     async review(code, stars, text, show) { const t = (mine().find((x) => x.code === code) || {}).token; const r = await post(`/api/orders/${code}/review`, { t, stars, text, show: !!show }); await refreshMine(); return r; },
     // benefícios da cliente: usa o token de um pedido deste aparelho (o do código pedido, ou o mais recente)
@@ -87,7 +95,7 @@
   }
 
   // ====================== ADMIN ======================
-  const SYNC_KEYS = ['products', 'coupons', 'promos', 'categories', 'subcats', 'templates', 'notify', 'ingredients', 'recipes', 'stockAuto', 'stockLog', 'purchases', 'suppliers', 'shop', 'agenda'];
+  const SYNC_KEYS = ['products', 'coupons', 'promos', 'categories', 'subcats', 'templates', 'notify', 'ingredients', 'recipes', 'stockAuto', 'stockLog', 'purchases', 'suppliers', 'shop', 'agenda', 'payments'];
   let revs = {}, ordersSig = '', pending = 0, chain = Promise.resolve(), polling = null;
   const fromServer = (r) => {
     const base = window.FDT_STORE.defaults(); const patch = {};

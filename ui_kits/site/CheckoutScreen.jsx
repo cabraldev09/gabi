@@ -1,17 +1,42 @@
 const { Button: CkButton, OptionChips: CkChips, Icon: CkIcon, Logo: CkLogo, PaymentBrands: CkBrands } = window.FlorDeTangerinaDesignSystem_d2b2d4;
 
+// cartão real: o número do cartão vai só para a Efí (biblioteca oficial, versão fixa e conferida por SRI)
+const EFI_LIB = { src: 'https://cdn.jsdelivr.net/npm/payment-token-efi@3.5.0/dist/payment-token-efi-umd.min.js', sri: 'sha384-GQKHIxjxtj1krOaJgm1KW5YlVHD0SEHP71lKggvYu6kJA1wIUSiKwGc4Dxauucvw' };
+let ckEfiLoading = null;
+const ckLoadEfi = () => ckEfiLoading || (ckEfiLoading = new Promise((ok, fail) => {
+  if (window.EfiPay) return ok(window.EfiPay);
+  const s = document.createElement('script'); s.src = EFI_LIB.src; s.integrity = EFI_LIB.sri; s.crossOrigin = 'anonymous'; s.async = true;
+  s.onload = () => (window.EfiPay ? ok(window.EfiPay) : fail(new Error('Não conseguimos carregar o pagamento com cartão.')));
+  s.onerror = () => { ckEfiLoading = null; fail(new Error('Não conseguimos carregar o pagamento com cartão. Confira a internet ou use o Pix.')); };
+  document.head.appendChild(s);
+}));
+async function ckCardToken({ number, name, exp, cvv, brand, cpf }) {
+  const C = window.FDT_PAYCFG || {}; const Efi = await ckLoadEfi();
+  const [mm, yy] = exp.split('/');
+  try {
+    const r = await Efi.CreditCard.setAccount(C.payee).setEnvironment(C.cardEnv === 'production' ? 'production' : 'sandbox')
+      .setCreditCardData({ brand: String(brand || '').toLowerCase(), number: number.replace(/\D/g, ''), cvv, expirationMonth: mm, expirationYear: '20' + yy, holderName: name, holderDocument: cpf.replace(/\D/g, ''), reuse: false })
+      .getPaymentToken();
+    if (!r || !r.payment_token) throw new Error();
+    return r.payment_token;
+  } catch (e) { throw new Error((e && e.error_description) || (e && e.message) || 'Confira os dados do cartão.'); }
+}
+
 // aniversário opcional: só dia/mês
 const ckBdMask = (v) => { const d = v.replace(/\D/g, '').slice(0, 4); return d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d; };
 const ckBdOk = (v) => { const m = /^(\d{2})\/(\d{2})$/.exec(v || ''); if (!m) return false; const dt = new Date(Date.UTC(2000, +m[2] - 1, +m[1])); return dt.getUTCMonth() === +m[2] - 1 && dt.getUTCDate() === +m[1]; };
 
 function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
   const brl = window.FDT_brl;
-  const [f, setF] = React.useState({ name: '', cpf: '', whatsapp: '', email: '', complement: '', notes: '', pay: 'Pix', split: false, optin: true, marketing: false, help: false, birthday: '', cc: '', ccName: '', ccExp: '', ccCvv: '', inst: 1 });
+  const [f, setF] = React.useState({ name: '', cpf: '', whatsapp: '', email: '', complement: '', notes: '', pay: 'Pix', split: false, optin: true, marketing: false, help: false, birthday: '', bCep: checkout.cep || '', bStreet: '', bNumber: '', bNeigh: '', bCity: 'Porto Velho', bState: 'RO', cc: '', ccName: '', ccExp: '', ccCvv: '', inst: 1 });
   const [paying, setPaying] = React.useState(false);
   const P = window.FDT_PAY;
-  const isCard = f.pay === 'Cartão de crédito';
+  const PC = window.FDT_PAYCFG || { mode: 'simulado', card: true };
+  const isCard = f.pay === 'Cartão de crédito' && PC.card;
+  const realCard = isCard && PC.mode !== 'simulado';
   const ccBrand = P.brand(f.cc);
-  const ccOk = !isCard || (f.cc.replace(/\D/g, '').length >= 15 && f.ccName.trim().length > 3 && /^\d{2}\/\d{2}$/.test(f.ccExp) && f.ccCvv.length >= 3);
+  const billOk = !realCard || (f.bCep.replace(/\D/g, '').length === 8 && f.bStreet.trim().length > 2 && f.bNumber.trim() && f.bNeigh.trim().length > 1);
+  const ccOk = !isCard || (f.cc.replace(/\D/g, '').length >= 15 && f.ccName.trim().length > 3 && /^\d{2}\/\d{2}$/.test(f.ccExp) && f.ccCvv.length >= 3 && billOk);
   const fmtCc = (v) => v.replace(/\D/g, '').slice(0, 16).replace(/(\d{4})(?=\d)/g, '$1 ');
   const fmtExp = (v) => v.replace(/\D/g, '').slice(0, 4).replace(/^(\d{2})(\d)/, '$1/$2');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
@@ -49,11 +74,14 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
   // modo servidor: o servidor confere preço, taxa, data, estoque e cupom e devolve o pedido pronto
   const placeOnServer = async () => {
     try {
+      let card;
+      if (realCard) card = { paymentToken: await ckCardToken({ number: f.cc, name: f.ccName, exp: f.ccExp, cvv: f.ccCvv, brand: ccBrand, cpf: f.cpf }), billing: { zipcode: f.bCep, street: f.bStreet, number: f.bNumber, neighborhood: f.bNeigh, city: f.bCity, state: f.bState } };
+      else if (isCard) card = { brand: ccBrand, last4: f.cc.replace(/\D/g, '').slice(-4) };
       const order = await window.FDT_SERVER.site.placeOrder({
         customer: { name: f.name, cpf: f.cpf, whatsapp: f.whatsapp, email: f.email, optin: !!f.optin, marketing: !!f.marketing, ...(ckBdOk(f.birthday) ? { birthday: f.birthday } : {}) },
         items: window.FDT_SERVER.site.items(cart), mode: checkout.mode, date: digital ? undefined : window.FDT_AGENDA.iso(date),
         cep: checkout.cep, address: checkout.address, complement: f.complement, quoteToken: checkout.quoteToken || (checkout.delivery && checkout.delivery.quoteToken),
-        coupon: checkout.coupon || '', pay: f.pay, split: !!f.split, installments: f.inst, card: isCard ? { brand: ccBrand, last4: f.cc.replace(/\D/g, '').slice(-4) } : undefined, notes: f.notes,
+        coupon: checkout.coupon || '', pay: f.pay, split: !!f.split, installments: f.inst, card, notes: f.notes,
       });
       try { sessionStorage.removeItem('fdt-cart-sid'); } catch (e) { /* ok */ } onPlaced(order);
     } catch (e) { setPaying(false); setErr({ msg: e.message, back: ['QUOTE', 'DATE', 'COUPON', 'NATAL'].includes(e.code) || e.status === 409 }); }
@@ -103,7 +131,7 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
               {split ? <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>O sinal garante a data na agenda. O restante vai por Pix no WhatsApp 2 dias antes.</span> : null}
             </div>
           ) : null}
-          <CkChips label="Pagamento" options={['Pix', 'Cartão de crédito']} value={f.pay} onChange={(v) => setF({ ...f, pay: v })} />
+          <CkChips label="Pagamento" options={PC.card ? ['Pix', 'Cartão de crédito'] : ['Pix']} value={PC.card ? f.pay : 'Pix'} onChange={(v) => setF({ ...f, pay: v })} />
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}><span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Aceitamos</span>{CkBrands ? <CkBrands tone="color" marks={['pix', 'visa', 'mastercard', 'elo']} height={24} /> : null}</div>
           {isCard ? (
             <div className="fdt-pop" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 16, borderRadius: 'var(--radius-md)', border: '1px solid var(--border-soft)', background: 'var(--surface-card)' }}>
@@ -116,9 +144,21 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
                 <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><span style={ctLabel}>CVV</span><input value={f.ccCvv} onChange={(e) => setF({ ...f, ccCvv: e.target.value.replace(/\D/g, '').slice(0, 4) })} inputMode="numeric" autoComplete="cc-csc" style={ctInput} /></label>
                 <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><span style={ctLabel}>Parcelas</span><select value={f.inst} onChange={(e) => setF({ ...f, inst: Number(e.target.value) })} style={ctInput}>{P.installmentsFor(total).map((n) => <option key={n} value={n}>{n}× de {brl(total / n)}{n > 1 ? ' sem juros' : ''}</option>)}</select></label>
               </div>
+              {realCard ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 10, borderTop: '1px solid var(--border-soft)' }}>
+                  <span style={ctLabel}>Endereço de cobrança do cartão</span>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: 10 }}>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><span style={ctLabel}>CEP</span><input value={f.bCep} onChange={(e) => setF({ ...f, bCep: e.target.value.replace(/\D/g, '').slice(0, 8).replace(/^(\d{5})(\d)/, '$1-$2') })} inputMode="numeric" autoComplete="billing postal-code" style={ctInput} /></label>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6, gridColumn: 'span 2' }}><span style={ctLabel}>Rua</span><input value={f.bStreet} onChange={set('bStreet')} autoComplete="billing address-line1" style={ctInput} /></label>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><span style={ctLabel}>Número</span><input value={f.bNumber} onChange={set('bNumber')} style={ctInput} /></label>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><span style={ctLabel}>Bairro</span><input value={f.bNeigh} onChange={set('bNeigh')} style={ctInput} /></label>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><span style={ctLabel}>Cidade</span><input value={f.bCity} onChange={set('bCity')} autoComplete="billing address-level2" style={ctInput} /></label>
+                  </div>
+                </div>
+              ) : null}
               <span style={{ display: 'grid', gap: 4, fontSize: 12.5, color: 'var(--text-muted)' }}><span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><CkIcon name="check" size={14} />Pagamento processado com segurança pelo {CkBrands ? <CkBrands marks={['efi']} height={18} label="Processador de pagamento" /> : P.provider}</span><span style={{ paddingLeft: 22 }}>Os dados do cartão não ficam com a gente.</span></span>
             </div>
-          ) : <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>O QR Code e o Pix copia e cola aparecem na próxima tela. Aprovação automática.</span>}
+          ) : <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{PC.mode === 'manual' ? 'Depois do pedido, a confeitaria manda a chave Pix no seu WhatsApp para você pagar.' : 'O QR Code e o Pix copia e cola aparecem na próxima tela. Aprovação automática.'}</span>}
           {field('notes', 'Observações (opcional)', { placeholder: 'Ex.: sem castanhas, portão azul' })}
           <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14 }}><input type="checkbox" checked={f.optin} onChange={set('optin')} style={{ width: 20, height: 20, accentColor: 'var(--magenta-500)' }} />Quero receber o andamento do pedido no WhatsApp e no e-mail. Posso parar quando quiser (é só responder PARAR)</label>
           {srv ? <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14 }}><input type="checkbox" checked={f.marketing} onChange={set('marketing')} style={{ width: 20, height: 20, accentColor: 'var(--magenta-500)', flex: 'none' }} />Quero receber novidades e promoções por e-mail e WhatsApp (opcional; posso sair quando quiser)</label> : null}
@@ -147,6 +187,25 @@ function ConfirmationScreen({ order, go }) {
   const paid = live.status !== 'recebido';
   const simulatePix = () => window.FDT_STORE.save((s) => ({ ...s, orders: s.orders.map((o) => o.code === order.code ? { ...o, status: 'confirmado', payment: { ...o.payment, status: 'RECEIVED' } } : o) }));
   const [copied, setCopied] = React.useState(false);
+  // Pix real (Efí): QR e copia-e-cola do servidor; a tela consulta a cada 5 s até confirmar
+  const srv = !!(window.FDT_SERVER && window.FDT_SERVER.server);
+  const PC = window.FDT_PAYCFG || { mode: 'simulado' };
+  const [pix, setPix] = React.useState(() => (srv ? window.FDT_SERVER.site.loadPix(order.code) : null));
+  const [paidNow, setPaidNow] = React.useState(false); const [tick, setTick] = React.useState(0); const [pixErr, setPixErr] = React.useState('');
+  const isPaid = paid || paidNow;
+  const waitServer = srv && !isPaid && (pix || order.pay === 'Cartão de crédito') && PC.mode !== 'simulado';
+  React.useEffect(() => {
+    if (!waitServer) return;
+    let stop = false;
+    const look = async () => { try { const r = await window.FDT_SERVER.site.payment(order.code); if (stop) return; if (r.paid) { setPaidNow(true); window.FDT_SERVER.site.refreshMine().catch(() => {}); } else if (r.payment && r.payment.kind === 'pix') setPix((x) => ({ ...(x || {}), ...r.payment })); } catch (e) { /* tenta de novo */ } };
+    const t = setInterval(look, 5000); look();
+    return () => { stop = true; clearInterval(t); };
+  }, [waitServer]);
+  React.useEffect(() => { const t = setInterval(() => setTick((x) => x + 1), 1000); return () => clearInterval(t); }, []);
+  const left = pix && pix.expiresAt ? Math.max(0, Math.floor((Date.parse(pix.expiresAt) - Date.now()) / 1000)) : null;
+  const expired = left === 0;
+  const copy = (txt) => { try { navigator.clipboard.writeText(txt); } catch (e) { /* sem área de transferência */ } setCopied(true); setTimeout(() => setCopied(false), 1800); };
+  const regen = async () => { setPixErr(''); try { setPix(await window.FDT_SERVER.site.newPix(order.code)); } catch (e) { setPixErr(e.message); } };
   return (
     <main style={{ maxWidth: 'var(--container-max)', margin: '0 auto', padding: '40px var(--gutter) 80px', boxSizing: 'border-box' }}>
       <CheckoutSteps step={3} />
@@ -155,10 +214,40 @@ function ConfirmationScreen({ order, go }) {
           <CkLogo variant="selo-mini" height={84} />
           <h1 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 'clamp(32px, 4.6vw, 42px)', lineHeight: 1.1, color: 'var(--text-strong)' }}>{order.mode === 'Digital' ? 'Vale-presente comprado!' : <>Pedido <span style={{ whiteSpace: 'nowrap' }}>{order.code}</span> recebido!</>}</h1>
           <p style={{ margin: 0, fontSize: 17 }}>Mandamos a confirmação para o seu WhatsApp {order.customer.whatsapp} e para {order.customer.email}.</p>
-          {order.pay === 'Cartão de crédito' ? (
-            <div className="fdt-pop" style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '12px 16px', borderRadius: 'var(--radius-md)', background: 'var(--oliva-100)', color: 'var(--oliva-700)', fontWeight: 800 }}><CkIcon name="check" size={18} strokeWidth={2.4} />Pagamento aprovado{order.payment.brand ? ' · ' + order.payment.brand : ''}{order.payment.last4 ? ' final ' + order.payment.last4 : ''}{order.payment.installments > 1 ? ' · ' + order.payment.installments + '×' : ''}</div>
-          ) : paid ? (
-            <div className="fdt-pop" style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '12px 16px', borderRadius: 'var(--radius-md)', background: 'var(--oliva-100)', color: 'var(--oliva-700)', fontWeight: 800 }}><CkIcon name="check" size={18} strokeWidth={2.4} />Pix recebido. Pedido confirmado na agenda.</div>
+          {order.pay === 'Cartão de crédito' ? (isPaid ? (
+            <div className="fdt-pop" style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '12px 16px', borderRadius: 'var(--radius-md)', background: 'var(--oliva-100)', color: 'var(--oliva-700)', fontWeight: 800 }}><CkIcon name="check" size={18} strokeWidth={2.4} />Pagamento aprovado{order.payment && order.payment.installments > 1 ? ' em ' + order.payment.installments + '×' : ''}</div>
+          ) : <div style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '12px 16px', borderRadius: 'var(--radius-md)', background: 'var(--creme-200)', color: 'var(--text-strong)', fontWeight: 700 }}><CkIcon name="clock" size={18} />Aguardando a confirmação do cartão. Esta tela atualiza sozinha.</div>
+          ) : isPaid ? (
+            <div className="fdt-pop" style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '12px 16px', borderRadius: 'var(--radius-md)', background: 'var(--oliva-100)', color: 'var(--oliva-700)', fontWeight: 800 }}><CkIcon name="check" size={18} strokeWidth={2.4} />Pix recebido. Pedido confirmado!</div>
+          ) : order.pay === 'Pix' && pix ? (
+            <div style={{ width: '100%', boxSizing: 'border-box', background: 'var(--surface-card)', border: '1px solid var(--border-soft)', borderRadius: 'var(--radius-lg)', padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <span style={ctLabel}>Pague com Pix · {window.FDT_brl(pix.amount || order.deposit || order.total)}{order.deposit ? ' (sinal de 50%)' : ''}</span>
+              {expired ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <span style={{ fontSize: 15 }}>Este Pix venceu. Gere um novo para pagar.</span>
+                  <div><CkButton onClick={regen}>Gerar novo Pix</CkButton></div>
+                </div>
+              ) : <>
+                <div style={{ display: 'flex', gap: 18, alignItems: 'center', flexWrap: 'wrap' }}>
+                  {pix.qr ? <img src={pix.qr} alt="QR Code do Pix" width="180" height="180" style={{ borderRadius: 12, background: '#fff', padding: 8, boxShadow: 'var(--shadow-sm)' }} /> : null}
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, flex: '1 1 200px' }}>
+                    <b style={{ color: 'var(--text-strong)' }}>Abra o app do banco e leia o QR Code, ou copie o código.</b>
+                    {left != null ? <span style={{ color: 'var(--text-muted)' }}>Vale por mais {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')} min</span> : null}
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: 'var(--magenta-700)', fontWeight: 700 }}><span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 99, background: 'var(--magenta-500)', boxShadow: '0 0 0 4px var(--magenta-50)' }}></span>Esperando o pagamento…</span>
+                  </span>
+                </div>
+                {pix.copia ? <code style={{ fontSize: 12, background: 'var(--creme-200)', padding: 10, borderRadius: 8, wordBreak: 'break-all', color: 'var(--text-strong)', maxHeight: 84, overflow: 'auto' }}>{pix.copia}</code> : null}
+                {pix.copia ? <CkButton variant="secondary" icon={copied ? 'check' : null} onClick={() => copy(pix.copia)}>{copied ? 'Copiado' : 'Copiar código Pix'}</CkButton> : null}
+                <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Assim que o pagamento cair, o pedido é confirmado sozinho, e você recebe o aviso.</span>
+              </>}
+              {pixErr ? <span role="alert" style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--magenta-700)' }}>{pixErr}</span> : null}
+            </div>
+          ) : order.pay === 'Pix' && srv && PC.mode === 'manual' ? (
+            <div style={{ width: '100%', boxSizing: 'border-box', background: 'var(--surface-card)', border: '1px solid var(--border-soft)', borderRadius: 'var(--radius-lg)', padding: 20, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <span style={ctLabel}>Pagamento por Pix · {window.FDT_brl(order.deposit || order.total)}{order.deposit ? ' (sinal de 50%)' : ''}</span>
+              <span style={{ fontSize: 15, lineHeight: 1.5 }}>A confeitaria vai te mandar a chave Pix pelo WhatsApp {order.customer.whatsapp}. Assim que o pagamento for confirmado, o pedido entra na produção.</span>
+              {window.FDT_WA ? <a href={'https://wa.me/' + window.FDT_WA + '?text=' + encodeURIComponent('Oi! Fiz o pedido ' + order.code + ' no site e quero pagar por Pix.')} target="_blank" rel="noopener" style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '0 18px', borderRadius: 999, background: 'var(--action-whatsapp, #1E7A4C)', color: '#fff', fontWeight: 700, textDecoration: 'none' }}>Pedir a chave Pix no WhatsApp</a> : null}
+            </div>
           ) : order.pay === 'Pix' ? (
             <div style={{ width: '100%', boxSizing: 'border-box', background: 'var(--surface-card)', border: '1px solid var(--border-soft)', borderRadius: 'var(--radius-lg)', padding: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
               <span style={ctLabel}>Pague com Pix · {window.FDT_brl(order.deposit || order.total)}{order.deposit ? ' (sinal de 50%)' : ''}</span>

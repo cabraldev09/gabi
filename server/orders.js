@@ -17,7 +17,7 @@ function normPhone(raw) {
 }
 
 // chaves do estado do admin que o servidor guarda (o resto é recusado)
-const STATE_KEYS = ['products', 'coupons', 'promos', 'categories', 'subcats', 'templates', 'notify', 'ingredients', 'recipes', 'stockAuto', 'stockLog', 'purchases', 'suppliers', 'shop', 'seq', 'agenda', 'integrations', 'agent', 'rewards', 'corporate'];
+const STATE_KEYS = ['products', 'coupons', 'promos', 'categories', 'subcats', 'templates', 'notify', 'ingredients', 'recipes', 'stockAuto', 'stockLog', 'purchases', 'suppliers', 'shop', 'seq', 'agenda', 'integrations', 'agent', 'rewards', 'corporate', 'payments'];
 
 // produtos vindos do painel: fotos só do próprio site (/media/...), textos com tamanho certo, alérgenos e
 // "combina com" só com valores válidos. Campos antigos passam como estão.

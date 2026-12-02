@@ -38,28 +38,30 @@ function parsePfx(pfx, password) {
   };
 }
 
-function create({ db, env = process.env }) {
+// row: onde guardar (NFS-e usa '_nfse_cert'; a Efí usa '_efi_cert'); what: nome do certificado nas mensagens
+function create({ db, env = process.env, row = KEY_ROW, what = 'o certificado digital (e-CNPJ A1) em Configurações → Nota fiscal' }) {
   const q = (sql) => db.prepare(sql);
+  const KEY = row;
   async function save({ pfxBase64, password }) {
     const pfx = Buffer.from(String(pfxBase64 || ''), 'base64');
-    if (pfx.length < 500 || pfx.length > 50000) throw httpError(400, 'Envie o arquivo .pfx do certificado A1.');
+    if (pfx.length < 500 || pfx.length > 50000) throw httpError(400, 'Envie o arquivo do certificado (.pfx ou .p12).');
     const info = parsePfx(pfx, password);
     if (new Date(info.validTo) < new Date()) throw httpError(400, 'Este certificado venceu em ' + info.validTo.slice(0, 10).split('-').reverse().join('/') + '.');
     const box = seal({ pfx: pfx.toString('base64'), password: String(password || '') }, keyOf(env));
     const meta = { holder: info.holder, cnpj: info.cnpj, validTo: info.validTo, savedAt: new Date().toISOString() };
-    await q("INSERT INTO app_state(key, value, rev, updated_at) VALUES (?,?,1,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at").run(KEY_ROW, JSON.stringify({ meta, box }), new Date().toISOString());
+    await q("INSERT INTO app_state(key, value, rev, updated_at) VALUES (?,?,1,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at").run(KEY, JSON.stringify({ meta, box }), new Date().toISOString());
     return meta;
   }
-  async function meta() { const r = await q('SELECT value FROM app_state WHERE key = ?').get(KEY_ROW); return r ? JSON.parse(r.value).meta : null; }
+  async function meta() { const r = await q('SELECT value FROM app_state WHERE key = ?').get(KEY); return r ? JSON.parse(r.value).meta : null; }
   // certificado pronto para uso (assinatura e mTLS); só existe na memória do servidor durante a chamada
   async function load() {
-    const r = await q('SELECT value FROM app_state WHERE key = ?').get(KEY_ROW);
-    if (!r) throw httpError(400, 'Envie o certificado digital (e-CNPJ A1) em Configurações → Nota fiscal.');
+    const r = await q('SELECT value FROM app_state WHERE key = ?').get(KEY);
+    if (!r) throw httpError(400, 'Envie ' + what + '.');
     const { pfx, password } = open(JSON.parse(r.value).box, keyOf(env));
     const buf = Buffer.from(pfx, 'base64');
     return { pfx: buf, password, ...parsePfx(buf, password) };
   }
-  async function remove() { await q('DELETE FROM app_state WHERE key = ?').run(KEY_ROW); }
+  async function remove() { await q('DELETE FROM app_state WHERE key = ?').run(KEY); }
   return { save, meta, load, remove, hasKey: () => !!(env.NFSE_KEY && String(env.NFSE_KEY).length >= 32) };
 }
 

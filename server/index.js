@@ -57,7 +57,11 @@ async function initOnce() {
     const campaigns = require('./campaigns').create({ db, customers, outbox, emailer, publicUrl: () => PUBLIC_URL });
     const nfseCerts = require('./nfse-cert').create({ db });
     const nfse = require('./nfse').create({ db, orders, certs: nfseCerts, emailer });
-    const checkout = require('./checkout').create({ db, orders, quote, simulated: simulatedPayments, rewards, ready });
+    // pagamento real (Efí): credenciais e certificado cifrados no banco, configurados pelo painel
+    const efiCerts = require('./nfse-cert').create({ db, row: '_efi_cert', what: 'o certificado .p12 da Efí em Configurações → Integrações' });
+    const efi = require('./efi').create({ db, orders, certs: efiCerts, publicUrl: () => PUBLIC_URL });
+    const payLimits = async () => (await orders.getState('payments', {})) || {};
+    const checkout = require('./checkout').create({ db, orders, quote, simulated: simulatedPayments, rewards, ready, efi, payLimits });
 
     // ---------- iFood ----------
     const cfg = { baseUrl: process.env.IFOOD_BASE_URL || 'https://merchant-api.ifood.com.br', clientId: process.env.IFOOD_CLIENT_ID, clientSecret: process.env.IFOOD_CLIENT_SECRET, merchantId: process.env.IFOOD_MERCHANT_ID, webhookSecret: process.env.IFOOD_WEBHOOK_SECRET };
@@ -133,7 +137,7 @@ async function initOnce() {
       });
       const promos = (await orders.getState('promos', [])).filter((x) => x.active);
       const agenda = await orders.getAgenda(); const taken = await orders.takenByDate(today);
-      return { now: Date.now(), today, products, categories: await orders.getState('categories', null), subcats: await orders.getState('subcats', null), promos, shop: await orders.getState('shop', {}), agenda: { ...agenda, taken }, giftbox: catalog.shared.FDT_GIFTBOX, paymentsSimulated: simulatedPayments, chat: await agent.webChatOn(), corporate: require('./corporate').normalize(await orders.getState('corporate', null)), rewards: await rewards.config(), ready: await ready.publicList(products), ratings: await orders.productRatings() };
+      return { now: Date.now(), today, products, categories: await orders.getState('categories', null), subcats: await orders.getState('subcats', null), promos, shop: await orders.getState('shop', {}), agenda: { ...agenda, taken }, giftbox: catalog.shared.FDT_GIFTBOX, paymentsSimulated: simulatedPayments, chat: await agent.webChatOn(), payments: await (async () => { const st = await efi.state(); const lim = await payLimits(); return { mode: simulatedPayments ? 'simulado' : st.pix ? 'efi' : 'manual', card: simulatedPayments || st.card, cardEnv: st.c && st.c.env === 'producao' ? 'production' : 'sandbox', payee: st.card ? st.c.payeeCode : null, maxInstallments: Number(lim.maxInstallments) || 3, minInstallment: Number(lim.minInstallment) || 50 }; })(), corporate: require('./corporate').normalize(await orders.getState('corporate', null)), rewards: await rewards.config(), ready: await ready.publicList(products), ratings: await orders.productRatings() };
     }
     async function adminState() {
       const state = {};
@@ -169,9 +173,11 @@ async function initOnce() {
       if (M === 'GET' && p === '/api/health') return send(res, 200, { ok: true });
 
       // tarefas de fundo: sem timer em serverless, então aproveitamos chamadas frequentes (estado público) para adiantar o essencial
-      if (M === 'GET' && (p === '/api/public/state' || p === '/api/health')) { outbox.tick().catch(() => {}); reconcileDeliveries().catch(() => {}); limiter.hit('maint:purge', 1, 12 * 3600e3).then((go) => go && Promise.all([agent.purgeOld(), leads.purgeOld(), rewards.releaseStale(), purgeOrphanUploads(), errors.purgeOld(), carts.purgeOld()])).catch((e) => console.error('limpeza:', e.message)); limiter.hit('maint:niver', 1, 3 * 3600e3).then((go) => go && rewards.birthdaySweep()).catch((e) => console.error('aniversários:', e.message)); limiter.hit('maint:ready', 1, 5 * 60e3).then((go) => go && ready.releaseStale()).catch((e) => console.error('pronta entrega:', e.message)); }
+      if (M === 'GET' && (p === '/api/public/state' || p === '/api/health')) { outbox.tick().catch(() => {}); reconcileDeliveries().catch(() => {}); limiter.hit('maint:purge', 1, 12 * 3600e3).then((go) => go && Promise.all([agent.purgeOld(), leads.purgeOld(), rewards.releaseStale(), purgeOrphanUploads(), errors.purgeOld(), carts.purgeOld()])).catch((e) => console.error('limpeza:', e.message)); limiter.hit('maint:pix', 1, 120e3).then((go) => go && efi.sweep()).catch((e) => console.error('pix:', e.message)); limiter.hit('maint:niver', 1, 3 * 3600e3).then((go) => go && rewards.birthdaySweep()).catch((e) => console.error('aniversários:', e.message)); limiter.hit('maint:ready', 1, 5 * 60e3).then((go) => go && ready.releaseStale()).catch((e) => console.error('pronta entrega:', e.message)); }
 
       // ----- webhooks (assinatura própria) -----
+      // pagamentos Efí: situação do pedido, novo Pix, webhook do Pix e notificação do cartão
+      if (/^\/api\/orders\/FT-\d+\/(payment|pix)$/.test(p) || p.startsWith('/api/efi/')) { const done = await efi.publicRoute(req, res, url, { send, readBody, readRaw, parseJson, limiter, ip }); if (done !== null) return; }
       if (M === 'POST' && p === '/api/ifood/webhook') {
         const raw = await readRaw(req, 1e6);
         if (!ifood.verifySignature(raw, req.headers['x-ifood-signature'])) throw httpError(401, 'Assinatura inválida.');
@@ -292,7 +298,7 @@ async function initOnce() {
         if (!(await limiter.hit('order:' + ip(req), Number(process.env.ORDER_RATE_LIMIT) || 10, 3600e3))) throw httpError(429, 'Muitos pedidos deste dispositivo. Fale com a gente pelo WhatsApp.');
         const r = await checkout.createOrder(parseJson(await readBody(req, 60e3)));
         outbox.tick().catch(() => {}); carts.convert(r.order.customer.whatsapp, r.order.code).catch(() => {});
-        return send(res, 201, { order: await orders.publicOrder({ code: r.order.code, status: r.order.status, data: JSON.stringify(r.order) }), token: r.trackToken });
+        return send(res, 201, { order: await orders.publicOrder({ code: r.order.code, status: r.order.status, data: JSON.stringify(r.order) }), token: r.trackToken, pix: r.pix || null, payMode: r.payMode || null });
       }
       let m = p.match(/^\/api\/orders\/(FT-\d+)$/);
       if (M === 'GET' && m) {
@@ -371,7 +377,7 @@ async function initOnce() {
           const fresh = (await db.prepare("SELECT COUNT(*) n FROM leads WHERE status='novo'").get()).n;
           return send(res, 200, { lastOrder: last ? last.code : null, leadsNew: Number(fresh) });
         }
-        if (M === 'GET' && p === '/api/admin/health') return send(res, 200, { ok: true, user: u.username, ifood: ifood.mode, whatsapp: whatsapp.name, email: await emailer.refresh(), ai: agent.mode, paymentsSimulated: simulatedPayments, db: 'postgres (supabase)', devPassword: false, backups: [] });
+        if (M === 'GET' && p === '/api/admin/health') return send(res, 200, { ok: true, user: u.username, ifood: ifood.mode, whatsapp: whatsapp.name, email: await emailer.refresh(), efi: await (async () => { const st = await efi.state(); return { pix: st.pix, card: st.card, env: (st.c && st.c.env) || null }; })(), ai: agent.mode, paymentsSimulated: simulatedPayments, db: 'postgres (supabase)', devPassword: false, backups: [] });
         m = p.match(/^\/api\/admin\/reviews\/(FT-\d+)$/);
         if (m && M === 'GET') return send(res, 200, { review: await orders.reviewOf(m[1]) });
         if (m && M === 'PUT') { await orders.setApproved(m[1], parseJson(await readBody(req, 2e3)).approved === true); return send(res, 200, { ok: true }); }
@@ -382,6 +388,7 @@ async function initOnce() {
         if (p.startsWith('/api/admin/leads')) return leads.adminRoute(req, res, url, { readBody, parseJson, send });
         if (p === '/api/admin/report') return report.adminRoute(req, res, url, { send });
         // e-mail (Resend): chave cifrada, domínio, verificação e teste
+        if (p === '/api/admin/efi' || p.startsWith('/api/admin/efi/')) return efi.adminRoute(req, res, url, { send, readBody, parseJson });
         if (p === '/api/admin/email' || p.startsWith('/api/admin/email/')) {
           if (M === 'GET' && p === '/api/admin/email') return send(res, 200, await mailcfg.status());
           if (M === 'PUT' && p === '/api/admin/email') { const r = await mailcfg.save((parseJson(await readBody(req, 2e3)) || {}).apiKey); await emailer.refresh(); return send(res, 200, { ...(await mailcfg.status()), restricted: r.restricted }); }
@@ -469,7 +476,7 @@ async function initOnce() {
       }
     }
 
-    return { requestHandler, db, outbox, orders, rewards, customers, whatsapp, auth, checkout, quote, ready, errors, carts, nfse, nfseCerts, purgeOrphanUploads, agent, boot, simulatedPayments, liveIfood, emailer, reconcileDeliveries };
+    return { requestHandler, db, outbox, orders, rewards, customers, efi, efiCerts, whatsapp, auth, checkout, quote, ready, errors, carts, nfse, nfseCerts, purgeOrphanUploads, agent, boot, simulatedPayments, liveIfood, emailer, reconcileDeliveries };
   }
 }
 

@@ -11,7 +11,11 @@ function AdminPayments({ store }) {
   const [env, setEnv] = React.useState(P.env === 'producao' ? 'Produção' : 'Homologação');
   const [test, setTest] = React.useState(null);
   const [amt, setAmt] = React.useState(150);
-  const [maxInst, setMaxInst] = React.useState(P.maxInstallments);
+  const [maxInst, setMaxInst] = React.useState((store.payments && store.payments.maxInstallments) || P.maxInstallments);
+  const [minInst, setMinInst] = React.useState(String((store.payments && store.payments.minInstallment) || P.minInstallmentValue));
+  const savedRules = store.payments || {};
+  const rulesDirty = Number(maxInst) !== Number(savedRules.maxInstallments || P.maxInstallments) || Number(minInst) !== Number(savedRules.minInstallment || P.minInstallmentValue);
+  const saveRules = () => window.confirmSave({ title: 'Salvar as regras de parcelamento?', changes: [maxInst === 1 ? 'Só à vista' : 'Até ' + maxInst + '× sem juros', 'Parcela mínima R$ ' + minInst], saved: 'Regras salvas' }, () => window.FDT_STORE.save((x) => ({ ...x, payments: { ...(x.payments || {}), maxInstallments: Number(maxInst), minInstallment: Number(minInst) || 50 } })));
   const [pixMin, setPixMin] = React.useState(30);
   const [cert, setCert] = React.useState('');
   const paid = store.orders.filter((o) => o.payment || o.status !== 'recebido');
@@ -35,9 +39,10 @@ function AdminPayments({ store }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 12 }}>
             <b style={{ color: 'var(--text-strong)' }}>Regras do checkout</b>
-            <AdField label="Parcelar em até"><select style={ad.input} value={maxInst} onChange={(e) => { setMaxInst(Number(e.target.value)); P.maxInstallments = Number(e.target.value); }}>{[1, 2, 3, 4, 6, 10, 12].map((n) => <option key={n} value={n}>{n === 1 ? 'Só à vista' : n + '× sem juros'}</option>)}</select></AdField>
-            <AdField label="Parcela mínima"><input style={ad.input} defaultValue={'R$ ' + P.minInstallmentValue + ',00'} /></AdField>
-            <AdField label="Pix expira em"><select style={ad.input} value={pixMin} onChange={(e) => setPixMin(Number(e.target.value))}>{[15, 30, 60, 120].map((n) => <option key={n} value={n}>{n} minutos</option>)}</select></AdField>
+            <AdField label="Parcelar em até"><select style={ad.input} value={maxInst} onChange={(e) => setMaxInst(Number(e.target.value))}>{[1, 2, 3, 4, 6, 10, 12].map((n) => <option key={n} value={n}>{n === 1 ? 'Só à vista' : n + '× sem juros'}</option>)}</select></AdField>
+            <AdField label="Parcela mínima (R$)"><input style={ad.input} value={minInst} onChange={(e) => setMinInst(e.target.value.replace(/\D/g, '').slice(0, 4))} inputMode="numeric" /></AdField>
+            <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>O Pix vale 30 minutos (o mesmo tempo que o dia fica reservado).</span>
+            {rulesDirty ? <div><AdButton size="sm" onClick={saveRules}>Salvar regras</AdButton></div> : null}
           </div>
           <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 8 }}>
             <b style={{ color: 'var(--text-strong)' }}>Quanto custa cada venda</b>
