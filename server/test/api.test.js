@@ -482,6 +482,25 @@ test('cupom para uma cliente: a dona cria, só aquele WhatsApp usa, e pode cance
   assert.equal(gone.status, 409, 'cancelado não vale mais');
 });
 
+test('relatório do mês: vendas pagas, comparação, campeões, clientes e validação do mês', async () => {
+  const { range, prevMonth } = require('../report');
+  assert.deepEqual(range('2026-03'), { start: '2026-03-01T04:00', end: '2026-04-01T04:00', days: 31 });
+  assert.equal(prevMonth('2026-01'), '2025-12');
+  assert.equal((await call('GET', '/api/admin/report', undefined, { auth: false })).status, 401);
+  assert.equal((await call('GET', '/api/admin/report?month=2026-13')).status, 400);
+  assert.equal((await call('GET', '/api/admin/report?month=2999-01')).status, 400, 'mês futuro');
+  const r = await call('GET', '/api/admin/report');
+  assert.equal(r.status, 200); const d = r.json;
+  assert.equal(d.current, true);
+  assert.ok(d.sales.count > 0 && d.sales.total > 0, 'os pedidos pagos dos testes entram');
+  assert.equal(Math.round(d.byDay.reduce((s, x) => s + x.total, 0) * 100), Math.round(d.sales.total * 100), 'soma por dia = total');
+  assert.ok(d.products.length > 0 && d.products[0].revenue >= d.products[d.products.length - 1].revenue);
+  assert.equal(d.customers.new + d.customers.returning, d.customers.total);
+  assert.ok(d.discounts.kinds.some((k) => k.name === 'Vale-presente'), 'pedido pago com vale entra; Pix não pago não entra');
+  const old = (await call('GET', '/api/admin/report?month=2020-01')).json;
+  assert.equal(old.sales.count, 0); assert.equal(old.sales.deltaTotal, null);
+});
+
 test('indique uma amiga: 10% na primeira compra da amiga e R$ 15 para quem indicou', async () => {
   const ana = customer({ whatsapp: '(69) 98105-4444', cpf: '613.920.481-09', email: 'ana@exemplo.com' });
   const first = await placeAs({ customer: ana, items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(45), pay: 'Cartão de crédito', installments: 1, card: { brand: 'Visa', last4: '1111' } });
@@ -516,7 +535,7 @@ test('perfil cozinha: troca a senha, vê produção e é barrada no resto', asyn
   assert.equal((await K('POST', '/api/auth/password', { current: 'Massa-Fresca-2026', next: 'Forno-Quente-2026' })).status, 200);
   const st = await K('GET', '/api/admin/state'); assert.equal(st.status, 200);
   assert.ok(Array.isArray(st.json.state.orders)); assert.equal(st.json.state.coupons, undefined); assert.equal(st.json.state.integrations, undefined);
-  for (const [m, u] of [['GET', '/api/admin/leads'], ['GET', '/api/admin/users'], ['GET', '/api/admin/rewards'], ['PUT', '/api/admin/state/coupons'], ['GET', '/api/admin/agent'], ['POST', '/api/admin/uploads']]) assert.equal((await K(m, u, m === 'GET' ? undefined : { value: [] })).status, 403, m + ' ' + u);
+  for (const [m, u] of [['GET', '/api/admin/leads'], ['GET', '/api/admin/users'], ['GET', '/api/admin/rewards'], ['GET', '/api/admin/report'], ['PUT', '/api/admin/state/coupons'], ['GET', '/api/admin/agent'], ['POST', '/api/admin/uploads']]) assert.equal((await K(m, u, m === 'GET' ? undefined : { value: [] })).status, 403, m + ' ' + u);
   assert.equal((await K('GET', '/api/admin/pulse')).status, 200);
   const ord = (await K('GET', '/api/admin/state')).json.state.orders.find((o) => o.status === 'confirmado' && o.mode !== 'Digital');
   if (ord) {

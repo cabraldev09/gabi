@@ -50,6 +50,7 @@ async function initOnce() {
     orders.setOnPaid(rewards.onPaid);
     const ready = require('./ready').create({ db, orders, catalog });
     const errors = require('./errors').create({ db });
+    const report = require('./report').create({ db });
     const nfseCerts = require('./nfse-cert').create({ db });
     const nfse = require('./nfse').create({ db, orders, certs: nfseCerts, emailer });
     const checkout = require('./checkout').create({ db, orders, quote, simulated: simulatedPayments, rewards, ready });
@@ -365,6 +366,7 @@ async function initOnce() {
         if (p.startsWith('/api/admin/agent')) return agent.adminRoute(req, res, url, { readBody, parseJson, send, httpError, user: u });
         if (p === '/api/admin/carts' || p.startsWith('/api/admin/carts/')) return carts.adminRoute(req, res, url, { readBody, parseJson, send });
         if (p.startsWith('/api/admin/leads')) return leads.adminRoute(req, res, url, { readBody, parseJson, send });
+        if (p === '/api/admin/report') return report.adminRoute(req, res, url, { send });
         if (p.startsWith('/api/admin/rewards')) return rewards.adminRoute(req, res, url, { send, readBody, parseJson });
         if (p === '/api/admin/nfse' || p.startsWith('/api/admin/nfse/')) return nfse.adminRoute(req, res, url, { readBody, parseJson, send });
         if (p === '/api/admin/errors') {
