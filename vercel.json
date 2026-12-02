@@ -116,5 +116,18 @@
     "api/handler.js": {
       "includeFiles": "{ui_kits/site/index.html,ui_kits/site/*.js}"
     }
-  }
+  },
+  "redirects": [
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.flordetangerina.app.br"
+        }
+      ],
+      "destination": "https://flordetangerina.app.br/$1",
+      "permanent": true
+    }
+  ]
 }
