@@ -23,6 +23,7 @@
   "InfoPages.jsx",
   "RewardsUI.jsx",
   "ChatWidget.jsx",
+  "SiteFooter.jsx",
   "App.jsx"
  ]
 }

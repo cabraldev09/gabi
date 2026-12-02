@@ -3,7 +3,7 @@ const { Badge: ScBadge, Logo: ScLogo, Icon: ScIcon } = window.FlorDeTangerinaDes
 const SHOP_CSS = `
 .shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:24px 20px}
 @media (max-width:560px){.shop-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
-.shop-card{display:flex;flex-direction:column;min-width:0;height:100%;padding:8px;box-sizing:border-box;background:var(--surface-card);border-radius:24px;box-shadow:0 1px 2px rgba(74,44,24,.06),0 8px 24px rgba(74,44,24,.07);transition:transform .35s cubic-bezier(.16,1,.3,1),box-shadow .35s}
+.shop-card{display:flex;flex-direction:column;min-width:0;height:100%;padding:8px;box-sizing:border-box;background:var(--texture-paper),#FFFBF4;border:1px solid rgba(122,74,42,.12);border-radius:24px;box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 10px 24px -14px rgba(92,50,22,.35);transition:transform .35s cubic-bezier(.16,1,.3,1),box-shadow .35s}
 @media (hover:hover){.shop-card:hover{transform:translateY(-3px);box-shadow:0 2px 4px rgba(74,44,24,.06),0 16px 36px rgba(74,44,24,.12)}.shop-card:hover .shop-media img{transform:scale(1.05)}}
 .shop-media{position:relative;display:block;width:100%;padding:0;border:0;background:var(--creme-200);border-radius:18px;overflow:hidden;cursor:pointer;aspect-ratio:1/1}
 .shop-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .8s cubic-bezier(.16,1,.3,1)}

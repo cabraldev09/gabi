@@ -72,15 +72,14 @@ function App() {
   else if (route.name === 'about') screen = <AboutScreen go={go} />;
   else if (route.name === 'privacy') screen = <PrivacyScreen go={go} />;
   else screen = <HomeScreen go={go} addToCart={addToCart} season={season} />;
+  const waAway = window.useFdtScrollAway();
   const btnChip = { height: 24, padding: '0 10px', borderRadius: 999, border: '1px solid currentColor', background: 'transparent', color: 'inherit', fontFamily: 'var(--font-sans)', fontWeight: 700, fontSize: 12, cursor: 'pointer' };
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--surface-page)' }}>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--texture-grain), var(--surface-page)' }}>
       <AppHeader nav={store.categories} sub={window.fdtSubcats()} active={route.name === 'catalog' && route.arg ? route.arg.split('|')[0] : undefined} activeSub={route.name === 'catalog' && route.arg ? route.arg.split('|')[1] : undefined} cartCount={count} cartTotal={count ? window.FDT_brl(cart.reduce((s, i) => s + i.price * i.qty, 0)) : undefined} onAccount={() => go('tracking')} onCart={() => go('cart')} onLogo={() => go('home')} onOrder={() => go('catalog', 'Bolos')} onNavigate={(n, x) => go('catalog', x ? n + '|' + x : n)}
         announcement={season === 'natal' ? (daysLeft > 0 ? `Faltam ${daysLeft} dias para encerrar as encomendas de Natal (20/12)` : 'Encomendas de Natal encerradas') : 'Encomendas com 48 h de antecedência · entregamos em toda Porto Velho'} />
       <div key={route.name + (route.arg || '')} className="fdt-page" style={{ flex: 1, paddingBottom: mobile ? 76 : 0 }}>{screen}</div>
-      <div className="fdt-footer-edge" aria-hidden="true"></div>
-      <AppFooter whatsapp={window.FDT_CONFIG.whatsapp} instagram={window.FDT_CONFIG.instagram} deliveryArea="Entrega em Porto Velho por motoboy do iFood" pickup={'Retirada grátis no ' + window.FDT_ATELIE.nome + ', ' + window.FDT_ATELIE.endereco}
-        links={[{ label: 'Meus pedidos', onClick: () => go('tracking') }, { label: 'Pronta entrega', onClick: () => go('pronta') }, { label: 'Encomenda especial', onClick: () => go('custom') }, ...(window.FDT_CORPORATE && window.FDT_CORPORATE.enabled && (window.FDT_CORPORATE.kits || []).length ? [{ label: 'Para empresas', onClick: () => go('empresas') }] : []), ...(!window.FDT_REWARDS || window.FDT_REWARDS.giftcard ? [{ label: 'Vale-presente', onClick: () => go('vale') }] : []), { label: 'Monte sua caixa', onClick: () => go('gift') }, { label: 'Como pedir e entregas', onClick: () => go('info') }, { label: 'Sobre nós', onClick: () => go('about') }, { label: 'Privacidade e termos', onClick: () => go('privacy') }, { label: 'Área da confeitaria', onClick: () => { location.href = '../admin/index.html'; } }]} />
+      <SiteFooter go={go} />
       {toast && route.name !== 'cart' ? (
         <div role="status" style={{ position: 'fixed', left: '50%', bottom: mobile ? 88 : 24, transform: 'translateX(-50%)', zIndex: 60, display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px 12px 18px', borderRadius: 999, background: 'var(--marrom-900)', color: '#fff', boxShadow: 'var(--shadow-lg)', animation: 'fdtToast .35s cubic-bezier(.22,.8,.32,1) both', fontFamily: 'var(--font-sans)', fontSize: 14, maxWidth: 'calc(100vw - 32px)' }}>
           <WaIcon name="check" size={18} color="var(--tangerina-300)" strokeWidth={2.4} /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0, flex: '1 1 auto' }}>{toast} na sacola</span>
@@ -88,7 +87,7 @@ function App() {
         </div>
       ) : null}
       <ChatWidget hidden={mobile && (route.name === 'product' || route.name === 'checkout' || route.name === 'cart')} />
-      {!window.FDT_CHAT && mobile && window.FDT_WA && route.name !== 'product' && route.name !== 'checkout' ? <a href={'https://wa.me/' + window.FDT_WA} target="_blank" aria-label="Pedir pelo WhatsApp" style={{ position: 'fixed', right: 16, bottom: 16, zIndex: 50, width: 56, height: 56, borderRadius: 999, background: 'var(--action-whatsapp)', color: '#fff', display: 'grid', placeItems: 'center', boxShadow: 'var(--shadow-lg)' }}><WaIcon name="brand-whatsapp" size={28} /></a> : null}
+      {!window.FDT_CHAT && mobile && window.FDT_WA && route.name !== 'product' && route.name !== 'checkout' ? <a href={'https://wa.me/' + window.FDT_WA} target="_blank" aria-label="Pedir pelo WhatsApp" style={{ position: 'fixed', right: 16, bottom: 16, zIndex: 50, transform: waAway ? 'translateY(140%)' : 'none', opacity: waAway ? 0 : 1, transition: 'transform .3s, opacity .25s', width: 56, height: 56, borderRadius: 999, background: 'var(--action-whatsapp)', color: '#fff', display: 'grid', placeItems: 'center', boxShadow: 'var(--shadow-lg)' }}><WaIcon name="brand-whatsapp" size={28} /></a> : null}
     </div>
   );
 }

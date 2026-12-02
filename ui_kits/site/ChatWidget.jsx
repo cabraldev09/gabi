@@ -1,8 +1,26 @@
 const { Icon: CwIcon } = window.FlorDeTangerinaDesignSystem_d2b2d4;
 
+// celular: o botão flutuante sai da frente ao rolar para baixo e volta ao rolar para cima ou parar
+function useFdtScrollAway() {
+  const [away, setAway] = React.useState(false);
+  React.useEffect(() => {
+    let last = window.scrollY, t = 0;
+    const on = () => {
+      const y = window.scrollY, d = y - last; last = y; clearTimeout(t);
+      if (y < 160) setAway(false); else if (d > 6) setAway(true); else if (d < -6) setAway(false);
+      t = setTimeout(() => setAway(false), 1200);
+    };
+    window.addEventListener('scroll', on, { passive: true });
+    return () => { window.removeEventListener('scroll', on); clearTimeout(t); };
+  }, []);
+  return away;
+}
+window.useFdtScrollAway = useFdtScrollAway;
+
 const CW_CSS = `
 .cw-fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:55;display:inline-flex;align-items:center;gap:8px;min-height:52px;padding:0 18px 0 14px;border:0;border-radius:999px;background:var(--magenta-500);color:#fff;font:800 15px var(--font-sans);box-shadow:var(--shadow-lg);cursor:pointer}
 .cw-panel{position:fixed;right:16px;bottom:16px;z-index:70;width:min(380px,calc(100vw - 32px));height:min(580px,calc(100vh - 32px));display:flex;flex-direction:column;background:var(--surface-card);border:1px solid var(--border-soft);border-radius:20px;box-shadow:var(--shadow-lg);overflow:hidden;animation:fdtPop .25s cubic-bezier(.16,1,.3,1) both}
+@media (max-width:720px){.cw-fab{transition:transform .3s cubic-bezier(.22,.8,.32,1),opacity .25s}.cw-fab.cw-away{transform:translateY(140%);opacity:0;pointer-events:none}}
 @media (max-width:560px){.cw-panel{inset:0;width:100%;height:100%;border-radius:0;border:0}.cw-fab span{display:none}.cw-fab{padding:0;width:56px;justify-content:center}}
 .cw-msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;background:var(--surface-page)}
 .cw-b{max-width:85%;padding:10px 14px;border-radius:16px;font-size:15px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -43,8 +61,9 @@ function ChatWidget({ hidden }) {
       setMsgs((m) => [...m, { t: (e && e.message) || 'Não consegui responder agora. Tente de novo ou fale com a gente pelo WhatsApp.' }]);
     } finally { setBusy(false); }
   };
-  const chips = ['O que tem para o Natal?', 'Até quando posso encomendar?', 'Quanto custa a entrega?'];
-  if (!open) return hidden ? null : <button type="button" className="cw-fab" onClick={() => setOpen(true)} aria-label="Tirar dúvidas com a atendente"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12Z" /><path d="M8.5 12h.01M12 12h.01M15.5 12h.01" /></svg><span>Tirar dúvidas</span></button>;
+  const chips = ['O que tem para o Natal?', 'Até quando posso encomendar?', 'Entregam no meu bairro?'];
+  const away = useFdtScrollAway();
+  if (!open) return hidden ? null : <button type="button" className={'cw-fab' + (away ? ' cw-away' : '')} onClick={() => setOpen(true)} aria-label="Tirar dúvidas com a atendente"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12Z" /><path d="M8.5 12h.01M12 12h.01M15.5 12h.01" /></svg><span>Tirar dúvidas</span></button>;
   return (
     <section className="cw-panel" role="dialog" aria-modal="true" aria-label="Chat com a atendente da Flor de Tangerina">
       <header style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 8px 12px 16px', borderBottom: '1px solid var(--border-soft)', background: 'var(--surface-card)' }}>

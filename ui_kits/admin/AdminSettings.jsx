@@ -47,54 +47,32 @@ function IfoodConnection() {
   const [m, setM] = React.useState(null);
   React.useEffect(() => { window.FDT_SERVER.admin.health().then((h) => setM(h ? h.ifood : 'local')); }, []);
   const live = m === 'ifood';
-  const st = live ? ['Conectado · produção', 'var(--oliva-100)', 'var(--oliva-700)'] : m === 'mock' ? ['Modo simulado (servidor)', 'var(--creme-200)', 'var(--text-muted)'] : ['Modo simulado (navegador)', 'var(--creme-200)', 'var(--text-muted)'];
+  const st = live ? ['Conectado', 'var(--good-bg)', 'var(--good)'] : ['Em preparação', 'var(--creme-200)', 'var(--text-muted)'];
   return (
-    <div style={{ ...ad.card, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div style={{ ...ad.card, padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
         <BrandTile brand="ifood" />
-        <span style={{ flex: '1 1 200px', minWidth: 0 }}><b style={{ display: 'block', fontSize: 16, color: 'var(--text-strong)' }}>iFood Entrega Fácil</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Motoboy do iFood para os pedidos do site; o valor da entrega vem da cotação do iFood</span></span>
+        <span style={{ flex: '1 1 200px', minWidth: 0 }}><b style={{ display: 'block', fontSize: 16, color: 'var(--text-strong)' }}>iFood Entrega Fácil</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Motoboy do iFood para as entregas dos pedidos do site</span></span>
         <span style={{ fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: st[1], color: st[2], whiteSpace: 'nowrap' }}>{st[0]}</span>
       </div>
-      {live ? <span style={{ fontSize: 14 }}>O servidor está autenticado no iFood. As chaves ficam só no servidor e nunca chegam ao navegador.</span> : (
-        <div style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <span>Por segurança, as chaves do iFood <b>não são digitadas aqui</b>: ficam em variáveis de ambiente do servidor. Para conectar:</span>
-          <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.6 }}>
-            <li>Crie o app no Portal do Desenvolvedor do iFood e habilite o módulo Shipping.</li>
-            <li>Defina <code>IFOOD_CLIENT_ID</code>, <code>IFOOD_CLIENT_SECRET</code> e <code>IFOOD_MERCHANT_ID</code> (modelo em <code>.env.example</code>).</li>
-            <li>Aponte o webhook do iFood para <code>/api/ifood/webhook</code> e defina <code>IFOOD_WEBHOOK_SECRET</code>.</li>
-            <li>Reinicie com <code>node server/index.js</code>: este cartão passa a mostrar "Conectado".</li>
-          </ol>
-        </div>
-      )}
-      <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Guia: docs/entregas-ifood.md</span>
+      <span style={{ fontSize: 14, lineHeight: 1.5 }}>{live ? 'As entregas são chamadas automaticamente e você acompanha cada uma em Motoboy iFood.' : 'Enquanto a conta do iFood não é ativada, as entregas aparecem em Motoboy iFood para você combinar. A ativação é feita pela equipe técnica.'}</span>
     </div>
   );
 }
 
 function WhatsappConnection() {
-  const [h, setH] = React.useState(null);
-  React.useEffect(() => { window.FDT_SERVER.admin.health().then((h) => setH(h || { whatsapp: 'offline' })); }, []);
-  const live = h && h.whatsapp === 'meta';
-  const st = live ? ['Conectado · WhatsApp Cloud API', 'var(--oliva-100)', 'var(--oliva-700)'] : h && h.whatsapp === 'mock' ? ['Modo simulado (servidor)', 'var(--creme-200)', 'var(--text-muted)'] : ['Servidor desligado', 'var(--creme-200)', 'var(--text-muted)'];
   return (
-    <div style={{ ...ad.card, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div style={{ ...ad.card, padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
         <BrandTile brand="whatsapp" />
-        <span style={{ flex: '1 1 200px', minWidth: 0 }}><b style={{ display: 'block', fontSize: 16, color: 'var(--text-strong)' }}>WhatsApp</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Mensagens automáticas a cada etapa do pedido, só para quem aceitou no checkout</span></span>
-        <span style={{ fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: st[1], color: st[2], whiteSpace: 'nowrap' }}>{st[0]}</span>
+        <span style={{ flex: '1 1 200px', minWidth: 0 }}><b style={{ display: 'block', fontSize: 16, color: 'var(--text-strong)' }}>WhatsApp pelo seu celular</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Você conversa pelo seu WhatsApp Business, com as mensagens já escritas pelo painel</span></span>
+        <span style={{ fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: 'var(--area-care-bg)', color: 'var(--area-care-fg)', whiteSpace: 'nowrap' }}>Manual</span>
       </div>
-      {live ? <span style={{ fontSize: 14 }}>O servidor está enviando pela API oficial. O token fica só no servidor. Acompanhe cada envio na aba <b>Envios</b>.</span> : (
-        <div style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <span>Por segurança, o token do WhatsApp <b>não é digitado aqui</b>: fica em variáveis de ambiente do servidor. Para conectar:</span>
-          <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.6 }}>
-            <li>Crie o app no Meta for Developers e adicione o produto WhatsApp (número da loja verificado).</li>
-            <li>Cadastre e aprove os 7 modelos de mensagem (textos prontos em <code>docs/whatsapp.md</code>).</li>
-            <li>Defina <code>WHATSAPP_TOKEN</code>, <code>WHATSAPP_PHONE_NUMBER_ID</code>, <code>WHATSAPP_APP_SECRET</code> e <code>WHATSAPP_VERIFY_TOKEN</code>.</li>
-            <li>Aponte o webhook para <code>/api/whatsapp/webhook</code> e reinicie o servidor.</li>
-          </ol>
-        </div>
-      )}
-      <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Guia: docs/whatsapp.md</span>
+      <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.6, fontSize: 14 }}>
+        <li><b>Pedidos, orçamentos e clientes:</b> o botão "WhatsApp" abre a conversa com o texto pronto.</li>
+        <li><b>Atendente IA → Responder no WhatsApp:</b> cole a mensagem da cliente e a IA sugere a resposta.</li>
+        <li><b>Campanhas:</b> a lista pronta para a transmissão do WhatsApp Business.</li>
+      </ul>
     </div>
   );
 }
@@ -243,11 +221,12 @@ function AdminSettings({ store }) {
   React.useEffect(() => { setS(store.shop || shop); }, [JSON.stringify(store.shop || {})]);
   const dirty = JSON.stringify(s) !== JSON.stringify(shop);
   const saveShop = () => window.confirmSave({ title: 'Salvar dados da loja?', changes: [s.address, 'Atendimento: ' + s.hours, s.whatsapp ? 'WhatsApp: ' + s.whatsapp : 'Sem WhatsApp no site'], saved: 'Dados da loja salvos' }, () => window.FDT_STORE.save((x) => ({ ...x, shop: s })));
-  const [ifLive, setIfLive] = React.useState(false);
-  React.useEffect(() => { window.FDT_SERVER.admin.health().then((h) => setIfLive(!!h && h.ifood === 'ifood')); }, []);
+  const [live, setLive] = React.useState({ ifood: false, pay: false, email: false });
+  React.useEffect(() => { window.FDT_SERVER.admin.health().then((h) => setLive((x) => ({ ...x, ifood: !!h && h.ifood === 'ifood', pay: !!h && h.paymentsSimulated === false && !!h.efi }))); fetch('/api/admin/email', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((e) => e && setLive((x) => ({ ...x, email: e.mode === 'real' }))).catch(() => {}); }, []);
   const [me, setMe] = React.useState(null);
   React.useEffect(() => { if (window.FDT_SERVER.server) fetch('/api/auth/me', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => setMe(j.user)).catch(() => {}); }, []);
-  const connected = Object.entries(integ).filter(([k, x]) => (k === 'ifood' ? ifLive : x.ok)).length;
+  // o que está ligado de verdade no servidor (o WhatsApp é manual por enquanto, não conta como pendente)
+  const connected = [live.pay, live.ifood, live.email].filter(Boolean).length;
   const owner = !window.FDT_SERVER.user || window.FDT_SERVER.user.role !== 'cozinha';
   const initial = (() => { try { return sessionStorage.getItem('fdt-st-tab') || 'loja'; } catch (e) { return 'loja'; } })();
   const [tab, setTabRaw] = React.useState(initial);
@@ -256,7 +235,7 @@ function AdminSettings({ store }) {
     ['loja', 'Loja e contato', 'endereço, horário, WhatsApp'],
     ['sobre', 'Página Sobre', 'a história da confeitaria'],
     ...(window.FDT_SERVER.server ? [['seguranca', 'Segurança e acesso', 'duas etapas e pessoas']] : []),
-    ['integracoes', 'Integrações', connected + ' de 4 conectadas'],
+    ['integracoes', 'Integrações', connected + ' de 3 conectadas'],
     ...(window.FDT_SERVER.server && owner ? [['saude', 'Saúde do site', 'erros e conexões']] : []),
   ];
   const cur = tabs.some((t) => t[0] === tab) ? tab : 'loja';
@@ -269,7 +248,7 @@ function AdminSettings({ store }) {
         <div className="st-chips">
           <span className={'st-chip' + (waOk ? ' is-ok' : '')}><i></i>WhatsApp {waOk ? 'no site' : 'não informado'}</span>
           {me ? <span className={'st-chip' + (me.totp ? ' is-ok' : '')}><i></i>Duas etapas {me.totp ? 'ligada' : 'desligada'}</span> : null}
-          <span className={'st-chip' + (connected ? ' is-ok' : '')}><i></i>{connected} de 4 integrações</span>
+          <span className={'st-chip' + (connected ? ' is-ok' : '')}><i></i>{connected} de 3 integrações</span>
         </div>
       </div>
       <div className="st-wrap">
