@@ -3,7 +3,7 @@
    Sem produtos e sem som. Uso no HomeScreen: React.createElement(window.NatalHero, { go }).
    Foto: Unsplash (licença livre), em /media/natal/arvore-*.webp. */
 (function () {
-  const PHOTO = { desk: "../../assets/natal/arvore-desk.webp", mob: "../../assets/natal/arvore-mob.webp", pan: "../../assets/natal/panetone-cortado.webp" };
+  const PHOTO = { desk: "../../assets/natal/arvore-desk.webp", mob: "../../assets/natal/arvore-mob.webp", pan: "../../assets/natal/panetone-trufado.webp" };
 
   const CSS = `
 .nh,.nh *{box-sizing:border-box}
@@ -33,7 +33,7 @@
 .nh-ground{left:0;right:0;bottom:-1px;width:100%;height:clamp(34px,6vh,60px);z-index:-3}
 .nh-snow{left:0;top:0;width:100%;height:100%;z-index:-1}
 /* panetone cortado na frente da árvore */
-.nh-pan{z-index:-2;right:clamp(36px,5vw,90px);bottom:clamp(22px,4vh,40px);width:clamp(220px,min(19vw,36vh),320px)}
+.nh-pan{z-index:-2;right:clamp(36px,5vw,90px);bottom:clamp(22px,4vh,40px);width:clamp(230px,min(22vw,40vh),330px)}
 .nh-pan::before{content:"";position:absolute;left:-12%;right:-12%;top:-10%;bottom:10%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,206,130,.42),transparent);filter:blur(14px);z-index:-1;animation:nhGlow 5s ease-in-out infinite}
 @keyframes nhGlow{50%{opacity:.65;transform:scale(.95)}}
 .nh-pan::after{content:"";position:absolute;left:6%;right:6%;bottom:-4%;height:12%;border-radius:50%;background:radial-gradient(closest-side,rgba(5,14,9,.6),transparent);z-index:-1}
@@ -50,7 +50,7 @@
 @keyframes nhSwing{0%,100%{rotate:-2.4deg}50%{rotate:2.4deg}}
 
 /* selo */
-.nh-seal{z-index:2;right:clamp(28px,4vw,64px);top:clamp(150px,21vh,200px);right:clamp(150px,12vw,190px);width:clamp(96px,9vw,128px);opacity:0;animation:nhSealIn 1.2s var(--ease) .8s forwards}
+.nh-seal{z-index:2;right:clamp(28px,4vw,64px);top:clamp(140px,19vh,190px);right:clamp(150px,12vw,190px);width:clamp(96px,9vw,128px);opacity:0;animation:nhSealIn 1.2s var(--ease) .8s forwards}
 .nh-seal>span{display:block;width:100%!important;height:auto!important;filter:drop-shadow(0 14px 22px rgba(0,0,0,.45));animation:nhSealFloat 7s ease-in-out 2s infinite}
 @keyframes nhSealIn{from{opacity:0;transform:rotate(-24deg) scale(.7)}to{opacity:1;transform:rotate(-8deg)}}
 @keyframes nhSealFloat{50%{translate:0 -6px}}
@@ -76,8 +76,9 @@
 .nh-vals li{display:inline-flex;align-items:center;gap:14px}
 .nh-vals li+li::before{content:"✦";font-size:9px;color:#C9A24A;letter-spacing:0}
 
-@media (min-width:861px) and (max-height:760px){.nh-p{display:none}.nh-seal{display:none}}
-@media (min-width:861px) and (max-width:1100px){.nh-seal{display:none}.nh-photo{max-width:70%}.nh-pan{width:22vw;right:24px}.nh-vals{display:none}}
+@media (min-width:861px) and (max-height:800px){.nh-seal{display:none}}
+@media (min-width:861px) and (max-height:760px){.nh-p{display:none}}
+@media (min-width:861px) and (max-width:1100px){.nh-seal{display:none}.nh-photo{max-width:70%}.nh-pan{width:21vw;right:24px}.nh-vals{display:none}}
 
 /* celular: foto no alto, texto ancorado embaixo */
 @media (max-width:860px){
@@ -90,7 +91,7 @@
   .nh-shade{background:linear-gradient(180deg,rgba(18,31,27,.15) 0%,rgba(18,31,27,.35) 38%,rgba(16,28,24,.92) 70%)}
   .nh-orn{right:auto;left:10px;width:48px;height:86px}
   .nh-seal{right:14px;bottom:auto;top:56px;width:64px}
-  .nh-pan{--pw:clamp(120px,calc((100svh - var(--nh-top,120px) - 470px) * 1.3),260px);right:auto;left:50%;bottom:auto;top:62px;width:var(--pw);margin-left:calc(var(--pw) / -2 - 10px)}
+  .nh-pan{--pw:clamp(110px,calc((100svh - var(--nh-top,120px) - 470px) * .92),210px);right:auto;left:50%;bottom:auto;top:62px;width:var(--pw);margin-left:calc(var(--pw) / -2 - 10px)}
   .nh-copy{align-items:center;max-width:none}
   .nh-kicker{font-size:11px;letter-spacing:.22em}
   .nh-h1{font-size:clamp(30px,min(8.4vw,5.6svh),46px)}
@@ -102,7 +103,7 @@
   .nh-forest{height:70px}
 }
 @media (max-width:860px) and (max-height:900px){.nh-p{display:none}}
-@media (max-width:860px) and (max-height:720px){.nh-vals{display:none}}
+@media (max-width:860px) and (max-height:720px){.nh-vals{display:none}.nh-kicker{display:none}}
 @media (prefers-reduced-motion:reduce){.nh *,.nh{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
 /* revelação das seções ao rolar */
 .nh-rv{opacity:0;transform:translateY(40px) scale(.985);filter:blur(6px);transition:opacity .9s cubic-bezier(.22,1,.36,1),transform 1.1s cubic-bezier(.22,1,.36,1),filter .9s ease}
