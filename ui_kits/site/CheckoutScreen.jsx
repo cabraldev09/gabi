@@ -1,8 +1,12 @@
 const { Button: CkButton, OptionChips: CkChips, Icon: CkIcon, Logo: CkLogo, PaymentBrands: CkBrands } = window.FlorDeTangerinaDesignSystem_d2b2d4;
 
+// aniversário opcional: só dia/mês
+const ckBdMask = (v) => { const d = v.replace(/\D/g, '').slice(0, 4); return d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d; };
+const ckBdOk = (v) => { const m = /^(\d{2})\/(\d{2})$/.exec(v || ''); if (!m) return false; const dt = new Date(Date.UTC(2000, +m[2] - 1, +m[1])); return dt.getUTCMonth() === +m[2] - 1 && dt.getUTCDate() === +m[1]; };
+
 function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
   const brl = window.FDT_brl;
-  const [f, setF] = React.useState({ name: '', cpf: '', whatsapp: '', email: '', complement: '', notes: '', pay: 'Pix', split: false, optin: true, help: false, cc: '', ccName: '', ccExp: '', ccCvv: '', inst: 1 });
+  const [f, setF] = React.useState({ name: '', cpf: '', whatsapp: '', email: '', complement: '', notes: '', pay: 'Pix', split: false, optin: true, help: false, birthday: '', cc: '', ccName: '', ccExp: '', ccCvv: '', inst: 1 });
   const [paying, setPaying] = React.useState(false);
   const P = window.FDT_PAY;
   const isCard = f.pay === 'Cartão de crédito';
@@ -28,7 +32,8 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
     }, 1200);
     return () => clearTimeout(t);
   }, [f.help, f.name, f.whatsapp]);
-  const valid = f.name.trim().length > 2 && cpfOk && f.whatsapp.replace(/\D/g, '').length >= 10 && /.+@.+\..+/.test(f.email) && ccOk;
+  const bdBad = !!f.birthday && f.birthday.length >= 5 && !ckBdOk(f.birthday);
+  const valid = (!f.birthday || ckBdOk(f.birthday)) && f.name.trim().length > 2 && cpfOk && f.whatsapp.replace(/\D/g, '').length >= 10 && /.+@.+\..+/.test(f.email) && ccOk;
   const srv = !!(window.FDT_SERVER && window.FDT_SERVER.server);
   const [err, setErr] = React.useState(null);
   const recheck = checkout.coupon && !srv ? window.FDT_STORE.applyCoupon(checkout.coupon, checkout.subtotal, checkout.fee, { cpf: f.cpf, whatsapp: f.whatsapp }) : null;
@@ -45,7 +50,7 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
   const placeOnServer = async () => {
     try {
       const order = await window.FDT_SERVER.site.placeOrder({
-        customer: { name: f.name, cpf: f.cpf, whatsapp: f.whatsapp, email: f.email, optin: !!f.optin },
+        customer: { name: f.name, cpf: f.cpf, whatsapp: f.whatsapp, email: f.email, optin: !!f.optin, ...(ckBdOk(f.birthday) ? { birthday: f.birthday } : {}) },
         items: window.FDT_SERVER.site.items(cart), mode: checkout.mode, date: digital ? undefined : window.FDT_AGENDA.iso(date),
         cep: checkout.cep, address: checkout.address, complement: f.complement, quoteToken: checkout.quoteToken || (checkout.delivery && checkout.delivery.quoteToken),
         coupon: checkout.coupon || '', pay: f.pay, split: !!f.split, installments: f.inst, card: isCard ? { brand: ccBrand, last4: f.cc.replace(/\D/g, '').slice(-4) } : undefined, notes: f.notes,
@@ -60,6 +65,8 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
     window.FDT_STORE.save((s) => ({ ...s, orders: [order, ...s.orders], coupons: order.coupon ? s.coupons.map((x) => x.code === order.coupon ? { ...x, used: (x.used || 0) + 1 } : x) : s.coupons }));
     onPlaced(order);
   };
+  const RW = window.FDT_REWARDS || {}; const NV = RW.niver || {};
+  const niver = RW.birthday ? (NV.type === 'pct' ? NV.value + '% de desconto' : 'R$ ' + NV.value + ' de desconto') : '';
   const field = (k, label, props = {}) => (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><span style={ctLabel}>{label}</span><input value={f[k]} onChange={k === 'whatsapp' ? (e) => setF({ ...f, whatsapp: phone(e.target.value) }) : set(k)} style={ctInput} {...props} /></label>
   );
@@ -78,6 +85,13 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
             {field('whatsapp', 'WhatsApp', { placeholder: '(69) 99999-0000', inputMode: 'tel' })}
             {field('email', 'E-mail', { placeholder: 'voce@email.com', type: 'email' })}
           </div>
+          {srv && !digital && niver ? (
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 360 }}>
+              <span style={ctLabel}>Seu aniversário <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>(opcional)</span></span>
+              <input value={f.birthday} onChange={(e) => setF({ ...f, birthday: ckBdMask(e.target.value) })} placeholder="dia/mês, ex.: 25/08" inputMode="numeric" aria-describedby="ck-bd-hint" style={{ ...ctInput, borderColor: bdBad ? 'var(--magenta-500)' : undefined }} />
+              <span id="ck-bd-hint" style={{ fontSize: 12.5, lineHeight: 1.4, color: bdBad ? 'var(--magenta-700)' : 'var(--text-muted)' }}>{bdBad ? 'Use dia/mês, por exemplo 25/08.' : 'No mês do seu aniversário você ganha ' + niver + '. Só dia e mês, sem o ano.'}</span>
+            </label>
+          ) : null}
           {srv && !digital ? <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 13.5, lineHeight: 1.45, color: 'var(--text-body)' }}><input type="checkbox" checked={f.help} onChange={(e) => setF({ ...f, help: e.target.checked })} style={{ width: 20, height: 20, accentColor: 'var(--magenta-500)', flex: 'none' }} /><span>Se eu não terminar o pedido, podem me chamar no WhatsApp para ajudar. <span style={{ color: 'var(--text-muted)' }}>(opcional; guardamos só nome, WhatsApp e a sacola, por até 30 dias)</span></span></label> : null}
           {checkout.mode === 'Entrega' ? <><div style={{ fontSize: 15, padding: '12px 14px', borderRadius: 'var(--radius-md)', background: 'var(--surface-card)', border: '1px solid var(--border-soft)' }}><b style={{ color: 'var(--text-strong)' }}>Entrega em</b><br />{checkout.address} · CEP {checkout.cep}<br /><button type="button" onClick={() => go('cart')} style={{ border: 'none', background: 'none', padding: 0, color: 'var(--magenta-500)', fontWeight: 700, fontSize: 13, textDecoration: 'underline', cursor: 'pointer' }}>Mudar endereço</button></div>{field('complement', 'Complemento ou ponto de referência (opcional)', { placeholder: 'Ex.: casa azul, portão preto' })}</> : null}
           {canSplit ? (

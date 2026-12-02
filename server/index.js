@@ -46,7 +46,7 @@ async function initOnce() {
     const catalog = require('./catalog');
     // o pagamento só é simulado se alguém pedir explicitamente (npm run dev); sem isso o padrão é o real, nunca aprova pedido sozinho
     const simulatedPayments = process.env.PAYMENTS_MODE === 'simulated';
-    const rewards = require('./rewards').create({ db, orders });
+    const rewards = require('./rewards').create({ db, orders, outbox, publicUrl: () => PUBLIC_URL });
     orders.setOnPaid(rewards.onPaid);
     const ready = require('./ready').create({ db, orders, catalog });
     const errors = require('./errors').create({ db });
@@ -164,7 +164,7 @@ async function initOnce() {
       if (M === 'GET' && p === '/api/health') return send(res, 200, { ok: true });
 
       // tarefas de fundo: sem timer em serverless, então aproveitamos chamadas frequentes (estado público) para adiantar o essencial
-      if (M === 'GET' && (p === '/api/public/state' || p === '/api/health')) { outbox.tick().catch(() => {}); reconcileDeliveries().catch(() => {}); limiter.hit('maint:purge', 1, 12 * 3600e3).then((go) => go && Promise.all([agent.purgeOld(), leads.purgeOld(), rewards.releaseStale(), purgeOrphanUploads(), errors.purgeOld(), carts.purgeOld()])).catch((e) => console.error('limpeza:', e.message)); limiter.hit('maint:ready', 1, 5 * 60e3).then((go) => go && ready.releaseStale()).catch((e) => console.error('pronta entrega:', e.message)); }
+      if (M === 'GET' && (p === '/api/public/state' || p === '/api/health')) { outbox.tick().catch(() => {}); reconcileDeliveries().catch(() => {}); limiter.hit('maint:purge', 1, 12 * 3600e3).then((go) => go && Promise.all([agent.purgeOld(), leads.purgeOld(), rewards.releaseStale(), purgeOrphanUploads(), errors.purgeOld(), carts.purgeOld()])).catch((e) => console.error('limpeza:', e.message)); limiter.hit('maint:niver', 1, 3 * 3600e3).then((go) => go && rewards.birthdaySweep()).catch((e) => console.error('aniversários:', e.message)); limiter.hit('maint:ready', 1, 5 * 60e3).then((go) => go && ready.releaseStale()).catch((e) => console.error('pronta entrega:', e.message)); }
 
       // ----- webhooks (assinatura própria) -----
       if (M === 'POST' && p === '/api/ifood/webhook') {
@@ -365,7 +365,7 @@ async function initOnce() {
         if (p.startsWith('/api/admin/agent')) return agent.adminRoute(req, res, url, { readBody, parseJson, send, httpError, user: u });
         if (p === '/api/admin/carts' || p.startsWith('/api/admin/carts/')) return carts.adminRoute(req, res, url, { readBody, parseJson, send });
         if (p.startsWith('/api/admin/leads')) return leads.adminRoute(req, res, url, { readBody, parseJson, send });
-        if (p.startsWith('/api/admin/rewards')) return rewards.adminRoute(req, res, url, { send });
+        if (p.startsWith('/api/admin/rewards')) return rewards.adminRoute(req, res, url, { send, readBody, parseJson });
         if (p === '/api/admin/nfse' || p.startsWith('/api/admin/nfse/')) return nfse.adminRoute(req, res, url, { readBody, parseJson, send });
         if (p === '/api/admin/errors') {
           if (M === 'GET') return send(res, 200, { items: await errors.list() });
@@ -434,7 +434,7 @@ async function initOnce() {
       }
     }
 
-    return { requestHandler, db, outbox, orders, whatsapp, auth, checkout, quote, ready, errors, carts, nfse, nfseCerts, purgeOrphanUploads, agent, boot, simulatedPayments, liveIfood, emailer, reconcileDeliveries };
+    return { requestHandler, db, outbox, orders, rewards, whatsapp, auth, checkout, quote, ready, errors, carts, nfse, nfseCerts, purgeOrphanUploads, agent, boot, simulatedPayments, liveIfood, emailer, reconcileDeliveries };
   }
 }
 

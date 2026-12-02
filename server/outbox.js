@@ -20,8 +20,8 @@ function create(db, providers, { secret = 'dev', publicUrl = 'http://127.0.0.1:8
     const a = Buffer.from(mac(e)), b = Buffer.from(String(sig || '')); return a.length === b.length && crypto.timingSafeEqual(a, b) ? e : null;
   };
 
-  async function enqueue({ channel = 'whatsapp', orderCode, customerId, statusKey, to, body, templateName, templateParams, skip }) {
-    const dedupe = `${orderCode}|${statusKey}|${channel}`;
+  async function enqueue({ channel = 'whatsapp', orderCode, customerId, statusKey, to, body, templateName, templateParams, skip, dedupeKey }) {
+    const dedupe = dedupeKey || `${orderCode}|${statusKey}|${channel}`;
     const r = await db.prepare(`INSERT INTO message_outbox(order_code, customer_id, channel, status_key, to_address, body, template_name, template_params, state, skip_reason, next_attempt_at, dedupe_key, created_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (dedupe_key) DO NOTHING`).run(orderCode, customerId, channel, statusKey, to, body, templateName || null, JSON.stringify(templateParams || []), skip ? 'skipped' : 'pending', skip || null, 0, dedupe, iso());
     if (r.changes) await event(Number(r.lastInsertRowid), skip ? 'skipped' : 'pending', skip);

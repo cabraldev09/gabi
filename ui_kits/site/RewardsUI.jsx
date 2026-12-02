@@ -106,12 +106,18 @@ function BenefitsPanel() {
           <span style={{ fontSize: 13.5, color: 'var(--text-muted)' }}>Faltam {rwBRL(r.loyalty.toNext)} para o próximo cupom.</span>
         </div>
       ) : null}
+      {r.birthday && r.birthday.gift ? (
+        <div style={card}>
+          <b style={{ color: 'var(--text-strong)' }}>Presente de aniversário</b>
+          <span style={{ fontSize: 14, lineHeight: 1.5 }}>{r.birthday.saved ? 'Seu aniversário está anotado (' + r.birthday.saved + '). No seu mês você ganha ' + r.birthday.gift + ', com o cupom aparecendo aqui.' : 'Informe seu aniversário (só dia e mês) no próximo pedido e ganhe ' + r.birthday.gift + ' no seu mês.'}</span>
+        </div>
+      ) : null}
       {r.coupons.length ? (
         <div style={card}>
           <b style={{ color: 'var(--text-strong)' }}>Seus cupons</b>
           {r.coupons.map((c) => (
             <div key={c.code} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', paddingTop: 8, borderTop: '1px solid var(--border-soft)' }}>
-              <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}><b style={{ letterSpacing: '.04em' }}>{c.code}</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{rwBRL(c.value)} · {c.kind === 'fidelidade' ? 'fidelidade' : 'indicação'} · até {c.until.split('-').reverse().join('/')}</span></span>
+              <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}><b style={{ letterSpacing: '.04em' }}>{c.code}</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{c.pct ? c.pct + '% de desconto' : rwBRL(c.value)} · {c.label || (c.kind === 'fidelidade' ? 'fidelidade' : 'indicação')}{c.min ? ' · pedidos a partir de ' + rwBRL(c.min) : ''} · até {c.until.split('-').reverse().join('/')}</span></span>
               <RwButton size="sm" variant="secondary" onClick={() => rwCopy(c.code, 'Cupom copiado. Cole na sacola, no campo de cupom.')}>Copiar</RwButton>
             </div>
           ))}

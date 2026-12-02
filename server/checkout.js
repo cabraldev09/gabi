@@ -112,6 +112,7 @@ function create({ db, orders, quote, simulated, rewards = null, ready = null, no
         notes: clean(b.notes, 300), status: approved ? 'confirmado' : 'recebido',
         gift: (items.find((i) => i.gift) || {}).gift || null, deliveryCode: String(crypto.randomInt(1000, 10000)),
       };
+      if (rewards && c.birthday) await rewards.saveBirthday(c.whatsapp, c.birthday);   // opcional: dia/mês para o cupom de aniversário
       const r = await orders.syncOrder(order, { source: 'site' });
       return { order, trackToken: r.trackToken };
     });

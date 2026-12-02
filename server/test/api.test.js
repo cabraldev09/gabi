@@ -430,6 +430,58 @@ test('fidelidade: a cada R$ 300 pagos, cupom de R$ 20 preso ao WhatsApp, uma vez
   assert.equal(twice.status, 409, 'cupom usado uma vez só');
 });
 
+test('aniversário: valor definido no painel, um cupom por ano, só para o WhatsApp dela', async () => {
+  const { parseBirthday } = require('../rewards');
+  assert.deepEqual(parseBirthday('25/08'), { day: 25, month: 8 }); assert.equal(parseBirthday('31/02'), false); assert.equal(parseBirthday(''), null); assert.equal(parseBirthday('1990-08-25'), false);
+  const lu = customer({ name: 'Luiza Prado', whatsapp: '(69) 98111-1212', cpf: '153.509.460-56', email: 'lu@exemplo.com' });
+  const bad = await placeAs({ customer: { ...lu, birthday: '32/13' }, items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(60), pay: 'Pix' });
+  assert.equal(bad.status, 400, 'data inválida é recusada');
+  const local = new Date(Date.now() - 4 * 3600e3); const month = local.getUTCMonth() + 1, year = local.getUTCFullYear();
+  const bd = '10/' + String(month).padStart(2, '0');
+  const o = await placeAs({ customer: { ...lu, birthday: bd }, items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(61), pay: 'Pix' });
+  assert.equal(o.status, 201);
+  const row = await app.db.prepare('SELECT * FROM birthdays WHERE phone = ?').get('5569981111212');
+  assert.equal(row.day, 10); assert.equal(row.month, month); assert.equal(row.last_year, year, 'cadastrado no próprio mês: só ganha no ano que vem');
+  // programa desligado: nada sai
+  await app.db.prepare('UPDATE birthdays SET last_year = NULL WHERE phone = ?').run('5569981111212');
+  assert.equal(await app.rewards.birthdaySweep(), 0);
+  // a dona liga e define 15% com mínimo de R$ 60
+  assert.equal((await call('PUT', '/api/admin/state/rewards', { value: { loyalty: true, referral: true, giftcard: true, birthday: true, niver: { type: 'pct', value: 15, min: 60, days: 20 } } })).status, 200);
+  assert.equal(await app.rewards.birthdaySweep(), 1);
+  assert.equal(await app.rewards.birthdaySweep(), 0, 'uma vez por ano');
+  let rw = await rewardsOf({ code: o.order.code, token: o.token });
+  const c = rw.coupons.find((x) => x.kind === 'aniversario');
+  assert.match(c.code, /^NIVER-[A-Z2-9]{6}$/); assert.equal(c.pct, 15); assert.equal(c.min, 60); assert.equal(rw.birthday.saved, bd); assert.match(rw.birthday.gift, /15%/);
+  const msgs = await app.db.prepare("SELECT channel, body, state FROM message_outbox WHERE dedupe_key LIKE ?").all('cupom:' + c.code + '|%');
+  assert.equal(msgs.length, 2); assert.match(msgs[0].body, /Feliz aniversário, Luiza/);
+  const small = await placeAs({ customer: lu, items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(62), pay: 'Pix', coupon: c.code });
+  assert.equal(small.status, 409, 'abaixo do pedido mínimo');
+  const other = await placeAs({ customer: customer({ whatsapp: '(69) 98111-3434', cpf: '529.982.247-25' }), items: [{ id: 'bolo', size: 'P', flavor: 'Tradicional', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(63), pay: 'Pix', coupon: c.code });
+  assert.equal(other.status, 409, 'outro WhatsApp não usa');
+  const ok = await placeAs({ customer: lu, items: [{ id: 'bolo', size: 'P', flavor: 'Tradicional', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(64), pay: 'Pix', coupon: c.code });
+  assert.equal(ok.status, 201); assert.equal(ok.order.discount, 13.35, '15% de R$ 89');
+  const adm = (await call('GET', '/api/admin/rewards')).json;
+  assert.equal(adm.config.birthday, true); assert.equal(adm.config.niver.value, 15);
+  assert.ok(adm.birthdays.soon.some((b) => b.phone === '5569981111212' && b.sent));
+});
+
+test('cupom para uma cliente: a dona cria, só aquele WhatsApp usa, e pode cancelar', async () => {
+  assert.equal((await call('POST', '/api/admin/rewards/coupon', { phone: '(69) 98222-0001', type: 'valor', value: 25, days: 10 }, { auth: false })).status, 401);
+  assert.equal((await call('POST', '/api/admin/rewards/coupon', { phone: '123', type: 'valor', value: 25, days: 10 })).status, 400);
+  assert.equal((await call('POST', '/api/admin/rewards/coupon', { phone: '(69) 98222-0001', type: 'pct', value: 90, days: 10 })).status, 400, 'no máximo 50%');
+  const r = await call('POST', '/api/admin/rewards/coupon', { phone: '(69) 98222-0001', type: 'valor', value: 25, days: 10, note: 'Desculpe a demora!' });
+  assert.equal(r.status, 201); assert.match(r.json.code, /^CLIENTE-[A-Z2-9]{6}$/); assert.match(r.json.text, /R\$ 25,00 de desconto/); assert.match(r.json.text, /Desculpe a demora/);
+  const dona = customer({ name: 'Rita', whatsapp: '(69) 98222-0001', cpf: '248.438.500-55', email: 'rita@exemplo.com' });
+  const wrong = await placeAs({ customer: customer({ whatsapp: '(69) 98222-0002', cpf: '390.533.447-05' }), items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(65), pay: 'Pix', coupon: r.json.code });
+  assert.equal(wrong.status, 409);
+  const ok = await placeAs({ customer: dona, items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(66), pay: 'Pix', coupon: r.json.code });
+  assert.equal(ok.status, 201); assert.equal(ok.order.discount, 25); assert.equal(ok.order.reward.kind, 'manual');
+  const r2 = await call('POST', '/api/admin/rewards/coupon', { phone: '(69) 98222-0001', type: 'valor', value: 10, days: 10 });
+  assert.equal((await call('POST', '/api/admin/rewards/coupon/' + r2.json.code + '/cancel', {})).status, 200);
+  const gone = await placeAs({ customer: dona, items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(67), pay: 'Pix', coupon: r2.json.code });
+  assert.equal(gone.status, 409, 'cancelado não vale mais');
+});
+
 test('indique uma amiga: 10% na primeira compra da amiga e R$ 15 para quem indicou', async () => {
   const ana = customer({ whatsapp: '(69) 98105-4444', cpf: '613.920.481-09', email: 'ana@exemplo.com' });
   const first = await placeAs({ customer: ana, items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(45), pay: 'Cartão de crédito', installments: 1, card: { brand: 'Visa', last4: '1111' } });

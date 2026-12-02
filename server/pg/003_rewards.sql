@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS customer_codes (
 CREATE TABLE IF NOT EXISTS personal_coupons (
   code         TEXT PRIMARY KEY,
   phone        TEXT NOT NULL,
-  kind         TEXT NOT NULL CHECK (kind IN ('fidelidade','indicacao')),
+  kind         TEXT NOT NULL CHECK (kind IN ('fidelidade','indicacao','aniversario','manual')),
   value_cents  INTEGER NOT NULL,
   expires_at   TEXT NOT NULL,
   used_order   TEXT,
