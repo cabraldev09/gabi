@@ -3,7 +3,7 @@
    Sem produtos e sem som. Uso no HomeScreen: React.createElement(window.NatalHero, { go }).
    Foto: Unsplash (licença livre), em /media/natal/arvore-*.webp. */
 (function () {
-  const PHOTO = { desk: "../../assets/natal/arvore-desk.webp", mob: "../../assets/natal/arvore-mob.webp" };
+  const PHOTO = { desk: "../../assets/natal/arvore-desk.webp", mob: "../../assets/natal/arvore-mob.webp", pan: "../../assets/natal/panetone-cortado.webp" };
 
   const CSS = `
 .nh,.nh *{box-sizing:border-box}
@@ -31,7 +31,14 @@
 .nh-forest .tl{animation:nhTw var(--t,2.6s) ease-in-out var(--dl,0s) infinite}
 @keyframes nhTw{50%{opacity:.2}}
 .nh-ground{left:0;right:0;bottom:-1px;width:100%;height:clamp(34px,6vh,60px);z-index:-3}
-.nh-snow{left:0;top:0;width:100%;height:100%;z-index:-2}
+.nh-snow{left:0;top:0;width:100%;height:100%;z-index:-1}
+/* panetone cortado na frente da árvore */
+.nh-pan{z-index:-2;right:clamp(36px,5vw,90px);bottom:clamp(22px,4vh,40px);width:clamp(220px,min(19vw,36vh),320px)}
+.nh-pan::before{content:"";position:absolute;left:-12%;right:-12%;top:-10%;bottom:10%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,206,130,.42),transparent);filter:blur(14px);z-index:-1;animation:nhGlow 5s ease-in-out infinite}
+@keyframes nhGlow{50%{opacity:.65;transform:scale(.95)}}
+.nh-pan::after{content:"";position:absolute;left:6%;right:6%;bottom:-4%;height:12%;border-radius:50%;background:radial-gradient(closest-side,rgba(5,14,9,.6),transparent);z-index:-1}
+.nh-pan img{display:block;width:100%;height:auto;filter:drop-shadow(0 20px 22px rgba(0,0,0,.5)) saturate(1.06);opacity:0;transform:translateY(24px) scale(.96);animation:nhPanIn 1.4s var(--ease) .5s forwards}
+@keyframes nhPanIn{to{opacity:1;transform:none}}
 
 /* pisca-pisca e bolas */
 .nh-lights{left:0;top:0;width:100%;height:50px;z-index:4;overflow:visible;transform-origin:50% 0;animation:nhSway 7s ease-in-out infinite}
@@ -43,7 +50,7 @@
 @keyframes nhSwing{0%,100%{rotate:-2.4deg}50%{rotate:2.4deg}}
 
 /* selo */
-.nh-seal{z-index:2;right:clamp(28px,4vw,64px);bottom:clamp(64px,12vh,110px);width:clamp(96px,9vw,128px);opacity:0;animation:nhSealIn 1.2s var(--ease) .8s forwards}
+.nh-seal{z-index:2;right:clamp(28px,4vw,64px);top:clamp(150px,21vh,200px);right:clamp(150px,12vw,190px);width:clamp(96px,9vw,128px);opacity:0;animation:nhSealIn 1.2s var(--ease) .8s forwards}
 .nh-seal>span{display:block;width:100%!important;height:auto!important;filter:drop-shadow(0 14px 22px rgba(0,0,0,.45));animation:nhSealFloat 7s ease-in-out 2s infinite}
 @keyframes nhSealIn{from{opacity:0;transform:rotate(-24deg) scale(.7)}to{opacity:1;transform:rotate(-8deg)}}
 @keyframes nhSealFloat{50%{translate:0 -6px}}
@@ -52,12 +59,12 @@
 .nh-copy{position:relative;z-index:2;display:flex;flex-direction:column;align-items:flex-start;max-width:640px}
 .nh-up{opacity:0;transform:translateY(16px);animation:nhUp 1s var(--ease) var(--d,0s) forwards}
 @keyframes nhUp{to{opacity:1;transform:none}}
-.nh-kicker{margin:0 0 clamp(14px,2.4vh,22px);font:800 12px var(--font-sans);letter-spacing:.26em;text-transform:uppercase;color:#E3C77E}
-.nh-h1{margin:0;font-family:var(--font-serif);font-weight:500;font-size:clamp(42px,min(4.7vw,8.2vh),78px);line-height:.98;letter-spacing:-.025em;color:#FFF8EC;text-wrap:balance}
+.nh-kicker{margin:0 0 clamp(16px,2.6vh,24px);font:800 12px var(--font-sans);letter-spacing:.26em;text-transform:uppercase;color:#E3C77E}
+.nh-h1{margin:0;font-family:var(--font-serif);font-weight:500;font-size:clamp(40px,min(4.4vw,7.8vh),74px);line-height:1;letter-spacing:-.025em;color:#FFF8EC;text-wrap:balance}
 .nh-h1 .ln1{white-space:nowrap}
 .nh-script{display:block;font-family:var(--font-script);font-weight:400;color:#E9CF8A;font-size:1.2em;line-height:1.15;margin-left:-.06em}
-.nh-p{margin:clamp(16px,2.6vh,24px) 0 0;max-width:440px;font-size:clamp(15px,min(1.2vw,2.2vh),17.5px);line-height:1.65;color:#F4EAD8;opacity:.88;text-wrap:pretty}
-.nh-ctas{display:flex;align-items:center;gap:12px;margin-top:clamp(22px,3.6vh,34px)}
+.nh-p{margin:clamp(18px,2.8vh,26px) 0 0;max-width:540px;font-size:clamp(15px,min(1.2vw,2.2vh),17.5px);line-height:1.6;color:#F4EAD8;opacity:.88;text-wrap:balance}
+.nh-ctas{display:flex;align-items:center;gap:12px;margin-top:clamp(24px,4vh,36px)}
 .nh-btn{display:inline-flex;align-items:center;gap:12px;height:56px;padding:0 30px;border:0;border-radius:999px;cursor:pointer;white-space:nowrap;background:var(--magenta-500);color:#fff;font:800 16px var(--font-sans);box-shadow:0 14px 28px -14px rgba(80,0,25,.95);transition:background .25s,transform .25s var(--ease)}
 .nh-btn:hover{background:var(--magenta-700);transform:translateY(-1px)}
 .nh-btn svg{transition:transform .25s var(--ease)}.nh-btn:hover svg{transform:translateX(3px)}
@@ -65,13 +72,12 @@
 .nh-ghost:hover{background:rgba(227,199,126,.12);border-color:#E3C77E}
 .nh-ghost svg{color:#E3C77E}
 .nh-ghost .s{display:none}
-.nh-vals{display:flex;flex-wrap:wrap;gap:6px 16px;margin:clamp(24px,4vh,38px) 0 0;padding:0;list-style:none;font:700 11.5px var(--font-sans);letter-spacing:.14em;text-transform:uppercase;color:#F4EAD8;opacity:.72}
-.nh-vals li{display:inline-flex;align-items:center;gap:16px}
+.nh-vals{display:flex;flex-wrap:wrap;gap:6px 14px;margin:clamp(22px,3.6vh,32px) 0 0;flex-wrap:nowrap;white-space:nowrap;padding:0;list-style:none;font:700 11px var(--font-sans);letter-spacing:.12em;text-transform:uppercase;color:#F4EAD8;opacity:.72}
+.nh-vals li{display:inline-flex;align-items:center;gap:14px}
 .nh-vals li+li::before{content:"✦";font-size:9px;color:#C9A24A;letter-spacing:0}
 
-@media (min-width:861px) and (max-height:760px){.nh-p{display:none}}
-@media (min-width:1101px){.nh-vals{flex-wrap:nowrap;white-space:nowrap}}
-@media (min-width:861px) and (max-width:1100px){.nh-seal{display:none}.nh-photo{max-width:70%}}
+@media (min-width:861px) and (max-height:760px){.nh-p{display:none}.nh-seal{display:none}}
+@media (min-width:861px) and (max-width:1100px){.nh-seal{display:none}.nh-photo{max-width:70%}.nh-pan{width:22vw;right:24px}.nh-vals{display:none}}
 
 /* celular: foto no alto, texto ancorado embaixo */
 @media (max-width:860px){
@@ -84,19 +90,19 @@
   .nh-shade{background:linear-gradient(180deg,rgba(18,31,27,.15) 0%,rgba(18,31,27,.35) 38%,rgba(16,28,24,.92) 70%)}
   .nh-orn{right:auto;left:10px;width:48px;height:86px}
   .nh-seal{right:14px;bottom:auto;top:56px;width:64px}
+  .nh-pan{right:auto;left:50%;bottom:auto;top:62px;width:min(50%,23svh);margin-left:calc(min(50%,23svh) / -2 - 14px)}
   .nh-copy{align-items:center;max-width:none}
   .nh-kicker{font-size:11px;letter-spacing:.22em}
-  .nh-h1{font-size:clamp(34px,min(9.6vw,6svh),50px)}
-  .nh-h1 .ln1{white-space:normal}
+  .nh-h1{font-size:clamp(30px,min(8.4vw,5.6svh),46px)}
   .nh-p{font-size:15px;line-height:1.55}
   .nh-ctas{flex-direction:column;align-items:stretch;width:100%;max-width:340px;gap:10px}
   .nh-btn,.nh-ghost{justify-content:center;height:52px}
   .nh-ghost .l{display:none}.nh-ghost .s{display:inline}
-  .nh-vals{justify-content:center;font-size:10px;letter-spacing:.1em;gap:4px 12px}.nh-vals li{gap:12px}
+  .nh-vals{display:none}.nh-vals li{gap:12px}
   .nh-forest{height:70px}
 }
 @media (max-width:860px) and (max-height:900px){.nh-p{display:none}}
-@media (max-width:860px) and (max-height:720px){.nh-vals{display:none}}
+@media (max-width:860px) and (max-height:720px){.nh-vals{display:none}.nh-pan{display:none}}
 @media (prefers-reduced-motion:reduce){.nh *,.nh{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
 /* revelação das seções ao rolar */
 .nh-rv{opacity:0;transform:translateY(40px) scale(.985);filter:blur(6px);transition:opacity .9s cubic-bezier(.22,1,.36,1),transform 1.1s cubic-bezier(.22,1,.36,1),filter .9s ease}
@@ -117,6 +123,7 @@
     <defs><linearGradient id="nhSnowA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F7FAF8"/><stop offset="1" stop-color="#CFDBD5"/></linearGradient></defs>
     <path d="M0 30C180 14 360 26 540 28s380-18 520-10 120 8 140 4V60H0z" fill="url(#nhSnowA)" opacity=".92"/>
   </svg>
+  <div class="nh-l nh-pan" aria-hidden="true"><img src="${PHOTO.pan}" alt=""></div>
   <canvas class="nh-l nh-snow"></canvas>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
     <radialGradient id="nhOR" cx=".34" cy=".3" r=".8"><stop offset="0" stop-color="#E25866"/><stop offset=".5" stop-color="#9E1B2E"/><stop offset="1" stop-color="#4A0812"/></radialGradient>
@@ -331,7 +338,8 @@
     const copy = $(".nh-copy"),
       photo = $(".nh-photo"),
       forest = $(".nh-forest"),
-      sealEl = $(".nh-seal");
+      sealEl = $(".nh-seal"),
+      pan = $(".nh-pan");
     let ticking = false;
     function onScroll() {
       if (ticking) return;
@@ -351,6 +359,8 @@
         forest.style.translate = `0 ${(p * -50).toFixed(1)}px`;
         sealEl.style.translate = `0 ${(p * -70).toFixed(1)}px`;
         sealEl.style.rotate = `${(p * -18).toFixed(1)}deg`;
+        pan.style.translate = `0 ${(p * -40).toFixed(1)}px`;
+        pan.style.scale = (1 + p * 0.06).toFixed(3);
       });
     }
     if (!RM) {
