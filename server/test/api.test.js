@@ -652,6 +652,21 @@ test('avaliação com recompensa: cupom AVAL só com o programa ligado, um por p
   assert.equal(red.status, 302); assert.match(red.headers.get('location'), /&avaliar=1$/);
 });
 
+test('produto com galeria, sobre, ingredientes, alérgenos e combina com (validados no servidor)', async () => {
+  const st = (await call('GET', '/api/admin/state')).json.state;
+  const m1 = '/media/' + 'a'.repeat(24) + '.webp', m2 = '/media/' + 'b'.repeat(24) + '.webp';
+  const products = st.products.map((p) => (p.id === 'bolo' ? { ...p, image: m1, images: [{ url: m2, thumb: m2 }, { url: 'https://ruim.com/x.png' }], details: 'x'.repeat(900), ingredients: 'Farinha, ovos, manteiga', allergens: ['glúten', 'ovo', 'veneno'], pairs: ['brownie', 'bolo', 'nao-existe'] } : p));
+  assert.equal((await call('PUT', '/api/admin/state/products', { value: products })).status, 200);
+  const saved = (await call('GET', '/api/admin/state')).json.state.products.find((p) => p.id === 'bolo');
+  assert.deepEqual(saved.images, [{ url: m2, thumb: m2 }], 'foto de fora do site é descartada');
+  assert.equal(saved.details.length, 800); assert.deepEqual(saved.allergens, ['glúten', 'ovo']); assert.deepEqual(saved.pairs, ['brownie']);
+  const pub = (await call('GET', '/api/public/state', undefined, { auth: false })).json.products.find((p) => p.id === 'bolo');
+  assert.equal(pub.ingredients, 'Farinha, ovos, manteiga'); assert.equal(pub.images.length, 1);
+  const page = await call('GET', '/p/bolo', undefined, { auth: false });
+  const ld = JSON.parse(/"@type":"Product"[\s\S]*?<\/script>/.exec(page.text)[0].replace(/^/, '{').replace(/<\/script>$/, ''));
+  assert.equal(ld.image.length, 2, 'JSON-LD com as duas fotos');
+});
+
 test('indique uma amiga: 10% na primeira compra da amiga e R$ 15 para quem indicou', async () => {
   const ana = customer({ whatsapp: '(69) 98105-4444', cpf: '613.920.481-09', email: 'ana@exemplo.com' });
   const first = await placeAs({ customer: ana, items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(45), pay: 'Cartão de crédito', installments: 1, card: { brand: 'Visa', last4: '1111' } });

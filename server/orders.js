@@ -19,6 +19,26 @@ function normPhone(raw) {
 // chaves do estado do admin que o servidor guarda (o resto é recusado)
 const STATE_KEYS = ['products', 'coupons', 'promos', 'categories', 'subcats', 'templates', 'notify', 'ingredients', 'recipes', 'stockAuto', 'stockLog', 'purchases', 'suppliers', 'shop', 'seq', 'agenda', 'integrations', 'agent', 'rewards', 'corporate'];
 
+// produtos vindos do painel: fotos só do próprio site (/media/...), textos com tamanho certo, alérgenos e
+// "combina com" só com valores válidos. Campos antigos passam como estão.
+const ALLERGENS = ['glúten', 'lactose', 'ovo', 'castanhas', 'amendoim', 'soja'];
+const MEDIA = /^\/media\/[a-f0-9]{24}\.(?:jpg|png|webp)$/;
+function sanitizeProducts(list) {
+  if (!Array.isArray(list)) return list;
+  const ids = new Set(list.map((p) => p && p.id));
+  const txt = (v, n) => (v == null ? undefined : String(v).replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').slice(0, n) || undefined);
+  return list.map((p) => {
+    if (!p || typeof p !== 'object') return p;
+    const out = { ...p };
+    if ('images' in p) out.images = (Array.isArray(p.images) ? p.images : []).filter((x) => x && MEDIA.test(x.url) && (!x.thumb || MEDIA.test(x.thumb))).slice(0, 5).map((x) => ({ url: x.url, thumb: x.thumb || x.url }));
+    if ('details' in p) out.details = txt(p.details, 800);
+    if ('ingredients' in p) out.ingredients = txt(p.ingredients, 600);
+    if ('allergens' in p) out.allergens = [...new Set((Array.isArray(p.allergens) ? p.allergens : []).filter((a) => ALLERGENS.includes(a)))];
+    if ('pairs' in p) out.pairs = [...new Set((Array.isArray(p.pairs) ? p.pairs : []).filter((id) => id !== p.id && ids.has(id)))].slice(0, 4);
+    return out;
+  });
+}
+
 function create(db, outbox) {
   let onPaid = null;   // recompensas (fidelidade, indicação, vale): ligado pelo index depois de criar o módulo
   const setOnPaid = (fn) => { onPaid = fn; };
@@ -29,6 +49,7 @@ function create(db, outbox) {
   const revOf = async () => Object.fromEntries((await q("SELECT key, rev FROM app_state WHERE key NOT LIKE '\\_%' ESCAPE '\\'").all()).map((r) => [r.key, r.rev]));
   async function putState(key, value, baseRev) {
     if (!STATE_KEYS.includes(key)) throw httpError(400, 'Chave de estado desconhecida: ' + key);
+    if (key === 'products') value = sanitizeProducts(value);
     return db.tx(async () => {
       const cur = await q('SELECT rev FROM app_state WHERE key = ?').get(key);
       if (cur && baseRev != null && baseRev !== cur.rev) throw httpError(409, 'Outra pessoa alterou isto antes de você.', { current: await getState(key), rev: cur.rev });
@@ -212,4 +233,4 @@ function create(db, outbox) {
   return { setOnPaid, syncOrder, applyDelivery, getState, putState, revOf, saveTemplates, getAgenda, saveAgenda, takenByDate, orderByToken, publicOrder, addReview, publicReviews, productRatings, productReviews, reviewOf, setApproved, returning, normPhone, reoptIn, optOut, emailOptOut, setMarketing, PIPELINE, STATE_KEYS };
 }
 
-module.exports = { create, normPhone, PIPELINE, STATE_KEYS };
+module.exports = { create, normPhone, PIPELINE, STATE_KEYS, sanitizeProducts, ALLERGENS };

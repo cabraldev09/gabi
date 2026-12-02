@@ -40,7 +40,7 @@ function create({ orders, publicUrl, catalog }) {
     const prices = (p.sizes || []).map((s) => Number(s.price)).filter((n) => n > 0);
     return {
       '@context': 'https://schema.org', '@type': 'Product', name: p.name, description: p.description || undefined,
-      image: p.image ? [abs(p.image)] : undefined, brand: { '@type': 'Brand', name: 'Flor de Tangerina' }, category: p.cat,
+      image: p.image ? [p.image, ...(p.images || []).map((x) => x.url)].filter(Boolean).map(abs) : undefined, brand: { '@type': 'Brand', name: 'Flor de Tangerina' }, category: p.cat,
       url: publicUrl() + '/p/' + encodeURIComponent(p.id),
       offers: { '@type': 'AggregateOffer', priceCurrency: 'BRL', lowPrice: Math.min(...prices).toFixed(2), highPrice: Math.max(...prices).toFixed(2), offerCount: prices.length, availability: p.soldOut ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock' },
       ...(rating && rating[1] ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: rating[0], reviewCount: rating[1], bestRating: 5 } } : {}),

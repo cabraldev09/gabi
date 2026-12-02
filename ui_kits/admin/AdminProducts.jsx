@@ -1,7 +1,9 @@
 const { Button: PrButton, Icon: PrIcon, Badge: PrBadge, ProductCard: PrCard } = window.FlorDeTangerinaDesignSystem_d2b2d4;
 
-const prBlank = () => ({ id: '', cat: '', name: '', description: '', sizes: [{ label: '', serves: '', price: '' }], flavors: [], natal: false, mais: false, prazo: '', leadDays: 2, image: '', thumb: '', occasions: [], sub: '' });
+const prBlank = () => ({ id: '', cat: '', name: '', description: '', sizes: [{ label: '', serves: '', price: '' }], flavors: [], natal: false, mais: false, prazo: '', leadDays: 2, image: '', thumb: '', occasions: [], sub: '', images: [], details: '', ingredients: '', allergens: [], pairs: [] });
 const prFromProduct = (p) => ({ id: p.id, cat: p.cat, name: p.name, description: p.description || '', sizes: p.sizes.map((s) => ({ label: s.label, serves: s.serves || '', price: String(s.price).replace('.', ',') })), flavors: p.flavors || [], natal: (p.badges || []).some((b) => b.variant === 'natal'), mais: (p.badges || []).some((b) => b.variant === 'mais-pedido'), prazo: ((p.badges || []).find((b) => b.variant === 'prazo') || {}).date || '', leadDays: p.leadDays ?? (window.FDT_LEAD[p.cat] || 2), image: p.image || '', thumb: p.thumb || '', occasions: window.fdtOccasionsOf ? window.fdtOccasionsOf(p) : (p.occasions || []), sub: window.fdtSubOf ? window.fdtSubOf(p) : (p.sub || '') });
+const PR_ALLERGENS = ['glúten', 'lactose', 'ovo', 'castanhas', 'amendoim', 'soja'];
+const prFromProductRich = (p) => ({ ...prFromProduct(p), images: (p.images || []).filter((x) => x && x.url), details: p.details || '', ingredients: p.ingredients || '', allergens: p.allergens || [], pairs: p.pairs || [] });
 const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 
 function PrSection({ n, title, hint, children }) {
@@ -87,7 +89,7 @@ function ProductEditor({ store, initial, onClose: close }) {
   const addFlavor = () => { const v = flavor.trim(); if (v && !f.flavors.includes(v)) set({ flavors: [...f.flavors, v] }); setFlavor(''); };
   const sizes = f.sizes.filter((s) => s.label.trim() || s.price).map((s) => ({ label: s.label.trim() || 'Único', serves: s.serves.trim() || undefined, price: Number(String(s.price).replace(/\./g, '').replace(',', '.')) || 0 }));
   const badges = [f.natal && { variant: 'natal' }, f.mais && { variant: 'mais-pedido' }, f.prazo && { variant: 'prazo', date: f.prazo }].filter(Boolean);
-  const product = { id: f.id || slug(f.name) + '-' + Date.now().toString(36).slice(-3), cat: f.cat || cats[0], name: f.name.trim(), description: f.description.trim(), badges, sizes: sizes.length ? sizes : [{ label: 'Único', price: 0 }], flavors: f.flavors, leadDays: Number(f.leadDays) || 1, image: f.image || undefined, thumb: (f.image && f.thumb) || undefined, occasions: f.occasions || [], sub: f.sub || undefined, active: true };
+  const product = { id: f.id || slug(f.name) + '-' + Date.now().toString(36).slice(-3), cat: f.cat || cats[0], name: f.name.trim(), description: f.description.trim(), badges, sizes: sizes.length ? sizes : [{ label: 'Único', price: 0 }], flavors: f.flavors, leadDays: Number(f.leadDays) || 1, image: f.image || undefined, thumb: (f.image && f.thumb) || undefined, occasions: f.occasions || [], sub: f.sub || undefined, images: (f.images || []).slice(0, 5), details: f.details.trim() || undefined, ingredients: f.ingredients.trim() || undefined, allergens: f.allergens || [], pairs: (f.pairs || []).slice(0, 4), active: true };
   const valid = product.name && sizes.length && sizes.every((s) => s.price > 0);
   const save = () => window.confirmSave({ title: f.id ? 'Salvar alterações em "' + product.name + '"?' : 'Publicar "' + product.name + '" no site?', changes: [product.cat, product.sizes.map((s) => s.label + ' ' + window.FDT_brl(s.price)).join(' · '), product.flavors.length ? product.flavors.length + ' sabor(es)' : 'Sem sabores', badges.length ? badges.length + ' selo(s)' : 'Sem selos'], confirm: f.id ? 'Salvar' : 'Publicar', saved: f.id ? 'Produto atualizado' : 'Produto publicado' }, () => {
     S.save((s) => {
@@ -95,11 +97,11 @@ function ProductEditor({ store, initial, onClose: close }) {
       return { ...s, products: exists ? s.products.map((p) => (p.id === f.id ? { ...p, ...product } : p)) : [product, ...s.products], recipes: { ...(s.recipes || {}), [product.id]: window.rowsToRecipe(recipeRows) } };
     });
     // depois de salvar, as fotos que ficaram para trás (a antiga e as testadas) saem do servidor
-    setTimeout(() => { [initial.image, initial.thumb, ...fresh.current].filter((u) => u && u !== product.image && u !== product.thumb).forEach(dropUpload); }, 1500);
+    setTimeout(() => { const keep = new Set([product.image, product.thumb, ...(product.images || []).flatMap((x) => [x.url, x.thumb])]); [initial.image, initial.thumb, ...(initial.images || []).flatMap((x) => [x.url, x.thumb]), ...fresh.current].filter((u) => u && !keep.has(u)).forEach(dropUpload); }, 1500);
     close();
   });
   // foto: reduz no navegador (máx. 1200 px, WebP) e, com servidor, envia e guarda só o endereço (/media/...)
-  const onClose = () => { fresh.current.filter((u) => u !== initial.image && u !== initial.thumb).forEach(dropUpload); close(); };   // cancelou: o que foi enviado agora não fica guardado
+  const onClose = () => { const had = new Set([initial.image, initial.thumb, ...(initial.images || []).flatMap((x) => [x.url, x.thumb])]); fresh.current.filter((u) => !had.has(u)).forEach(dropUpload); close(); };   // cancelou: o que foi enviado agora não fica guardado
   const removePhoto = () => { [f.image, f.thumb].forEach((u) => { if (u && fresh.current.includes(u)) { dropUpload(u); fresh.current = fresh.current.filter((x) => x !== u); } }); set({ image: '', thumb: '' }); };
   const onPhoto = async (file) => {
     if (!file) return;
@@ -117,6 +119,21 @@ function ProductEditor({ store, initial, onClose: close }) {
       } else set({ image: big, thumb: small });
     } catch (x) { window.FDT_SERVER.toast(x.message, true); } finally { setPhotoBusy(false); }
   };
+  // galeria: mais fotos (até 5 além da capa); a capa continua em image/thumb
+  const onExtra = async (file) => {
+    if (!file) return;
+    if ((f.images || []).length >= 5) { window.FDT_SERVER.toast('Até 5 fotos extras por produto.', true); return; }
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { window.FDT_SERVER.toast('Use uma foto JPG, PNG ou WebP.', true); return; }
+    try {
+      setPhotoBusy(true);
+      const img = await prLoadImage(URL.createObjectURL(file));
+      const big = prResize(img, 1200, 0.82), small = prResize(img, 480, 0.8);
+      if (window.FDT_SERVER.server) { const url = await prUpload(big), thumb = await prUpload(small); fresh.current = [...fresh.current, url, thumb]; setF((x) => ({ ...x, images: [...(x.images || []), { url, thumb }] })); }
+      else setF((x) => ({ ...x, images: [...(x.images || []), { url: big, thumb: small }] }));
+    } catch (x) { window.FDT_SERVER.toast(x.message, true); } finally { setPhotoBusy(false); }
+  };
+  const dropExtra = (i) => { const it = f.images[i]; [it.url, it.thumb].forEach((u) => { if (u && fresh.current.includes(u)) { dropUpload(u); fresh.current = fresh.current.filter((x) => x !== u); } }); set({ images: f.images.filter((_, j) => j !== i) }); };
+  const makeCover = (i) => { const it = f.images[i]; const rest = f.images.filter((_, j) => j !== i); set({ image: it.url, thumb: it.thumb, images: f.image ? [{ url: f.image, thumb: f.thumb || f.image }, ...rest] : rest }); };
   const descLen = f.description.length;
   const tips = ['Ingrediente principal', 'Recheio e cobertura', 'Para quantas pessoas', 'Ocasião (aniversário, café, presente)'];
   return (
@@ -145,6 +162,21 @@ function ProductEditor({ store, initial, onClose: close }) {
         </PrSection>
         <PrSection n="2" title="Foto" hint="é o que mais vende">
           <PhotoDrop image={f.image} busy={photoBusy} onFile={onPhoto} onRemove={removePhoto} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <span style={ad.label}>Mais fotos <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>(até 5: corte, recheio, embalagem…)</span></span>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              {(f.images || []).map((it, i) => (
+                <div key={it.url} style={{ position: 'relative', width: 96, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <img src={it.thumb || it.url} alt={'Foto extra ' + (i + 1)} style={{ width: 96, height: 96, objectFit: 'cover', borderRadius: 12, border: '1px solid var(--border-soft)' }} />
+                  <span style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <button type="button" onClick={() => makeCover(i)} style={{ border: 0, background: 'none', padding: 0, minHeight: 32, font: '700 12px var(--font-sans)', color: 'var(--magenta-700)', cursor: 'pointer' }}>Usar como capa</button>
+                    <button type="button" onClick={() => dropExtra(i)} aria-label={'Remover foto extra ' + (i + 1)} style={{ border: 0, background: 'none', padding: 0, minHeight: 32, minWidth: 28, color: 'var(--text-muted)', cursor: 'pointer' }}><AdIco name="plus" size={16} style={{ transform: 'rotate(45deg)' }} /></button>
+                  </span>
+                </div>
+              ))}
+              {(f.images || []).length < 5 ? <label style={{ width: 96, height: 96, borderRadius: 12, border: '1.5px dashed var(--border-strong)', display: 'grid', placeItems: 'center', cursor: photoBusy ? 'wait' : 'pointer', color: 'var(--text-muted)', textAlign: 'center', font: '700 12px var(--font-sans)' }}><input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: 'none' }} disabled={photoBusy} onChange={(e) => { onExtra(e.target.files[0]); e.target.value = ''; }} /><span><AdIco name="plus" size={20} style={{ margin: '0 auto 4px' }} />Adicionar</span></label> : null}
+            </div>
+          </div>
         </PrSection>
         <PrSection n="3" title="Descrição" hint="o que aparece no card do site">
           <textarea value={f.description} onChange={(e) => set({ description: e.target.value.slice(0, 160) })} rows={3} placeholder="Massa fofinha de laranja, recheio de brigadeiro branco e calda cítrica. Serve bem 20 pessoas." style={{ ...ad.input, height: 'auto', padding: 12, lineHeight: 1.5, resize: 'vertical', fontSize: 15 }} />
@@ -189,6 +221,23 @@ function ProductEditor({ store, initial, onClose: close }) {
         </PrSection>
         <PrSection n="8" title="Ingredientes" hint={'para 1 ' + ((f.sizes[0] && f.sizes[0].label) || 'unidade') + ' · liga ao estoque'}>
           <RecipeRows store={store} rows={recipeRows} setRows={setRecipeRows} />
+        </PrSection>
+        <PrSection n="9" title="Sobre este doce" hint="texto da página do produto (opcional)">
+          <textarea value={f.details} onChange={(e) => set({ details: e.target.value.slice(0, 800) })} rows={4} placeholder="Conte a história, a textura, como servir e conservar. Ex.: Feito com tangerinas da estação... Conserve na geladeira por até 3 dias." style={{ ...ad.input, height: 'auto', padding: 12, lineHeight: 1.5, resize: 'vertical' }} />
+          <span style={{ fontSize: 12.5, color: 'var(--text-muted)', textAlign: 'right' }}>{(f.details || '').length}/800</span>
+        </PrSection>
+        <PrSection n="10" title="Ingredientes e alérgenos" hint="aparece para a cliente">
+          <textarea value={f.ingredients} onChange={(e) => set({ ingredients: e.target.value.slice(0, 600) })} rows={3} placeholder="Farinha de trigo, ovos, manteiga, açúcar, tangerina, chocolate 50%..." style={{ ...ad.input, height: 'auto', padding: 12, lineHeight: 1.5, resize: 'vertical' }} />
+          <span style={ad.label}>Contém</span>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {PR_ALLERGENS.map((a) => { const on = (f.allergens || []).includes(a); return <button key={a} type="button" aria-pressed={on} onClick={() => set({ allergens: on ? f.allergens.filter((x) => x !== a) : [...(f.allergens || []), a] })} style={{ minHeight: 38, padding: '0 14px', borderRadius: 999, cursor: 'pointer', font: '700 13.5px var(--font-sans)', border: '1px solid ' + (on ? 'var(--area-sales-ac)' : 'var(--border-soft)'), background: on ? 'var(--area-sales-bg)' : 'var(--surface-card)', color: on ? 'var(--area-sales-fg)' : 'var(--text-body)' }}>{a}</button>; })}
+          </div>
+        </PrSection>
+        <PrSection n="11" title="Combina com" hint="até 4 sugestões na página do produto">
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {store.products.filter((x) => x.id !== f.id && x.active !== false).map((x) => { const on = (f.pairs || []).includes(x.id); const full = !on && (f.pairs || []).length >= 4; return <button key={x.id} type="button" aria-pressed={on} disabled={full} onClick={() => set({ pairs: on ? f.pairs.filter((y) => y !== x.id) : [...(f.pairs || []), x.id] })} style={{ minHeight: 38, padding: '0 14px', borderRadius: 999, cursor: full ? 'not-allowed' : 'pointer', opacity: full ? .5 : 1, font: '700 13.5px var(--font-sans)', border: '1px solid ' + (on ? 'var(--magenta-500)' : 'var(--border-soft)'), background: on ? 'var(--magenta-50)' : 'var(--surface-card)', color: on ? 'var(--magenta-800)' : 'var(--text-body)' }}>{x.name}</button>; })}
+          </div>
+          <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Sem escolha, o site sugere produtos da mesma ocasião ou categoria.</span>
         </PrSection>
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -277,11 +326,11 @@ function AdminProducts({ store }) {
         {list.map((p) => (
           <div key={p.id} style={{ ...ad.card, padding: 14, display: 'flex', flexDirection: 'column', gap: 10, opacity: p.active === false ? .6 : 1 }}>
             <div style={{ display: 'grid', gridTemplateColumns: '72px minmax(0,1fr) auto', gap: 12, alignItems: 'center' }}>
-              <button type="button" onClick={() => setEditing(prFromProduct(p))} aria-label={'Editar foto de ' + p.name} style={{ width: 72, height: 72, borderRadius: 16, overflow: 'hidden', border: p.image ? 0 : '1.5px dashed var(--border-strong)', background: p.image ? 'var(--creme-200)' : 'var(--adm-soft)', padding: 0, cursor: 'pointer', display: 'grid', placeItems: 'center', color: 'var(--text-muted)' }}>
+              <button type="button" onClick={() => setEditing(prFromProductRich(p))} aria-label={'Editar foto de ' + p.name} style={{ width: 72, height: 72, borderRadius: 16, overflow: 'hidden', border: p.image ? 0 : '1.5px dashed var(--border-strong)', background: p.image ? 'var(--creme-200)' : 'var(--adm-soft)', padding: 0, cursor: 'pointer', display: 'grid', placeItems: 'center', color: 'var(--text-muted)' }}>
                 {p.image ? <img src={p.thumb || p.image} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, fontSize: 11, fontWeight: 800 }}><PrIcon name="plus" size={16} />Sem foto</span>}
               </button>
               <div style={{ minWidth: 0 }}><b style={{ display: 'block', color: 'var(--text-strong)', fontSize: 15.5, lineHeight: 1.25 }}>{p.name}</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{p.cat} · a partir de {window.FDT_brl(Math.min(...p.sizes.map((s) => s.price)))}</span></div>
-              <PrButton size="sm" variant="secondary" onClick={() => setEditing(prFromProduct(p))}>Editar</PrButton>
+              <PrButton size="sm" variant="secondary" onClick={() => setEditing(prFromProductRich(p))}>Editar</PrButton>
             </div>
             {p.description ? <span style={{ fontSize: 13.5, lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{p.description}</span> : <span style={{ fontSize: 13, color: 'var(--magenta-700)', fontWeight: 700 }}>Sem descrição</span>}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{(p.badges || []).map((b, i) => <PrBadge key={i} size="sm" variant={b.variant} date={b.date} />)}</div>
