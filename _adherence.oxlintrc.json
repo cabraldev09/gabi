@@ -1,0 +1,469 @@
+{
+  "plugins": [
+    "react",
+    "import"
+  ],
+  "rules": {
+    "react/forbid-elements": [
+      "warn",
+      {
+        "forbid": []
+      }
+    ],
+    "no-restricted-imports": [
+      "warn",
+      {
+        "patterns": [
+          {
+            "group": [
+              "components/brand/**",
+              "components/campaign/**",
+              "components/core/**",
+              "components/footer/**",
+              "components/header/**",
+              "components/packaging/**",
+              "components/product/**",
+              "ui_kits/admin/**",
+              "ui_kits/site/**"
+            ],
+            "message": "Import design-system components from 'index.js', not component internals."
+          }
+        ]
+      }
+    ],
+    "no-restricted-syntax": [
+      "warn",
+      {
+        "selector": "Literal[value=/#[0-9a-fA-F]{3,8}\\b/]",
+        "message": "Raw hex color — use a design-system color token via var()."
+      },
+      {
+        "selector": "Literal[value=/\\b\\d+px\\b/]",
+        "message": "Raw px value — use a design-system spacing token via var()."
+      },
+      {
+        "selector": "Literal[value=/font-family\\s*:\\s*(?!['\\\"]?(?:Parisienne|Cormorant Garamond|Nunito Sans))/i]",
+        "message": "Font not provided by the design system. Available: Parisienne, Cormorant Garamond, Nunito Sans."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Badge'] > JSXAttribute > JSXIdentifier[name!=/^(?:variant|date|children|size|key|ref|className|style|children)$/]",
+        "message": "<Badge> doesn't accept that prop. Declared props: variant, date, children, size."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Badge'] > JSXAttribute[name.name='variant'] > Literal[value!=/^(?:natal|mais-pedido|esgotado|prazo)$/]",
+        "message": "<Badge> variant must be one of 'natal' | 'mais-pedido' | 'esgotado' | 'prazo'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Badge'] > JSXAttribute[name.name='size'] > Literal[value!=/^(?:sm|md)$/]",
+        "message": "<Badge> size must be one of 'sm' | 'md'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Button'] > JSXAttribute > JSXIdentifier[name!=/^(?:variant|size|icon|iconRight|children|disabled|fullWidth|href|onClick|type|style|key|ref|className|style|children)$/]",
+        "message": "<Button> doesn't accept that prop. Declared props: variant, size, icon, iconRight, children, disabled, fullWidth, href, onClick, type, style."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Button'] > JSXAttribute[name.name='variant'] > Literal[value!=/^(?:primary|secondary|whatsapp|ghost)$/]",
+        "message": "<Button> variant must be one of 'primary' | 'secondary' | 'whatsapp' | 'ghost'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Button'] > JSXAttribute[name.name='size'] > Literal[value!=/^(?:sm|md|lg)$/]",
+        "message": "<Button> size must be one of 'sm' | 'md' | 'lg'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Button'] > JSXAttribute[name.name='type'] > Literal[value!=/^(?:button|submit)$/]",
+        "message": "<Button> type must be one of 'button' | 'submit'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='CampaignBanner'] > JSXAttribute > JSXIdentifier[name!=/^(?:season|eyebrow|title|script|text|cta|ctaSecondary|deadline|image|onCta|onCtaSecondary|key|ref|className|style|children)$/]",
+        "message": "<CampaignBanner> doesn't accept that prop. Declared props: season, eyebrow, title, script, text, cta, ctaSecondary, deadline, image, onCta, onCtaSecondary."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='CampaignBanner'] > JSXAttribute[name.name='season'] > Literal[value!=/^(?:base|natal)$/]",
+        "message": "<CampaignBanner> season must be one of 'base' | 'natal'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Footer'] > JSXAttribute > JSXIdentifier[name!=/^(?:whatsapp|instagram|pickup|deliveryArea|hours|links|key|ref|className|style|children)$/]",
+        "message": "<Footer> doesn't accept that prop. Declared props: whatsapp, instagram, pickup, deliveryArea, hours, links."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='GiftTag'] > JSXAttribute > JSXIdentifier[name!=/^(?:to|from|message|season|width|key|ref|className|style|children)$/]",
+        "message": "<GiftTag> doesn't accept that prop. Declared props: to, from, message, season, width."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='GiftTag'] > JSXAttribute[name.name='season'] > Literal[value!=/^(?:base|natal)$/]",
+        "message": "<GiftTag> season must be one of 'base' | 'natal'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Header'] > JSXAttribute > JSXIdentifier[name!=/^(?:nav|active|onNavigate|cartCount|cartTotal|onCart|onOrder|onLogo|onAccount|highlight|announcement|announcementAction|key|ref|className|style|children)$/]",
+        "message": "<Header> doesn't accept that prop. Declared props: nav, active, onNavigate, cartCount, cartTotal, onCart, onOrder, onLogo, onAccount, highlight, announcement, announcementAction."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Icon'] > JSXAttribute > JSXIdentifier[name!=/^(?:name|size|color|strokeWidth|title|style|key|ref|className|style|children)$/]",
+        "message": "<Icon> doesn't accept that prop. Declared props: name, size, color, strokeWidth, title, style."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Logo'] > JSXAttribute > JSXIdentifier[name!=/^(?:variant|tone|height|title|style|key|ref|className|style|children)$/]",
+        "message": "<Logo> doesn't accept that prop. Declared props: variant, tone, height, title, style."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Logo'] > JSXAttribute[name.name='variant'] > Literal[value!=/^(?:logotipo|logotipo-2linhas|simbolo|selo|selo-natal|selo-floral|selo-mini|simbolo-micro)$/]",
+        "message": "<Logo> variant must be one of 'logotipo' | 'logotipo-2linhas' | 'simbolo' | 'selo' | 'selo-natal' | 'selo-floral' | 'selo-mini' | 'simbolo-micro'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Logo'] > JSXAttribute[name.name='tone'] > Literal[value!=/^(?:cor|magenta|marrom|branco)$/]",
+        "message": "<Logo> tone must be one of 'cor' | 'magenta' | 'marrom' | 'branco'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='OptionChips'] > JSXAttribute > JSXIdentifier[name!=/^(?:label|options|value|onChange|disabled|key|ref|className|style|children)$/]",
+        "message": "<OptionChips> doesn't accept that prop. Declared props: label, options, value, onChange, disabled."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='PackageLabel'] > JSXAttribute > JSXIdentifier[name!=/^(?:product|flavor|weight|madeOn|bestBefore|ingredients|season|width|key|ref|className|style|children)$/]",
+        "message": "<PackageLabel> doesn't accept that prop. Declared props: product, flavor, weight, madeOn, bestBefore, ingredients, season, width."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='PackageLabel'] > JSXAttribute[name.name='season'] > Literal[value!=/^(?:base|natal)$/]",
+        "message": "<PackageLabel> season must be one of 'base' | 'natal'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='ProductCard'] > JSXAttribute > JSXIdentifier[name!=/^(?:image|name|description|sizes|flavors|badges|soldOut|onAdd|onOpen|key|ref|className|style|children)$/]",
+        "message": "<ProductCard> doesn't accept that prop. Declared props: image, name, description, sizes, flavors, badges, soldOut, onAdd, onOpen."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='QuantityStepper'] > JSXAttribute > JSXIdentifier[name!=/^(?:value|min|max|onChange|key|ref|className|style|children)$/]",
+        "message": "<QuantityStepper> doesn't accept that prop. Declared props: value, min, max, onChange."
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": [
+        "**/index.js"
+      ],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    }
+  ],
+  "x-omelette": {
+    "components": {
+      "Badge": {
+        "replaces": []
+      },
+      "Button": {
+        "replaces": []
+      },
+      "CampaignBanner": {
+        "replaces": []
+      },
+      "Footer": {
+        "replaces": []
+      },
+      "GiftTag": {
+        "replaces": []
+      },
+      "Header": {
+        "replaces": []
+      },
+      "Icon": {
+        "replaces": []
+      },
+      "Logo": {
+        "replaces": []
+      },
+      "OptionChips": {
+        "replaces": []
+      },
+      "PackageLabel": {
+        "replaces": []
+      },
+      "ProductCard": {
+        "replaces": []
+      },
+      "QuantityStepper": {
+        "replaces": []
+      }
+    },
+    "tokens": [
+      "--action-primary",
+      "--action-primary-hover",
+      "--action-primary-press",
+      "--action-whatsapp",
+      "--action-whatsapp-hover",
+      "--badge-season-bg",
+      "--badge-season-border",
+      "--badge-season-fg",
+      "--border-brand",
+      "--border-decor",
+      "--border-soft",
+      "--border-strong",
+      "--branco",
+      "--container-max",
+      "--creme-100",
+      "--creme-200",
+      "--creme-300",
+      "--creme-50",
+      "--decor-fruit",
+      "--decor-gold",
+      "--decor-leaf",
+      "--dourado-100",
+      "--dourado-500",
+      "--dourado-800",
+      "--dur-base",
+      "--dur-fast",
+      "--dur-slow",
+      "--ease-out",
+      "--focus-ring",
+      "--font-sans",
+      "--font-script",
+      "--font-serif",
+      "--fs-body",
+      "--fs-body-lg",
+      "--fs-caption",
+      "--fs-display",
+      "--fs-eyebrow",
+      "--fs-h1",
+      "--fs-h2",
+      "--fs-h3",
+      "--fs-h4",
+      "--fs-price",
+      "--fs-script-lg",
+      "--fs-script-md",
+      "--fs-script-xl",
+      "--fs-small",
+      "--fw-black",
+      "--fw-bold",
+      "--fw-medium",
+      "--fw-regular",
+      "--fw-semibold",
+      "--gutter",
+      "--header-h",
+      "--hibisco-500",
+      "--hit-min",
+      "--lh-body",
+      "--lh-heading",
+      "--lh-tight",
+      "--magenta-100",
+      "--magenta-200",
+      "--magenta-50",
+      "--magenta-500",
+      "--magenta-700",
+      "--magenta-800",
+      "--marrom-300",
+      "--marrom-500",
+      "--marrom-900",
+      "--miolo-500",
+      "--natal-canela-500",
+      "--natal-cravo-700",
+      "--natal-dourado-100",
+      "--natal-dourado-500",
+      "--natal-pinho-500",
+      "--natal-pinho-700",
+      "--oliva-100",
+      "--oliva-500",
+      "--oliva-700",
+      "--pattern-gingham",
+      "--radius-arch",
+      "--radius-lg",
+      "--radius-md",
+      "--radius-pill",
+      "--radius-sm",
+      "--radius-xs",
+      "--shadow-focus",
+      "--shadow-lg",
+      "--shadow-md",
+      "--shadow-sm",
+      "--shadow-xs",
+      "--space-1",
+      "--space-2",
+      "--space-3",
+      "--space-4",
+      "--space-5",
+      "--space-6",
+      "--space-7",
+      "--space-8",
+      "--space-9",
+      "--state-soldout",
+      "--surface-brand",
+      "--surface-brand-soft",
+      "--surface-campaign",
+      "--surface-campaign-soft",
+      "--surface-card",
+      "--surface-leaf",
+      "--surface-page",
+      "--surface-sunken",
+      "--tangerina-100",
+      "--tangerina-300",
+      "--tangerina-500",
+      "--tangerina-800",
+      "--text-body",
+      "--text-brand",
+      "--text-gold",
+      "--text-leaf",
+      "--text-muted",
+      "--text-on-brand",
+      "--text-on-campaign",
+      "--text-price",
+      "--text-strong",
+      "--text-tangerina",
+      "--texture-paper",
+      "--tracking-caps",
+      "--tracking-eyebrow",
+      "--type-body",
+      "--type-display",
+      "--type-eyebrow",
+      "--type-h1",
+      "--type-h2",
+      "--type-h3",
+      "--type-h4",
+      "--type-price",
+      "--type-script",
+      "--type-small",
+      "--whatsapp-700",
+      "--whatsapp-800"
+    ],
+    "tokenKinds": {
+      "--magenta-50": "color",
+      "--magenta-100": "color",
+      "--magenta-200": "color",
+      "--magenta-500": "color",
+      "--magenta-700": "color",
+      "--magenta-800": "color",
+      "--tangerina-100": "color",
+      "--tangerina-300": "color",
+      "--tangerina-500": "color",
+      "--tangerina-800": "color",
+      "--creme-50": "color",
+      "--creme-100": "color",
+      "--creme-200": "color",
+      "--creme-300": "color",
+      "--oliva-100": "color",
+      "--oliva-500": "color",
+      "--oliva-700": "color",
+      "--dourado-100": "color",
+      "--dourado-500": "color",
+      "--dourado-800": "color",
+      "--marrom-300": "color",
+      "--marrom-500": "color",
+      "--marrom-900": "color",
+      "--hibisco-500": "color",
+      "--miolo-500": "color",
+      "--whatsapp-700": "color",
+      "--whatsapp-800": "color",
+      "--branco": "color",
+      "--surface-page": "color",
+      "--surface-card": "color",
+      "--surface-sunken": "color",
+      "--surface-brand": "color",
+      "--surface-brand-soft": "color",
+      "--surface-leaf": "color",
+      "--text-strong": "font",
+      "--text-body": "font",
+      "--text-muted": "font",
+      "--text-brand": "font",
+      "--text-on-brand": "font",
+      "--text-price": "font",
+      "--text-leaf": "font",
+      "--text-gold": "font",
+      "--text-tangerina": "font",
+      "--border-soft": "color",
+      "--border-strong": "color",
+      "--border-decor": "color",
+      "--border-brand": "color",
+      "--focus-ring": "color",
+      "--action-primary": "color",
+      "--action-primary-hover": "color",
+      "--action-primary-press": "color",
+      "--action-whatsapp": "color",
+      "--action-whatsapp-hover": "color",
+      "--state-soldout": "color",
+      "--decor-fruit": "color",
+      "--decor-leaf": "color",
+      "--decor-gold": "color",
+      "--font-script": "font",
+      "--font-serif": "font",
+      "--font-sans": "font",
+      "--fs-script-xl": "spacing",
+      "--fs-script-lg": "spacing",
+      "--fs-script-md": "spacing",
+      "--fs-display": "spacing",
+      "--fs-h1": "spacing",
+      "--fs-h2": "spacing",
+      "--fs-h3": "spacing",
+      "--fs-h4": "spacing",
+      "--fs-body-lg": "spacing",
+      "--fs-body": "spacing",
+      "--fs-small": "spacing",
+      "--fs-caption": "spacing",
+      "--fs-price": "spacing",
+      "--fs-eyebrow": "spacing",
+      "--lh-tight": "font",
+      "--lh-heading": "font",
+      "--lh-body": "font",
+      "--fw-regular": "font",
+      "--fw-medium": "font",
+      "--fw-semibold": "font",
+      "--fw-bold": "font",
+      "--fw-black": "font",
+      "--tracking-eyebrow": "font",
+      "--tracking-caps": "font",
+      "--type-script": "font",
+      "--type-display": "font",
+      "--type-h1": "font",
+      "--type-h2": "font",
+      "--type-h3": "font",
+      "--type-h4": "font",
+      "--type-body": "font",
+      "--type-small": "font",
+      "--type-price": "font",
+      "--type-eyebrow": "font",
+      "--space-1": "spacing",
+      "--space-2": "spacing",
+      "--space-3": "spacing",
+      "--space-4": "spacing",
+      "--space-5": "spacing",
+      "--space-6": "spacing",
+      "--space-7": "spacing",
+      "--space-8": "spacing",
+      "--space-9": "spacing",
+      "--radius-xs": "radius",
+      "--radius-sm": "radius",
+      "--radius-md": "radius",
+      "--radius-lg": "radius",
+      "--radius-arch": "radius",
+      "--radius-pill": "radius",
+      "--container-max": "spacing",
+      "--gutter": "spacing",
+      "--header-h": "spacing",
+      "--hit-min": "spacing",
+      "--shadow-xs": "shadow",
+      "--shadow-sm": "shadow",
+      "--shadow-md": "shadow",
+      "--shadow-lg": "shadow",
+      "--shadow-focus": "shadow",
+      "--ease-out": "other",
+      "--dur-fast": "other",
+      "--dur-base": "other",
+      "--dur-slow": "other",
+      "--texture-paper": "other",
+      "--pattern-gingham": "other",
+      "--natal-pinho-500": "color",
+      "--natal-pinho-700": "color",
+      "--natal-canela-500": "color",
+      "--natal-cravo-700": "color",
+      "--natal-dourado-500": "color",
+      "--natal-dourado-100": "color",
+      "--surface-campaign": "color",
+      "--surface-campaign-soft": "color",
+      "--text-on-campaign": "font",
+      "--badge-season-bg": "color",
+      "--badge-season-fg": "color",
+      "--badge-season-border": "color"
+    },
+    "fontFamilies": [
+      "Cormorant Garamond",
+      "Nunito Sans",
+      "Parisienne"
+    ]
+  }
+}

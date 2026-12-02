@@ -1,0 +1,25 @@
+{
+  "name": "flor-de-tangerina",
+  "private": true,
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "PAYMENTS_MODE=simulated node server/index.js",
+    "test": "node --test \"server/test/*.test.js\"",
+    "eval:agent": "node scripts/agent-eval.js",
+    "e2e": "node scripts/e2e.js",
+    "build": "node scripts/build-ui.js",
+    "build:check": "node scripts/build-ui.js --check"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "node-forge": "^1.4.4",
+    "pg": "^8.23.1",
+    "xml-crypto": "^6.4.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.12"
+  }
+}

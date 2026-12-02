@@ -1,0 +1,29 @@
+{
+ "_leia": "Ordem dos arquivos JSX desta tela. npm run build junta tudo em app.js (o navegador não traduz JSX).",
+ "files": [
+  "Notifications.jsx",
+  "OrderDateBar.jsx",
+  "BackBar.jsx",
+  "ShopCard.jsx",
+  "ReadyShelf.jsx",
+  "Occasions.jsx",
+  "NatalSection.jsx",
+  "PromoCombo.jsx",
+  "ReviewsSection.jsx",
+  "HomeScreen.jsx",
+  "CatalogScreen.jsx",
+  "ProductScreen.jsx",
+  "GiftBoxScreen.jsx",
+  "CartScreen.jsx",
+  "CheckoutScreen.jsx",
+  "TrackingScreen.jsx",
+  "InfoScreen.jsx",
+  "CustomScreen.jsx",
+  "CorporateScreen.jsx",
+  "InfoPages.jsx",
+  "RewardsUI.jsx",
+  "ChatWidget.jsx",
+  "SiteFooter.jsx",
+  "App.jsx"
+ ]
+}
