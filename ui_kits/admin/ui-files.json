@@ -1,0 +1,26 @@
+{
+ "_leia": "Ordem dos arquivos JSX desta tela. npm run build junta tudo em app.js (o navegador não traduz JSX).",
+ "files": [
+  "../site/Notifications.jsx",
+  "../site/PromoCombo.jsx",
+  "../site/Occasions.jsx",
+  "AdminScreens.jsx",
+  "AdminProducts.jsx",
+  "AdminMore.jsx",
+  "AdminPromos.jsx",
+  "AdminPurchase.jsx",
+  "AdminStock.jsx",
+  "AdminIfood.jsx",
+  "AdminAgenda.jsx",
+  "AdminEnvios.jsx",
+  "AdminAgente.jsx",
+  "AdminProduction.jsx",
+  "AdminSettings.jsx",
+  "AdminLeads.jsx",
+  "AdminRewards.jsx",
+  "AdminReady.jsx",
+  "AdminNfse.jsx",
+  "AdminSecurity.jsx",
+  "AdminApp.jsx"
+ ]
+}

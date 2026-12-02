@@ -1,6 +1,6 @@
 // Service worker do site: sempre tenta a internet primeiro (nunca mostra versão velha) e guarda uma cópia para abrir sem sinal.
 // Nunca guarda a API (pedidos, pagamentos, chat) nem nada de outro domínio.
-const CACHE = 'fdt-site-v1';
+const CACHE = 'fdt-site-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {

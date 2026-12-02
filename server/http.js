@@ -6,7 +6,7 @@ const PROD = process.env.NODE_ENV === 'production';
 // Política de conteúdo: o site usa Babel no navegador (precisa de 'unsafe-eval') e scripts inline,
 // mas só carrega código de 'self' e do unpkg (com SRI nas tags) e só fala com o próprio servidor.
 const CSP = [
-  "default-src 'self'", "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com", "style-src 'self' 'unsafe-inline'",
+  "default-src 'self'", "script-src 'self' 'unsafe-inline' https://unpkg.com"   /* sem 'unsafe-eval': as telas já vêm traduzidas (npm run build) */, "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:", "font-src 'self'", "connect-src 'self'", "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'", "object-src 'none'",
 ].join('; ');
 
