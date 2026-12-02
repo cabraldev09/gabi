@@ -108,7 +108,7 @@ function HomeScreen({ go, addToCart, season }) {
   ];
   return (
     <main className="hm">
-      <div className="hm-sec"><Hero season={season} go={go} photo={photo} daysLeft={daysLeft} /></div>
+      <div className="hm-sec">{natal && window.NatalHero ? <window.NatalHero go={go} /> : <Hero season={season} go={go} photo={photo} daysLeft={daysLeft} />}</div>
       <ReadyShelf go={go} addToCart={addToCart} />
       {natal && natalItems.length ? (
         <div className="hm-sec">

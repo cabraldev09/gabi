@@ -29,7 +29,8 @@ const OC_CSS = `
 .oc-card.is-on .oc-ic{background:var(--magenta-500);color:#fff}
 .oc-card b{font-size:15.5px;color:var(--text-strong);line-height:1.2}
 .oc-card small{font-size:12.5px;color:var(--text-muted);line-height:1.35}
-@media (max-width:900px){.oc-row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 calc(-1 * var(--gutter));padding:4px var(--gutter) 14px;scrollbar-width:none}.oc-row::-webkit-scrollbar{display:none}.oc-card{flex:0 0 150px;scroll-snap-align:start}}
+@media (max-width:1024px){.oc-row{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.oc-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.oc-card{padding:14px;gap:8px;border-radius:18px}.oc-card:last-child:nth-child(odd){grid-column:1/-1;flex-direction:row;align-items:center;gap:12px}}
 `;
 function useOcCss() { React.useEffect(() => { if (document.getElementById('oc-css')) return; const s = document.createElement('style'); s.id = 'oc-css'; s.textContent = OC_CSS; document.head.appendChild(s); }, []); }
 

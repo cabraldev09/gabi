@@ -3,7 +3,7 @@
    Sem produtos e sem som. Uso no HomeScreen: React.createElement(window.NatalHero, { go }).
    Foto: Unsplash (licença livre), em /media/natal/arvore-*.webp. */
 (function () {
-  const PHOTO = { desk: "../../media/natal/arvore-desk.webp", mob: "../../media/natal/arvore-mob.webp" };
+  const PHOTO = { desk: "../../assets/natal/arvore-desk.webp", mob: "../../assets/natal/arvore-mob.webp" };
 
   const CSS = `
 .nh,.nh *{box-sizing:border-box}
