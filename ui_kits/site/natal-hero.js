@@ -33,10 +33,11 @@
 .nh-ground{left:0;right:0;bottom:-1px;width:100%;height:clamp(34px,6vh,60px);z-index:-3}
 .nh-snow{left:0;top:0;width:100%;height:100%;z-index:-1}
 /* panetone cortado na frente da árvore */
-.nh-pan{z-index:-2;right:clamp(36px,5vw,90px);bottom:clamp(22px,4vh,40px);width:clamp(230px,min(22vw,40vh),330px)}
+.nh-pan{z-index:-2;right:clamp(40px,4vw,72px);bottom:clamp(14px,2.2vh,24px);width:clamp(240px,min(22vw,46vh),340px)}
 .nh-pan::before{content:"";position:absolute;left:-12%;right:-12%;top:-10%;bottom:10%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,206,130,.42),transparent);filter:blur(14px);z-index:-1;animation:nhGlow 5s ease-in-out infinite}
 @keyframes nhGlow{50%{opacity:.65;transform:scale(.95)}}
-.nh-pan::after{content:"";position:absolute;left:6%;right:6%;bottom:-4%;height:12%;border-radius:50%;background:radial-gradient(closest-side,rgba(5,14,9,.6),transparent);z-index:-1}
+.nh-pan::after{content:"";position:absolute;left:-16%;right:-16%;bottom:-7%;height:20%;border-radius:50%;z-index:-1;
+  background:radial-gradient(48% 34% at 50% 40%,rgba(6,14,10,.6) 0 40%,transparent 74%)}
 .nh-pan img{display:block;width:100%;height:auto;filter:drop-shadow(0 20px 22px rgba(0,0,0,.5)) saturate(1.06);opacity:0;transform:translateY(24px) scale(.96);animation:nhPanIn 1.4s var(--ease) .5s forwards}
 @keyframes nhPanIn{to{opacity:1;transform:none}}
 
@@ -50,7 +51,7 @@
 @keyframes nhSwing{0%,100%{rotate:-2.4deg}50%{rotate:2.4deg}}
 
 /* selo */
-.nh-seal{z-index:2;right:clamp(28px,4vw,64px);top:clamp(140px,19vh,190px);right:clamp(150px,12vw,190px);width:clamp(96px,9vw,128px);opacity:0;animation:nhSealIn 1.2s var(--ease) .8s forwards}
+.nh-seal{position:absolute;z-index:2;left:-12%;top:2%;width:30%;opacity:0;animation:nhSealIn 1.2s var(--ease) .8s forwards}
 .nh-seal>span{display:block;width:100%!important;height:auto!important;filter:drop-shadow(0 14px 22px rgba(0,0,0,.45));animation:nhSealFloat 7s ease-in-out 2s infinite}
 @keyframes nhSealIn{from{opacity:0;transform:rotate(-24deg) scale(.7)}to{opacity:1;transform:rotate(-8deg)}}
 @keyframes nhSealFloat{50%{translate:0 -6px}}
@@ -80,30 +81,31 @@
 @media (min-width:861px) and (max-height:760px){.nh-p{display:none}}
 @media (min-width:861px) and (max-width:1100px){.nh-seal{display:none}.nh-photo{max-width:70%}.nh-pan{width:21vw;right:24px}.nh-vals{display:none}}
 
-/* celular: foto no alto, texto ancorado embaixo */
+/* celular: palco (árvore + panetone sobre a neve) em cima, texto alinhado à esquerda embaixo */
 @media (max-width:860px){
-  .nh{height:calc(100svh - var(--nh-top,120px) - 24px);min-height:480px;max-height:none;border-radius:24px;align-items:flex-end;justify-content:center;text-align:center;padding:60px 22px 70px;
-    background:linear-gradient(180deg,#24392F 0%,#1B2E27 55%,#14231E 100%)}
+  .nh{height:calc(100svh - var(--nh-top,120px) - 24px);min-height:440px;max-height:none;border-radius:24px;flex-direction:column;align-items:stretch;justify-content:flex-end;text-align:left;padding:0;
+    background:linear-gradient(180deg,#24392F 0%,#1B2E27 50%,#13201B 100%)}
   .nh::after{inset:8px;border-radius:18px}
-  .nh-photo{left:0;right:0;width:100%;max-width:none;height:72%;aspect-ratio:auto;
-    -webkit-mask:linear-gradient(180deg,#000 55%,transparent 100%);mask:linear-gradient(180deg,#000 55%,transparent 100%)}
-  .nh-photo img{object-position:50% 20%}
-  .nh-shade{background:linear-gradient(180deg,rgba(18,31,27,.15) 0%,rgba(18,31,27,.35) 38%,rgba(16,28,24,.92) 70%)}
-  .nh-orn{right:auto;left:10px;width:48px;height:86px}
-  .nh-seal{right:14px;bottom:auto;top:56px;width:64px}
-  .nh-pan{--pw:clamp(110px,calc((100svh - var(--nh-top,120px) - 470px) * .92),210px);right:auto;left:50%;bottom:auto;top:62px;width:var(--pw);margin-left:calc(var(--pw) / -2 - 10px)}
-  .nh-copy{align-items:center;max-width:none}
-  .nh-kicker{font-size:11px;letter-spacing:.22em}
-  .nh-h1{font-size:clamp(30px,min(8.4vw,5.6svh),46px)}
-  .nh-p{font-size:15px;line-height:1.55}
-  .nh-ctas{flex-direction:column;align-items:stretch;width:100%;max-width:340px;gap:10px}
-  .nh-btn,.nh-ghost{justify-content:center;height:52px}
+  .nh-photo{left:0;right:0;top:0;width:100%;max-width:none;height:calc(100% - var(--copy-h,300px) + 24px);aspect-ratio:auto;
+    -webkit-mask:linear-gradient(180deg,#000 70%,transparent 100%);mask:linear-gradient(180deg,#000 70%,transparent 100%)}
+  .nh-photo img{object-position:50% 30%}
+  .nh-shade{background:linear-gradient(180deg,rgba(18,31,27,.1) 0%,rgba(18,31,27,.25) 50%,rgba(16,28,24,.55) 100%)}
+  .nh-forest{display:none}
+  .nh-ground{bottom:calc(var(--copy-h,300px) - 30px);height:56px}
+  .nh-orn{right:10px;width:44px;height:80px}
+  .nh-pan{right:auto;left:50%;transform:translateX(-50%)}
+  .nh-copy{max-width:none;align-items:stretch;padding:28px 24px 28px;background:linear-gradient(180deg,#E3EBE7 0,#13201B 1px)}
+  .nh-kicker{margin-bottom:12px;font-size:11px;letter-spacing:.22em}
+  .nh-h1{font-size:clamp(32px,min(9vw,5.4svh),44px)}
+  .nh-p{font-size:15px;line-height:1.55;margin-top:12px}
+  .nh-ctas{flex-direction:column;align-items:stretch;width:100%;gap:12px;margin-top:24px}
+  .nh-btn{justify-content:center;height:52px}
+  .nh-ghost{justify-content:center;height:48px}
   .nh-ghost .l{display:none}.nh-ghost .s{display:inline}
-  .nh-vals{display:none}.nh-vals li{gap:12px}
-  .nh-forest{height:70px}
+  .nh-vals{display:none}
 }
-@media (max-width:860px) and (max-height:900px){.nh-p{display:none}}
-@media (max-width:860px) and (max-height:720px){.nh-vals{display:none}.nh-kicker{display:none}}
+@media (max-width:860px) and (max-height:880px){.nh-p{display:none}}
+@media (max-width:860px) and (max-height:680px){.nh-kicker{display:none}}
 @media (prefers-reduced-motion:reduce){.nh *,.nh{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
 /* revelação das seções ao rolar */
 .nh-rv{opacity:0;transform:translateY(40px) scale(.985);filter:blur(6px);transition:opacity .9s cubic-bezier(.22,1,.36,1),transform 1.1s cubic-bezier(.22,1,.36,1),filter .9s ease}
@@ -124,7 +126,7 @@
     <defs><linearGradient id="nhSnowA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F7FAF8"/><stop offset="1" stop-color="#CFDBD5"/></linearGradient></defs>
     <path d="M0 30C180 14 360 26 540 28s380-18 520-10 120 8 140 4V60H0z" fill="url(#nhSnowA)" opacity=".92"/>
   </svg>
-  <div class="nh-l nh-pan" aria-hidden="true"><img src="${PHOTO.pan}" alt=""></div>
+  <div class="nh-l nh-pan"><img src="${PHOTO.pan}" alt="Panetone trufado recheado, aberto e fatiado" width="986" height="1000"><div class="nh-seal" aria-hidden="true"></div></div>
   <canvas class="nh-l nh-snow"></canvas>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
     <radialGradient id="nhOR" cx=".34" cy=".3" r=".8"><stop offset="0" stop-color="#E25866"/><stop offset=".5" stop-color="#9E1B2E"/><stop offset="1" stop-color="#4A0812"/></radialGradient>
@@ -134,7 +136,6 @@
   </defs></svg>
   <svg class="nh-l nh-lights" aria-hidden="true"></svg>
   <svg class="nh-l nh-orn" viewBox="0 0 90 160" aria-hidden="true"></svg>
-  <div class="nh-l nh-seal" aria-hidden="true"></div>
   <div class="nh-copy">
     <p class="nh-kicker nh-up" style="--d:.15s">Edição de Natal 2026</p>
     <h1 class="nh-h1 nh-up" style="--d:.25s"><span class="ln1">Um Natal mais doce,</span> <span class="nh-script">feito à mão</span></h1>
@@ -215,7 +216,7 @@
     function buildLights() {
       const svg = $(".nh-lights"),
         W = root.clientWidth,
-        seg = W < 700 ? 96 : 132,
+        seg = W < 700 ? 104 : 168,
         n = Math.ceil(W / seg) + 1,
         dip = W < 700 ? 12 : 16;
       let d = "M-10 3",
@@ -228,7 +229,7 @@
           cx = x0 + seg / 2,
           cy = 3 + dip * 2;
         d += ` Q${cx} ${cy} ${x1} 3`;
-        for (const t of [0.2, 0.5, 0.8]) {
+        for (const t of W < 700 ? [0.3, 0.7] : [0.25, 0.5, 0.75]) {
           const x = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * cx + t * t * x1,
             y = (1 - t) * (1 - t) * 3 + 2 * (1 - t) * t * cy + t * t * 3,
             sx = 2 * (1 - t) * (cx - x0) + 2 * t * (x1 - cx),
@@ -260,13 +261,31 @@
     };
     $(".nh-orn").innerHTML = ball(14, 46, 9, "nhOC", -1.2) + ball(44, 104, 14, "nhOR", -3.1) + ball(74, 70, 11, "nhOG", -0.6);
 
+    // celular: o panetone ocupa o palco acima do texto, apoiado na neve
+    const panEl = $(".nh-pan"),
+      copyEl = $(".nh-copy");
+    function sizeStage() {
+      if (window.innerWidth > 860) {
+        panEl.style.width = panEl.style.bottom = "";
+        return;
+      }
+      const ch = copyEl.offsetHeight,
+        avail = root.clientHeight - ch - 50;
+      root.style.setProperty("--copy-h", ch + "px");
+      const h = Math.max(110, Math.min(avail, 320, root.clientWidth * 0.68));
+      panEl.style.width = Math.round(h * 0.986) + "px";
+      panEl.style.bottom = ch - 14 + "px";
+    }
     function layout() {
       buildForest();
       buildLights();
+      sizeStage();
       blink();
     }
     layout();
     on(window, "resize", layout);
+    timers.push(setTimeout(sizeStage, 400), setTimeout(sizeStage, 1300));
+    if (document.fonts) document.fonts.ready.then(sizeStage);
     if (!RM) timers.push(setInterval(blink, 150));
 
     // neve leve em camadas
@@ -358,7 +377,6 @@
         photo.style.scale = (1 + p * 0.12).toFixed(3);
         photo.style.translate = `0 ${(p * 40).toFixed(1)}px`;
         forest.style.translate = `0 ${(p * -50).toFixed(1)}px`;
-        sealEl.style.translate = `0 ${(p * -70).toFixed(1)}px`;
         sealEl.style.rotate = `${(p * -18).toFixed(1)}deg`;
         pan.style.translate = `0 ${(p * -40).toFixed(1)}px`;
         pan.style.scale = (1 + p * 0.06).toFixed(3);
