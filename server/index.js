@@ -83,6 +83,7 @@ async function initOnce() {
     const agent = require('./agent').create({ db, orders, outbox, whatsapp, catalog, ifood, env: process.env });
     const leads = require('./leads').create({ db, orders, catalog });
     const carts = require('./carts').create({ db, orders, catalog });
+    const seo = require('./seo').create({ orders, catalog, publicUrl: () => PUBLIC_URL });
 
     const getDelivery = async (code) => {
       const d = await db.prepare('SELECT * FROM deliveries WHERE order_code = ?').get(code); if (!d) return null;
@@ -415,7 +416,7 @@ async function initOnce() {
         res.writeHead(200, { 'Content-Type': row.mime, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' }); return res.end(row.data);
       }
       if ((mm = /^pedido\/(FT-\d+)$/.exec(rel))) { res.writeHead(302, { Location: `/ui_kits/site/index.html#/pedido/${mm[1]}?t=${enc(url.searchParams.get('t') || '')}${url.searchParams.get('avaliar') ? '&avaliar=1' : ''}` }); return res.end(); }
-      if (rel === '') { res.writeHead(302, { Location: '/ui_kits/site/index.html' }); return res.end(); }
+      if (rel === '' || /^(p|c)\/[^/]+$/.test(rel) || rel === 'sitemap.xml' || rel === 'robots.txt') { const done = await seo.handle(req, res, url, { send }); if (done !== null) return; }   // Google e prévia de link
       let file = path.normalize(path.join(ROOT, rel));
       if (!file.startsWith(ROOT + path.sep) || rel.split('/').some((s) => s.startsWith('.')) || !okPath(rel.replace(/\/$/, ''))) { res.writeHead(403); return res.end('proibido'); }
       if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');

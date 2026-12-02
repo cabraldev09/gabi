@@ -645,3 +645,19 @@ test('sacola abandonada: só com autorização, preço do servidor, some quando 
   assert.equal(it, undefined, 'concluiu o pedido: sai da lista');
   await save({ consent: false });   // desmarcar depois de concluir não apaga o registro do pedido
 });
+
+test('Google e prévia de link: home, produto, categoria, sitemap e robots', async () => {
+  const home = await call('GET', '/', undefined, { auth: false });
+  assert.equal(home.status, 200); assert.match(home.text, /<base href="\/ui_kits\/site\/">/);
+  const lds = (t) => [...t.matchAll(/<script type="application\/ld\+json">([^<]*)<\/script>/g)].map((m) => JSON.parse(m[1]));
+  assert.equal(lds(home.text)[0]['@type'], 'Bakery'); assert.equal(lds(home.text)[0].address.addressLocality, 'Porto Velho');
+  const p = await call('GET', '/p/brownie', undefined, { auth: false });
+  assert.equal(p.status, 200); assert.match(p.text, /<title>Brownie Teste · Flor de Tangerina<\/title>/); assert.match(p.text, /og:title" content="Brownie Teste/);
+  assert.match(p.text, /history\.replaceState\(null,'',"#\/product\/brownie"\)/);
+  const prod = lds(p.text).find((x) => x['@type'] === 'Product'); assert.equal(prod.offers.lowPrice, '54.00'); assert.equal(prod.offers.priceCurrency, 'BRL');
+  assert.equal((await call('GET', '/p/nao-existe', undefined, { auth: false })).status, 302);
+  const c = await call('GET', '/c/' + encodeURIComponent('Bolos'), undefined, { auth: false }); assert.equal(c.status, 200); assert.match(c.text, /<title>Bolos · Flor de Tangerina<\/title>/);
+  const sm = await call('GET', '/sitemap.xml', undefined, { auth: false }); assert.match(sm.text, /\/p\/brownie<\/loc>/); assert.ok(!/ui_kits\/admin|\/api\//.test(sm.text), 'nada do painel no mapa');
+  const rb = await call('GET', '/robots.txt', undefined, { auth: false }); assert.match(rb.text, /Disallow: \/ui_kits\/admin\//); assert.match(rb.text, /Sitemap: http/);
+  assert.ok(!/<\/script><script/.test(JSON.stringify(lds(p.text))), 'JSON-LD seguro');
+});
