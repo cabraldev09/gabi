@@ -14,6 +14,7 @@ function create({ db, customers, outbox, emailer, publicUrl = () => '' }) {
   const q = (sql) => db.prepare(sql);
   const now = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   const parse = (s, d) => { try { return JSON.parse(s); } catch (e) { return d; } };
+  const modeNow = async () => ((emailer && emailer.refresh ? await emailer.refresh() : emailer && emailer.name) === 'resend' ? 'real' : 'teste');
   const out = (c) => c && { id: Number(c.id), title: c.title, subject: c.subject, body: c.body, audience: parse(c.audience, {}), status: c.status, counts: parse(c.counts, null), created: c.created_at, sent: c.sent_at };
   const audienceOf = (b) => { const seg = SEGMENTS.includes(b && b.segment) ? b.segment : 'todas'; return { segment: seg, tag: seg === 'tag' ? clean(b.tag, 20) : '' }; };
 
@@ -57,7 +58,7 @@ function create({ db, customers, outbox, emailer, publicUrl = () => '' }) {
     const M = req.method, p = url.pathname;
     if (M === 'GET' && p === '/api/admin/campaigns') {
       const items = (await q('SELECT * FROM campaigns ORDER BY id DESC LIMIT 100').all()).map(out);
-      return send(res, 200, { items, emailMode: emailer && emailer.name === 'resend' ? 'real' : 'teste', tags: [...new Set((await customers.all()).flatMap((c) => c.tags))].sort() });
+      return send(res, 200, { items, emailMode: await modeNow(), tags: [...new Set((await customers.all()).flatMap((c) => c.tags))].sort() });
     }
     if (M === 'GET' && p === '/api/admin/campaigns/audience') {
       return send(res, 200, countOf(await audience(audienceOf({ segment: url.searchParams.get('segment'), tag: url.searchParams.get('tag') }))));
@@ -95,7 +96,7 @@ function create({ db, customers, outbox, emailer, publicUrl = () => '' }) {
       const c = out(await get(id));
       await outbox.enqueue({ channel: 'email', orderCode: null, customerId: null, statusKey: 'campanha', to, body: fillName(c.body, 'Maria'), templateParams: { subject: '[Teste] ' + fillName(c.subject, 'Maria'), html: htmlFor(c, { name: 'Maria Souza' }, outbox.unsubscribeUrl(to)) }, dedupeKey: 'camptest:' + id + '|' + to + '|' + Date.now() });
       outbox.tick().catch(() => {});
-      return send(res, 200, { ok: true, mode: emailer && emailer.name === 'resend' ? 'real' : 'teste' });
+      return send(res, 200, { ok: true, mode: await modeNow() });
     }
     if (act === 'send' && M === 'POST') {
       const c = out(await get(id)); const aud = await audience(c.audience);
@@ -110,7 +111,7 @@ function create({ db, customers, outbox, emailer, publicUrl = () => '' }) {
       const prev = c.counts || {}; const counts = { audience: aud.length, queued: (prev.queued || 0) + queued, skipped, whatsapp: aud.filter((x) => x.canWhats).length, newNow: queued };
       await q("UPDATE campaigns SET status='enviada', counts=?, sent_at=COALESCE(sent_at, ?), updated_at=? WHERE id=?").run(JSON.stringify(counts), now(), now(), id);
       outbox.tick().catch(() => {});
-      return send(res, 200, { ...counts, mode: emailer && emailer.name === 'resend' ? 'real' : 'teste' });
+      return send(res, 200, { ...counts, mode: await modeNow() });
     }
     throw httpError(405, 'Método não permitido.');
   }

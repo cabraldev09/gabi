@@ -99,6 +99,72 @@ function WhatsappConnection() {
   );
 }
 
+// E-mail (Resend): a dona cola a chave aqui (fica cifrada no servidor), verifica o domínio e manda um teste
+const emApi = async (method, url, body) => {
+  const r = await fetch(url, { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-FDT': '1' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  let j = null; try { j = await r.json(); } catch (e) { /* vazio */ }
+  if (!r.ok) throw new Error((j && j.error) || 'Erro ' + r.status);
+  return j;
+};
+function EmailConnection() {
+  const [st, setSt] = React.useState(null); const [key, setKey] = React.useState(''); const [to, setTo] = React.useState('');
+  const [busy, setBusy] = React.useState(''); const [msg, setMsg] = React.useState(null);
+  const load = () => emApi('GET', '/api/admin/email').then(setSt).catch((e) => setMsg(['bad', e.message]));
+  React.useEffect(() => {
+    load();
+    // limpa a chave que o cartão antigo guardava só neste navegador, em texto puro
+    try { const i = JSON.parse(localStorage.getItem('fdt-integrations') || '{}'); if (i.email && i.email.apiKey) { delete i.email.apiKey; localStorage.setItem('fdt-integrations', JSON.stringify(i)); } } catch (e) { /* ok */ }
+  }, []);
+  const run = async (what, fn, ok) => { setBusy(what); setMsg(null); try { const r = await fn(); if (ok) setMsg(['good', typeof ok === 'function' ? ok(r) : ok]); } catch (e) { setMsg(['bad', e.message]); } finally { setBusy(''); } };
+  const real = st && st.mode === 'real'; const d = st && st.domain;
+  const verified = d && d.status === 'verified';
+  const badge = !st ? ['Carregando…', 'var(--creme-200)', 'var(--text-muted)'] : real && verified ? ['Envio real ligado', 'var(--good-bg)', 'var(--good)'] : real ? ['Chave salva · domínio pendente', 'var(--area-sales-bg)', 'var(--area-sales-fg)'] : ['Modo de teste', 'var(--creme-200)', 'var(--text-muted)'];
+  const recLabel = { verified: 'ok', pending: 'aguardando', not_started: 'aguardando', failed: 'falhou', temporary_failure: 'tentando de novo' };
+  return (
+    <div style={{ ...ad.card, padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+        <BrandTile brand="email" />
+        <span style={{ flex: '1 1 200px', minWidth: 0 }}><b style={{ display: 'block', fontSize: 16, color: 'var(--text-strong)' }}>E-mail (Resend)</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Avisos do pedido, nota fiscal e campanhas · remetente {st ? st.from : '…'}</span></span>
+        <span style={{ fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: badge[1], color: badge[2], whiteSpace: 'nowrap' }}>{badge[0]}</span>
+      </div>
+      {st && !real ? (
+        <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.65, fontSize: 14 }}>
+          <li>Entre em <a href="https://resend.com/api-keys" target="_blank" rel="noopener" style={{ color: 'var(--magenta-700)', fontWeight: 700 }}>resend.com → API Keys</a> e toque em <b>Create API Key</b> (permissão <b>Full access</b>, para o painel também conseguir verificar o domínio).</li>
+          <li>Copie a chave (começa com <code>re_</code>) e cole aqui embaixo. Ela fica guardada cifrada no servidor e não aparece de novo.</li>
+          <li>Toque em <b>Verificar domínio</b> e depois mande um e-mail de teste.</li>
+        </ol>
+      ) : null}
+      {st && st.source === 'vercel' ? <span style={{ fontSize: 14 }}>A chave está definida na Vercel (<code>RESEND_API_KEY</code>) e tem prioridade.</span> : st ? (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          <div style={{ flex: '1 1 260px' }}><AdField label={real ? 'Trocar a chave (salva: ' + st.keyHint + ')' : 'Chave do Resend'}><input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value.trim())} placeholder="re_..." style={ad.input} /></AdField></div>
+          <StButton size="sm" disabled={!key || !!busy || !st.canStore} onClick={() => run('save', async () => { const r = await emApi('PUT', '/api/admin/email', { apiKey: key }); setSt(r); setKey(''); return r; }, (r) => r.restricted ? 'Chave salva. Ela é só de envio: o painel não consegue ver o domínio, mas os e-mails já saem.' : 'Chave salva e conferida no Resend.')}>{busy === 'save' ? 'Conferindo…' : 'Salvar chave'}</StButton>
+          {st.source === 'painel' ? <StButton size="sm" variant="ghost" disabled={!!busy} onClick={() => window.confirmSave({ title: 'Remover a chave do Resend?', text: 'Os e-mails voltam para o modo de teste até você colar outra.', confirm: 'Remover', saved: 'Chave removida' }, () => emApi('DELETE', '/api/admin/email').then(setSt))}>Remover</StButton> : null}
+        </div>
+      ) : null}
+      {st && !st.canStore && st.source !== 'vercel' ? <span role="alert" style={{ fontSize: 13.5, color: 'var(--bad)', fontWeight: 700 }}>Falta a chave do servidor (NFSE_KEY) para guardar a chave cifrada.</span> : null}
+      {real && d ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, borderRadius: 14, background: 'var(--adm-soft)', border: '1px solid var(--border-soft)' }}>
+          {d.error ? <span style={{ fontSize: 13.5 }}>{/restricted/i.test(d.error) ? 'A chave salva é só de envio, então o painel não enxerga o domínio. Os e-mails saem normalmente se o domínio estiver verificado no site do Resend.' : d.error}</span>
+            : d.missing ? <span style={{ fontSize: 13.5 }}>O domínio <b>{d.name}</b> não está cadastrado nesta conta do Resend.</span> : <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <b style={{ fontSize: 14, color: 'var(--text-strong)' }}>Domínio {d.name}: <span style={{ color: verified ? 'var(--good)' : 'var(--area-sales-fg)' }}>{verified ? 'verificado' : recLabel[d.status] || d.status}</span></b>
+                {!verified ? <StButton size="sm" disabled={!!busy} onClick={() => run('verify', async () => { const r = await emApi('POST', '/api/admin/email/verify'); setSt({ ...st, domain: r.domain }); return r; }, 'Pedido de verificação enviado. Pode levar alguns minutos.')}>{busy === 'verify' ? 'Verificando…' : 'Verificar domínio agora'}</StButton> : null}
+              </div>
+              {(d.records || []).map((r, i) => <span key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 13 }}><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.type} · {r.name}</span><b style={{ color: r.status === 'verified' ? 'var(--good)' : 'var(--area-sales-fg)', whiteSpace: 'nowrap' }}>{recLabel[r.status] || r.status}</b></span>)}
+            </>}
+        </div>
+      ) : null}
+      {st ? (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap', paddingTop: 10, borderTop: '1px solid var(--border-soft)' }}>
+          <div style={{ flex: '1 1 240px' }}><AdField label="Mandar um e-mail de teste para"><input type="email" value={to} onChange={(e) => setTo(e.target.value.slice(0, 120))} placeholder="seu@email.com" style={ad.input} /></AdField></div>
+          <StButton size="sm" variant="secondary" disabled={!/.+@.+\..+/.test(to) || !!busy} onClick={() => run('test', () => emApi('POST', '/api/admin/email/test', { to }), (r) => r.mode === 'real' ? 'Enviado! Confira a caixa de entrada (e o spam) de ' + to + '.' : 'Registrado em modo de teste: cole a chave para sair de verdade.')}>{busy === 'test' ? 'Enviando…' : 'Enviar teste'}</StButton>
+        </div>
+      ) : null}
+      {msg ? <span role={msg[0] === 'bad' ? 'alert' : 'status'} style={{ fontSize: 13.5, fontWeight: 700, color: msg[0] === 'bad' ? 'var(--bad)' : 'var(--good)' }}>{msg[1]}</span> : null}
+    </div>
+  );
+}
+
 const ST_CSS = `
 .st-wrap>*{min-width:0}.st-wrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;align-items:start;max-width:1080px}
 .st-nav{position:sticky;top:24px;display:flex;flex-direction:column;gap:4px;padding:8px;background:var(--surface-card);border:1px solid var(--border-soft);border-radius:18px;box-shadow:0 1px 2px rgba(40,28,18,.04),0 6px 20px rgba(40,28,18,.04)}
@@ -244,7 +310,7 @@ function AdminSettings({ store }) {
             <IntegCard id="efi" name="Efí Bank" mark="efi" desc="Pix e cartão de crédito no checkout" value={integ.efi} onSave={(v) => saveInteg('efi', v)} docs="docs/pagamentos-efi.md" fields={[{ k: 'clientId', label: 'Client ID', req: true }, { k: 'secret', label: 'Client Secret', secret: true, req: true }, { k: 'pixKey', label: 'Chave Pix', req: true, ph: 'e-mail, CNPJ ou chave aleatória' }, { k: 'cert', label: 'Enviar certificado .p12', type: 'file', accept: '.p12,.pem', req: true }]} />
             <IfoodConnection />
             <WhatsappConnection />
-            <IntegCard id="email" name="E-mail" mark="email" desc="Confirmação e acompanhamento por e-mail" value={integ.email} onSave={(v) => saveInteg('email', v)} fields={[{ k: 'from', label: 'Remetente', req: true }, { k: 'apiKey', label: 'Chave do serviço (Resend)', secret: true, req: true }]} />
+            <EmailConnection />
           </> : null}
           {cur === 'saude' ? <>
             <div className="st-head"><h2>Saúde do site</h2><p>O que está ligado de verdade e o que deu erro recentemente.</p></div>

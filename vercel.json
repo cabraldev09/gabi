@@ -128,6 +128,17 @@
       ],
       "destination": "https://flordetangerina.app.br/$1",
       "permanent": true
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "flor-de-tangerina.vercel.app"
+        }
+      ],
+      "destination": "https://flordetangerina.app.br/$1",
+      "permanent": true
     }
   ]
 }

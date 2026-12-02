@@ -63,4 +63,4 @@ function create({ db, env = process.env }) {
   return { save, meta, load, remove, hasKey: () => !!(env.NFSE_KEY && String(env.NFSE_KEY).length >= 32) };
 }
 
-module.exports = { create, parsePfx };
+module.exports = { create, parsePfx, seal, open, keyOf };

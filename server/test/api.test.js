@@ -652,7 +652,7 @@ test('perfil cozinha: troca a senha, vê produção e é barrada no resto', asyn
   assert.equal((await K('POST', '/api/auth/password', { current: 'Massa-Fresca-2026', next: 'Forno-Quente-2026' })).status, 200);
   const st = await K('GET', '/api/admin/state'); assert.equal(st.status, 200);
   assert.ok(Array.isArray(st.json.state.orders)); assert.equal(st.json.state.coupons, undefined); assert.equal(st.json.state.integrations, undefined);
-  for (const [m, u] of [['GET', '/api/admin/leads'], ['GET', '/api/admin/users'], ['GET', '/api/admin/rewards'], ['GET', '/api/admin/report'], ['GET', '/api/admin/customers'], ['GET', '/api/admin/campaigns'], ['PUT', '/api/admin/state/coupons'], ['GET', '/api/admin/agent'], ['POST', '/api/admin/uploads']]) assert.equal((await K(m, u, m === 'GET' ? undefined : { value: [] })).status, 403, m + ' ' + u);
+  for (const [m, u] of [['GET', '/api/admin/leads'], ['GET', '/api/admin/users'], ['GET', '/api/admin/rewards'], ['GET', '/api/admin/report'], ['GET', '/api/admin/customers'], ['GET', '/api/admin/campaigns'], ['GET', '/api/admin/email'], ['PUT', '/api/admin/state/coupons'], ['GET', '/api/admin/agent'], ['POST', '/api/admin/uploads']]) assert.equal((await K(m, u, m === 'GET' ? undefined : { value: [] })).status, 403, m + ' ' + u);
   assert.equal((await K('GET', '/api/admin/pulse')).status, 200);
   const ord = (await K('GET', '/api/admin/state')).json.state.orders.find((o) => o.status === 'confirmado' && o.mode !== 'Digital');
   if (ord) {

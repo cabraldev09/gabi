@@ -32,3 +32,11 @@ cp .env.example .env   # preencha
 set -a; . ./.env; set +a
 npm start        # produção/real: pagamento nunca aprova sozinho
 ```
+
+
+## E-mail (Resend) — ligado pelo painel
+
+1. Domínio `flordetangerina.app.br` verificado no Resend (registros `resend._domainkey`, `send`, `rsend` e `_dmarc` no registro.br).
+2. Remetente: `EMAIL_FROM = Flor de Tangerina <pedidos@flordetangerina.app.br>` (já definido na Vercel; é também o padrão do código).
+3. Chave: em **Configurações → Integrações → E-mail (Resend)** cole a chave `re_…` (API Keys → Create API Key, permissão *Full access*). Ela fica cifrada no banco com a `NFSE_KEY` e não volta para o navegador. Se `RESEND_API_KEY` estiver na Vercel, ela tem prioridade.
+4. No mesmo cartão: **Verificar domínio agora** e **Enviar teste**.

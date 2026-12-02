@@ -39,7 +39,9 @@ async function initOnce() {
     else { secret = crypto.randomBytes(32).toString('hex'); await db.prepare("INSERT INTO app_state(key, value, updated_at) VALUES ('_secret', ?, ?)").run(JSON.stringify(secret), new Date().toISOString()); }
 
     const whatsapp = require('./whatsapp').fromEnv();
-    const emailer = require('./email').fromEnv();
+    // e-mail: chave do Resend na Vercel (RESEND_API_KEY) ou colada no painel (guardada cifrada); sem chave, modo de teste
+    const mailcfg = require('./mailcfg').create({ db });
+    const emailer = require('./email').dynamic({ apiKey: mailcfg.apiKey, from: mailcfg.from, url: () => process.env.RESEND_URL });
     const outbox = require('./outbox').create(db, { whatsapp, email: emailer }, { secret, publicUrl: PUBLIC_URL });
     const orders = require('./orders').create(db, outbox);
     const quote = require('./quote').create(secret);
@@ -369,7 +371,7 @@ async function initOnce() {
           const fresh = (await db.prepare("SELECT COUNT(*) n FROM leads WHERE status='novo'").get()).n;
           return send(res, 200, { lastOrder: last ? last.code : null, leadsNew: Number(fresh) });
         }
-        if (M === 'GET' && p === '/api/admin/health') return send(res, 200, { ok: true, user: u.username, ifood: ifood.mode, whatsapp: whatsapp.name, email: emailer.name, ai: agent.mode, paymentsSimulated: simulatedPayments, db: 'postgres (supabase)', devPassword: false, backups: [] });
+        if (M === 'GET' && p === '/api/admin/health') return send(res, 200, { ok: true, user: u.username, ifood: ifood.mode, whatsapp: whatsapp.name, email: await emailer.refresh(), ai: agent.mode, paymentsSimulated: simulatedPayments, db: 'postgres (supabase)', devPassword: false, backups: [] });
         m = p.match(/^\/api\/admin\/reviews\/(FT-\d+)$/);
         if (m && M === 'GET') return send(res, 200, { review: await orders.reviewOf(m[1]) });
         if (m && M === 'PUT') { await orders.setApproved(m[1], parseJson(await readBody(req, 2e3)).approved === true); return send(res, 200, { ok: true }); }
@@ -379,6 +381,23 @@ async function initOnce() {
         if (p === '/api/admin/carts' || p.startsWith('/api/admin/carts/')) return carts.adminRoute(req, res, url, { readBody, parseJson, send });
         if (p.startsWith('/api/admin/leads')) return leads.adminRoute(req, res, url, { readBody, parseJson, send });
         if (p === '/api/admin/report') return report.adminRoute(req, res, url, { send });
+        // e-mail (Resend): chave cifrada, domínio, verificação e teste
+        if (p === '/api/admin/email' || p.startsWith('/api/admin/email/')) {
+          if (M === 'GET' && p === '/api/admin/email') return send(res, 200, await mailcfg.status());
+          if (M === 'PUT' && p === '/api/admin/email') { const r = await mailcfg.save((parseJson(await readBody(req, 2e3)) || {}).apiKey); await emailer.refresh(); return send(res, 200, { ...(await mailcfg.status()), restricted: r.restricted }); }
+          if (M === 'DELETE' && p === '/api/admin/email') { await mailcfg.remove(); await emailer.refresh(); return send(res, 200, await mailcfg.status()); }
+          if (M === 'POST' && p === '/api/admin/email/verify') return send(res, 200, { domain: await mailcfg.verify() });
+          if (M === 'POST' && p === '/api/admin/email/test') {
+            const to = String((parseJson(await readBody(req, 2e3)) || {}).to || '').trim().toLowerCase();
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) throw httpError(400, 'Informe um e-mail válido.');
+            const { brandEmail } = require('./messages');
+            try {
+              const r = await emailer.send({ to, subject: 'Teste da Flor de Tangerina', text: 'Se você recebeu este e-mail, o envio está funcionando.', html: brandEmail({ text: 'Oi! Este é um e-mail de teste do painel da Flor de Tangerina.\n\nSe você recebeu, os avisos de pedido, as notas fiscais e as campanhas vão chegar às clientes.', cta: { href: PUBLIC_URL + '/', label: 'Abrir o site' }, reason: 'E-mail de teste enviado pelo painel.' }) });
+              return send(res, 200, { ok: true, mode: emailer.name === 'resend' ? 'real' : 'teste', id: r.id });
+            } catch (e) { throw httpError(502, 'O Resend recusou o envio: ' + String(e.message).slice(0, 160)); }
+          }
+          throw httpError(404, 'Rota não encontrada.');
+        }
         if (p === '/api/admin/campaigns' || p.startsWith('/api/admin/campaigns/')) return campaigns.adminRoute(req, res, url, { send, readBody, parseJson });
         if (p === '/api/admin/customers' || p.startsWith('/api/admin/customers/')) return customers.adminRoute(req, res, url, { send, readBody, parseJson });
         if (p.startsWith('/api/admin/rewards')) return rewards.adminRoute(req, res, url, { send, readBody, parseJson });

@@ -16,4 +16,14 @@ function resend({ apiKey, from, url = 'https://api.resend.com/emails' }) {
   };
 }
 const fromEnv = (env = process.env) => (env.RESEND_API_KEY && env.EMAIL_FROM ? resend({ apiKey: env.RESEND_API_KEY, from: env.EMAIL_FROM, url: env.RESEND_URL }) : mock());
-module.exports = { fromEnv, mock, resend };
+// provedor que decide a cada envio: chave da Vercel, senão a colada no painel, senão modo de teste
+function dynamic({ apiKey, from, url }) {
+  const fake = mock(); let last = 'mock';
+  const pick = async () => { const k = await apiKey().catch(() => null); last = k ? 'resend' : 'mock'; return k ? resend({ apiKey: k, from: from(), url: (typeof url === 'function' ? url() : url) || undefined }) : fake; };
+  return {
+    get name() { return last; }, sent: fake.sent,
+    async refresh() { await pick(); return last; },
+    async send(m) { return (await pick()).send(m); },
+  };
+}
+module.exports = { fromEnv, mock, resend, dynamic };
