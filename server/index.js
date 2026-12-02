@@ -52,6 +52,7 @@ async function initOnce() {
     const errors = require('./errors').create({ db });
     const report = require('./report').create({ db });
     const customers = require('./customers').create({ db });
+    const campaigns = require('./campaigns').create({ db, customers, outbox, emailer, publicUrl: () => PUBLIC_URL });
     const nfseCerts = require('./nfse-cert').create({ db });
     const nfse = require('./nfse').create({ db, orders, certs: nfseCerts, emailer });
     const checkout = require('./checkout').create({ db, orders, quote, simulated: simulatedPayments, rewards, ready });
@@ -130,7 +131,7 @@ async function initOnce() {
       });
       const promos = (await orders.getState('promos', [])).filter((x) => x.active);
       const agenda = await orders.getAgenda(); const taken = await orders.takenByDate(today);
-      return { now: Date.now(), today, products, categories: await orders.getState('categories', null), subcats: await orders.getState('subcats', null), promos, shop: await orders.getState('shop', {}), agenda: { ...agenda, taken }, giftbox: catalog.shared.FDT_GIFTBOX, paymentsSimulated: simulatedPayments, chat: await agent.webChatOn(), rewards: await rewards.config(), ready: await ready.publicList(products), ratings: await orders.productRatings() };
+      return { now: Date.now(), today, products, categories: await orders.getState('categories', null), subcats: await orders.getState('subcats', null), promos, shop: await orders.getState('shop', {}), agenda: { ...agenda, taken }, giftbox: catalog.shared.FDT_GIFTBOX, paymentsSimulated: simulatedPayments, chat: await agent.webChatOn(), corporate: require('./corporate').normalize(await orders.getState('corporate', null)), rewards: await rewards.config(), ready: await ready.publicList(products), ratings: await orders.productRatings() };
     }
     async function adminState() {
       const state = {};
@@ -319,7 +320,7 @@ async function initOnce() {
         if (u.role === 'cozinha' && !kitchenOk(M, p)) throw httpError(403, 'O acesso da cozinha não inclui esta área.', { code: 'ROLE' });
         if (M === 'GET' && p === '/api/admin/state') {
           const st = await adminState();
-          if (u.role === 'cozinha') for (const k of ['coupons', 'promos', 'integrations', 'agent', 'rewards']) delete st.state[k];   // nada de chave, cupom ou configuração para a cozinha
+          if (u.role === 'cozinha') for (const k of ['coupons', 'promos', 'integrations', 'agent', 'rewards', 'corporate']) delete st.state[k];   // nada de chave, cupom ou configuração para a cozinha
           return send(res, 200, st);
         }
         // verificação em duas etapas da própria pessoa
@@ -378,6 +379,7 @@ async function initOnce() {
         if (p === '/api/admin/carts' || p.startsWith('/api/admin/carts/')) return carts.adminRoute(req, res, url, { readBody, parseJson, send });
         if (p.startsWith('/api/admin/leads')) return leads.adminRoute(req, res, url, { readBody, parseJson, send });
         if (p === '/api/admin/report') return report.adminRoute(req, res, url, { send });
+        if (p === '/api/admin/campaigns' || p.startsWith('/api/admin/campaigns/')) return campaigns.adminRoute(req, res, url, { send, readBody, parseJson });
         if (p === '/api/admin/customers' || p.startsWith('/api/admin/customers/')) return customers.adminRoute(req, res, url, { send, readBody, parseJson });
         if (p.startsWith('/api/admin/rewards')) return rewards.adminRoute(req, res, url, { send, readBody, parseJson });
         if (p === '/api/admin/nfse' || p.startsWith('/api/admin/nfse/')) return nfse.adminRoute(req, res, url, { readBody, parseJson, send });
@@ -430,7 +432,7 @@ async function initOnce() {
         res.writeHead(200, { 'Content-Type': row.mime, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' }); return res.end(row.data);
       }
       if ((mm = /^pedido\/(FT-\d+)$/.exec(rel))) { res.writeHead(302, { Location: `/ui_kits/site/index.html#/pedido/${mm[1]}?t=${enc(url.searchParams.get('t') || '')}${url.searchParams.get('avaliar') ? '&avaliar=1' : ''}` }); return res.end(); }
-      if (rel === '' || /^(p|c)\/[^/]+$/.test(rel) || rel === 'sitemap.xml' || rel === 'robots.txt') { const done = await seo.handle(req, res, url, { send }); if (done !== null) return; }   // Google e prévia de link
+      if (rel === '' || /^(p|c)\/[^/]+$/.test(rel) || rel === 'empresas' || rel === 'sitemap.xml' || rel === 'robots.txt') { const done = await seo.handle(req, res, url, { send }); if (done !== null) return; }   // Google e prévia de link
       let file = path.normalize(path.join(ROOT, rel));
       if (!file.startsWith(ROOT + path.sep) || rel.split('/').some((s) => s.startsWith('.')) || !okPath(rel.replace(/\/$/, ''))) { res.writeHead(403); return res.end('proibido'); }
       if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');

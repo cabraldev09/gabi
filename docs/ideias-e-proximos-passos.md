@@ -34,6 +34,13 @@ Esforço: P (horas), M (1–3 dias), G (1 semana ou mais).
 - **Agenda da semana para imprimir**, em Produção (o que fazer em cada dia e os pedidos).
 - **Fotos leves**: cada foto ganha uma versão pequena para cards e sacola; botão "Otimizar fotos para celular" para as antigas.
 - **Sacola abandonada**: quem autoriza no checkout e não conclui aparece em Orçamentos e avisos → Sacolas, com "Chamar no WhatsApp"; apagada em 30 dias.
+- **Site 3× mais rápido** (telas pré-compiladas) e **Google**: página própria por produto e categoria (/p/…, /c/…), sitemap, dados estruturados e botão Compartilhar.
+- **Cupom de aniversário** (valor no painel, uma vez por ano) e **cupom para uma cliente** (CLIENTE-…, só no WhatsApp dela).
+- **Relatório do mês** no painel, com comparação, campeões, clientes novas × que voltaram e o que mais perguntam no chat.
+- **Painel com visual novo**: ícones únicos, cor por área, mais contraste e dashboards com tendência e comparação.
+- **Clientes (CRM)**: quem compra, quanto gastou, sumidas há 60+ dias, fiéis, aniversário, etiquetas e observações.
+- **Campanhas** só para quem aceitou novidades (consentimento separado): e-mail com descadastro e lista pronta para a transmissão do WhatsApp Business.
+- **Kits para empresas** (/empresas): preço por faixa de quantidade, estimado na hora e pedido de orçamento que cai em Orçamentos → Empresas.
 
 ## 1. O que falta para vender de verdade (Agora)
 

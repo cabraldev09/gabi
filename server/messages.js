@@ -74,4 +74,16 @@ function renderEmail(order, status, tpl, { unsubscribe } = {}) {
   return { subject, text, html };
 }
 
-module.exports = { FALLBACK, META, render, renderEmail, vars, fill, noEmoji };
+// E-mail genérico com a marca (campanhas e cupons): texto em parágrafos, botão opcional e rodapé com o motivo
+// e o link de descadastro. O texto é sempre escapado (nada de HTML vindo do painel).
+function brandEmail({ text, cta, reason, unsubscribe, highlight }) {
+  const paras = String(text || '').trim().split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+  const box = highlight ? `<p style="margin:4px 0 18px;font-size:22px;font-weight:bold;letter-spacing:.06em;background:#FCEEF3;color:#8A1040;border-radius:12px;padding:14px 18px;text-align:center">${esc(highlight)}</p>` : '';
+  const btn = cta && cta.href ? `<p style="margin:20px 0 0"><a href="${esc(cta.href)}" style="background:#C2185B;color:#fff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:bold;display:inline-block">${esc(cta.label || 'Ver no site')}</a></p>` : '';
+  return `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#FBF1E2;font-family:Arial,Helvetica,sans-serif;color:#7A4A2A"><div style="max-width:520px;margin:0 auto;padding:24px 16px">
+<div style="background:#C2185B;color:#FFFAF2;text-align:center;padding:18px;border-radius:14px 14px 0 0;font-size:22px;font-style:italic">Flor de Tangerina</div>
+<div style="background:#FFFAF2;padding:24px;border:1px solid #EAD3B2;border-top:0;border-radius:0 0 14px 14px;font-size:16px;line-height:1.55">${paras}${box}${btn}</div>
+<p style="font-size:12px;color:#9A7A5E;text-align:center;margin:16px 0 0">Feito à mão em Porto Velho · ${esc(reason || 'Você recebe este e-mail porque é cliente da Flor de Tangerina.')}${unsubscribe ? ` <a href="${esc(unsubscribe)}" style="color:#9A7A5E">Parar de receber</a>` : ''}</p></div></body></html>`;
+}
+
+module.exports = { FALLBACK, META, render, renderEmail, brandEmail, esc, vars, fill, noEmoji };

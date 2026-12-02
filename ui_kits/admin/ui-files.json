@@ -23,6 +23,7 @@
   "AdminNfse.jsx",
   "AdminReport.jsx",
   "AdminCustomers.jsx",
+  "AdminCampaigns.jsx",
   "AdminSecurity.jsx",
   "AdminApp.jsx"
  ]

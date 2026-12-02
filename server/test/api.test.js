@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const http = require('node:http');
 
 process.env.DATABASE_URL = 'sqlite::memory:';
-process.env.ORDER_RATE_LIMIT = '1000';
+process.env.ORDER_RATE_LIMIT = '1000'; process.env.LEAD_RATE_LIMIT = '1000';
 process.env.PAYMENTS_MODE = 'simulated'; process.env.LOGIN_DELAY_MS = '0';   // testes: pagamento simulado e sem espera entre erros de login   // o limite padrão (10/hora) é testado à parte
 delete process.env.NODE_ENV; delete process.env.ADMIN_USER; delete process.env.ADMIN_PASSWORD; delete process.env.ANTHROPIC_API_KEY;
 const { init } = require('../index.js');
@@ -557,6 +557,67 @@ test('clientes (CRM): lista com gasto, filtros, busca, detalhe, etiquetas e obse
   assert.equal((await call('GET', '/api/admin/customers/5569900000000')).status, 404);
 });
 
+test('campanhas: só quem aceitou, uma vez por cliente, com descadastro; lista do WhatsApp respeita o PARAR', async () => {
+  assert.equal((await call('GET', '/api/admin/campaigns', undefined, { auth: false })).status, 401);
+  const mk = (n, w, e, cpf) => customer({ name: n, whatsapp: w, email: e, cpf, marketing: true });
+  for (const [c, d] of [[mk('Lia Um', '(69) 98401-0001', 'lia@exemplo.com', '871.203.553-09'), 76], [mk('Rosa Dois', '(69) 98401-0002', 'rosa@exemplo.com', '462.307.189-87'), 77], [customer({ name: 'Nina Nao', whatsapp: '(69) 98401-0003', email: 'nina@exemplo.com', cpf: '613.920.481-09' }), 78]]) {
+    assert.equal((await placeAs({ customer: c, items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(d), pay: 'Pix' })).status, 201);
+  }
+  await app.orders.optOut('5569984010002');   // Rosa respondeu PARAR: sai de tudo
+  assert.equal((await call('POST', '/api/admin/campaigns', { title: 'x', subject: '', body: 'curto' })).status, 400);
+  const c = await call('POST', '/api/admin/campaigns', { title: 'Natal', subject: 'Oi {nome}, chegou o cardápio de Natal', body: 'Oi, {nome}! O cardápio de Natal chegou.\n\nEncomendas até 20/12.', audience: { segment: 'todas' } });
+  assert.equal(c.status, 201); const id = c.json.id;
+  const aud = (await call('GET', '/api/admin/campaigns/audience?segment=todas')).json;
+  const people = (await call('GET', `/api/admin/campaigns/${id}/whatsapp`)).json;
+  assert.ok(people.people.some((x) => x.phone === '5569984010001'), 'Lia aceitou');
+  assert.ok(!people.people.some((x) => x.phone === '5569984010003'), 'Nina não marcou a caixinha');
+  assert.ok(!people.people.some((x) => x.phone === '5569984010002'), 'Rosa pediu PARAR');
+  assert.match(people.csv, /^nome,telefone\n/); assert.ok(aud.email >= 1);
+  const prev = (await call('GET', `/api/admin/campaigns/${id}/preview`)).json;
+  assert.match(prev.html, /Parar de receber/); assert.match(prev.subject, /Oi Maria/);
+  const s1 = await call('POST', `/api/admin/campaigns/${id}/send`, {});
+  assert.equal(s1.status, 200); assert.ok(s1.json.queued >= 1); assert.equal(s1.json.mode, 'teste');
+  const lia = await app.db.prepare("SELECT body, template_params FROM message_outbox WHERE dedupe_key = ?").get('camp:' + id + '|' + (await app.db.prepare('SELECT id FROM customers WHERE phone = ?').get('5569984010001')).id + '|email');
+  assert.ok(lia, 'e-mail da Lia na fila'); assert.match(lia.body, /Oi, Lia!/); assert.match(JSON.parse(lia.template_params).html, /api\/unsubscribe/);
+  const nina = await app.db.prepare("SELECT COUNT(*) AS n FROM message_outbox WHERE dedupe_key LIKE ? AND to_address = 'nina@exemplo.com'").get('camp:' + id + '|%');
+  assert.equal(Number(nina.n), 0);
+  const s2 = await call('POST', `/api/admin/campaigns/${id}/send`, {});
+  assert.equal(s2.json.newNow, 0, 'enviar de novo não repete');
+  assert.equal((await call('PUT', `/api/admin/campaigns/${id}`, { title: 'Natal 2', subject: 'Assunto novo', body: 'Mensagem nova aqui.' })).status, 409, 'enviada não edita');
+  assert.equal((await call('POST', `/api/admin/campaigns/${id}/test`, { to: 'nao-e-email' })).status, 400);
+  assert.equal((await call('POST', `/api/admin/campaigns/${id}/test`, { to: 'dona@exemplo.com' })).status, 200);
+});
+
+test('kits para empresas: estimado pela faixa calculado no servidor, validações e página /empresas', async () => {
+  const ps = (await call('GET', '/api/public/state', undefined, { auth: false })).json;
+  assert.ok(ps.corporate && ps.corporate.kits.length >= 1, 'kits padrão aparecem');
+  const kit = ps.corporate.kits[0];
+  const base = { kind: 'empresa', kitId: kit.id, company: 'Padaria Exemplo LTDA', name: 'Carla RH', phone: '(69) 98501-0001', email: 'rh@exemplo.com', date: catalog.addDays(catalog.todayISO(), kit.leadDays + 2), consent: true };
+  const lead = (b) => call('POST', '/api/public/leads', b, { auth: false });
+  assert.equal((await lead({ ...base, qty: kit.minQty - 1 })).status, 400, 'abaixo do mínimo');
+  assert.equal((await lead({ ...base, qty: 40, consent: false })).status, 400);
+  assert.equal((await lead({ ...base, qty: 40, date: catalog.addDays(catalog.todayISO(), 1) })).status, 400, 'data perto demais');
+  assert.equal((await lead({ ...base, qty: 40, kitId: 'nao-existe' })).status, 400);
+  assert.equal((await lead({ ...base, qty: 40, cnpj: '123' })).status, 400);
+  // a dona muda a tabela: 10+ = 30, 30+ = 25,50
+  assert.equal((await call('PUT', '/api/admin/state/corporate', { value: { enabled: true, intro: 'Kits', kits: [{ id: 'kit-teste', name: 'Kit Teste', includes: 'doces', options: ['Cartão com a logo'], minQty: 10, leadDays: 5, tiers: [{ min: 30, price: 25.5 }, { min: 10, price: 30 }] }] } })).status, 200);
+  const ok = await lead({ ...base, kitId: 'kit-teste', qty: 40, estimate: 1, unit: 1, custom: ['Cartão com a logo', 'Inventado'], cnpj: '12.345.678/0001-90', date: catalog.addDays(catalog.todayISO(), 6) });
+  assert.equal(ok.status, 201);
+  const row = (await call('GET', '/api/admin/leads')).json.items.find((x) => x.id === ok.json.id);
+  assert.equal(row.kind, 'empresa'); assert.equal(row.data.unit, 25.5); assert.equal(row.data.estimate, 1020, '40 × 25,50, ignorando o valor mandado');
+  assert.deepEqual(row.data.custom, ['Cartão com a logo']); assert.equal(row.data.cnpj, '12345678000190');
+  const small = await lead({ ...base, kitId: 'kit-teste', qty: 12, date: catalog.addDays(catalog.todayISO(), 6) });
+  assert.equal((await call('GET', '/api/admin/leads')).json.items.find((x) => x.id === small.json.id).data.unit, 30);
+  // Google
+  const page = await call('GET', '/empresas', undefined, { auth: false });
+  assert.equal(page.status, 200); assert.match(page.text, /Kits de doces para empresas/); assert.match(page.text, /#\/empresas/);
+  assert.match((await call('GET', '/sitemap.xml', undefined, { auth: false })).text, /\/empresas<\/loc>/);
+  // pausado: some
+  await call('PUT', '/api/admin/state/corporate', { value: { enabled: false, kits: [] } });
+  assert.equal((await lead({ ...base, kitId: 'kit-teste', qty: 40 })).status, 409);
+  assert.equal((await call('GET', '/empresas', undefined, { auth: false, raw: true })).status, 302);
+});
+
 test('indique uma amiga: 10% na primeira compra da amiga e R$ 15 para quem indicou', async () => {
   const ana = customer({ whatsapp: '(69) 98105-4444', cpf: '613.920.481-09', email: 'ana@exemplo.com' });
   const first = await placeAs({ customer: ana, items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(45), pay: 'Cartão de crédito', installments: 1, card: { brand: 'Visa', last4: '1111' } });
@@ -591,7 +652,7 @@ test('perfil cozinha: troca a senha, vê produção e é barrada no resto', asyn
   assert.equal((await K('POST', '/api/auth/password', { current: 'Massa-Fresca-2026', next: 'Forno-Quente-2026' })).status, 200);
   const st = await K('GET', '/api/admin/state'); assert.equal(st.status, 200);
   assert.ok(Array.isArray(st.json.state.orders)); assert.equal(st.json.state.coupons, undefined); assert.equal(st.json.state.integrations, undefined);
-  for (const [m, u] of [['GET', '/api/admin/leads'], ['GET', '/api/admin/users'], ['GET', '/api/admin/rewards'], ['GET', '/api/admin/report'], ['GET', '/api/admin/customers'], ['PUT', '/api/admin/state/coupons'], ['GET', '/api/admin/agent'], ['POST', '/api/admin/uploads']]) assert.equal((await K(m, u, m === 'GET' ? undefined : { value: [] })).status, 403, m + ' ' + u);
+  for (const [m, u] of [['GET', '/api/admin/leads'], ['GET', '/api/admin/users'], ['GET', '/api/admin/rewards'], ['GET', '/api/admin/report'], ['GET', '/api/admin/customers'], ['GET', '/api/admin/campaigns'], ['PUT', '/api/admin/state/coupons'], ['GET', '/api/admin/agent'], ['POST', '/api/admin/uploads']]) assert.equal((await K(m, u, m === 'GET' ? undefined : { value: [] })).status, 403, m + ' ' + u);
   assert.equal((await K('GET', '/api/admin/pulse')).status, 200);
   const ord = (await K('GET', '/api/admin/state')).json.state.orders.find((o) => o.status === 'confirmado' && o.mode !== 'Digital');
   if (ord) {

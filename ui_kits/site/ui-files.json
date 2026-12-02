@@ -19,6 +19,7 @@
   "TrackingScreen.jsx",
   "InfoScreen.jsx",
   "CustomScreen.jsx",
+  "CorporateScreen.jsx",
   "InfoPages.jsx",
   "RewardsUI.jsx",
   "ChatWidget.jsx",

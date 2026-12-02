@@ -87,9 +87,16 @@ function create({ orders, publicUrl, catalog }) {
       const photo = list.find((x) => x.image);
       return html(200, render({ title: cat + ' · Flor de Tangerina', description: cat + ' artesanais sob encomenda em Porto Velho: ' + list.slice(0, 4).map((x) => x.name).join(', ') + '.', image: photo ? abs(photo.image) : base.image, canonical: publicUrl() + '/c/' + slugCat(cat), hash: '#/catalog/' + encodeURIComponent(cat), ld: base.ld }));
     }
+    if (p === '/empresas') {
+      const cfg = require('./corporate').normalize(await orders.getState('corporate', null));
+      if (!cfg.enabled) { res.writeHead(302, { Location: '/' }); return res.end(); }
+      const from = Math.min(...cfg.kits.flatMap((k) => k.tiers.map((t) => t.price)));
+      return html(200, render({ ...base, title: 'Kits de doces para empresas · Flor de Tangerina', description: 'Kits corporativos de doces artesanais em Porto Velho: presentes para clientes e equipes, com cartão e fita da sua empresa.' + (isFinite(from) ? ' A partir de R$ ' + from.toFixed(2).replace('.', ',') + ' por kit.' : '') + ' Peça seu orçamento.', canonical: publicUrl() + '/empresas', hash: '#/empresas' }));
+    }
     if (p === '/sitemap.xml') {
       const day = catalog.todayISO();
-      const urls = ['/', ...D.cats.map((c) => '/c/' + slugCat(c)), ...D.products.map((x) => '/p/' + encodeURIComponent(x.id))];
+      const corp = require('./corporate').normalize(await orders.getState('corporate', null));
+      const urls = ['/', ...(corp.enabled && corp.kits.length ? ['/empresas'] : []), ...D.cats.map((c) => '/c/' + slugCat(c)), ...D.products.map((x) => '/p/' + encodeURIComponent(x.id))];
       res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=0, s-maxage=3600' });
       return res.end(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${esc(publicUrl() + u)}</loc><lastmod>${day}</lastmod></url>`).join('\n')}\n</urlset>\n`);
     }

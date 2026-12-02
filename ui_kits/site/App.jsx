@@ -9,7 +9,7 @@ function useReveal(dep) {
     return () => io.disconnect();
   }, [dep]);
 }
-const FDT_ROUTES = ['home', 'catalog', 'product', 'gift', 'cart', 'checkout', 'confirmed', 'tracking', 'info', 'custom', 'about', 'privacy', 'vale', 'checkout-vale', 'pronta', 'ocasiao'];
+const FDT_ROUTES = ['home', 'catalog', 'product', 'gift', 'cart', 'checkout', 'confirmed', 'tracking', 'info', 'custom', 'about', 'privacy', 'vale', 'checkout-vale', 'pronta', 'ocasiao', 'empresas'];
 function routeFromHash() {
   const m = /^#\/([a-z]+)(?:\/([^?#]*))?/.exec(location.hash);
   if (!m || !FDT_ROUTES.includes(m[1])) return { name: 'home' };
@@ -64,6 +64,7 @@ function App() {
   else if (route.name === 'tracking') screen = <TrackingScreen code={route.arg} go={go} reorder={reorder} />;
   else if (route.name === 'info') screen = <InfoScreen go={go} />;
   else if (route.name === 'custom') screen = <CustomScreen go={go} />;
+  else if (route.name === 'empresas') screen = <CorporateScreen go={go} />;
   else if (route.name === 'ocasiao') screen = <OccasionScreen occasion={route.arg} go={go} addToCart={addToCart} />;
   else if (route.name === 'pronta') screen = <ReadyScreen go={go} addToCart={addToCart} />;
   else if (route.name === 'vale') screen = <GiftCardScreen go={go} onBuy={(it) => { setVoucher([it]); go('checkout-vale'); }} />;
@@ -79,7 +80,7 @@ function App() {
       <div key={route.name + (route.arg || '')} className="fdt-page" style={{ flex: 1, paddingBottom: mobile ? 76 : 0 }}>{screen}</div>
       <div className="fdt-footer-edge" aria-hidden="true"></div>
       <AppFooter whatsapp={window.FDT_CONFIG.whatsapp} instagram={window.FDT_CONFIG.instagram} deliveryArea="Entrega em Porto Velho por motoboy do iFood" pickup={'Retirada grátis no ' + window.FDT_ATELIE.nome + ', ' + window.FDT_ATELIE.endereco}
-        links={[{ label: 'Meus pedidos', onClick: () => go('tracking') }, { label: 'Pronta entrega', onClick: () => go('pronta') }, { label: 'Encomenda especial', onClick: () => go('custom') }, ...(!window.FDT_REWARDS || window.FDT_REWARDS.giftcard ? [{ label: 'Vale-presente', onClick: () => go('vale') }] : []), { label: 'Monte sua caixa', onClick: () => go('gift') }, { label: 'Como pedir e entregas', onClick: () => go('info') }, { label: 'Sobre nós', onClick: () => go('about') }, { label: 'Privacidade e termos', onClick: () => go('privacy') }, { label: 'Área da confeitaria', onClick: () => { location.href = '../admin/index.html'; } }]} />
+        links={[{ label: 'Meus pedidos', onClick: () => go('tracking') }, { label: 'Pronta entrega', onClick: () => go('pronta') }, { label: 'Encomenda especial', onClick: () => go('custom') }, ...(window.FDT_CORPORATE && window.FDT_CORPORATE.enabled && (window.FDT_CORPORATE.kits || []).length ? [{ label: 'Para empresas', onClick: () => go('empresas') }] : []), ...(!window.FDT_REWARDS || window.FDT_REWARDS.giftcard ? [{ label: 'Vale-presente', onClick: () => go('vale') }] : []), { label: 'Monte sua caixa', onClick: () => go('gift') }, { label: 'Como pedir e entregas', onClick: () => go('info') }, { label: 'Sobre nós', onClick: () => go('about') }, { label: 'Privacidade e termos', onClick: () => go('privacy') }, { label: 'Área da confeitaria', onClick: () => { location.href = '../admin/index.html'; } }]} />
       {toast && route.name !== 'cart' ? (
         <div role="status" style={{ position: 'fixed', left: '50%', bottom: mobile ? 88 : 24, transform: 'translateX(-50%)', zIndex: 60, display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px 12px 18px', borderRadius: 999, background: 'var(--marrom-900)', color: '#fff', boxShadow: 'var(--shadow-lg)', animation: 'fdtToast .35s cubic-bezier(.22,.8,.32,1) both', fontFamily: 'var(--font-sans)', fontSize: 14, maxWidth: 'calc(100vw - 32px)' }}>
           <WaIcon name="check" size={18} color="var(--tangerina-300)" strokeWidth={2.4} /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0, flex: '1 1 auto' }}>{toast} na sacola</span>

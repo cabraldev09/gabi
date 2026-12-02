@@ -1,7 +1,8 @@
 // Contatos do site que não são pedidos: lista de espera (produto esgotado) e encomenda especial (pedido de orçamento).
 const { httpError } = require('./http');
 
-const KINDS = ['waitlist', 'quote'];
+const KINDS = ['waitlist', 'quote', 'empresa'];
+const corporate = require('./corporate');
 const STATUSES = ['novo', 'contatado', 'fechado', 'descartado'];
 const clean = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
 
@@ -23,6 +24,20 @@ function create({ db, orders, catalog }) {
       productId = p.id; data = { product: p.name };
       const dup = await q("SELECT id FROM leads WHERE kind='waitlist' AND phone=? AND product_id=? AND status IN ('novo','contatado')").get(ph.digits, productId);
       if (dup) { await q('UPDATE leads SET name=?, email=?, updated_at=? WHERE id=?').run(name, email || null, now(), dup.id); return { ok: true, id: Number(dup.id), again: true }; }
+    } else if (kind === 'empresa') {
+      const cfg = corporate.normalize(await orders.getState('corporate', null));
+      if (!cfg.enabled) throw httpError(409, 'Os kits para empresas estão pausados no momento.');
+      const kit = cfg.kits.find((k) => k.id === String(b.kitId || '')); if (!kit) throw httpError(400, 'Escolha um kit.');
+      const est = corporate.price(kit, b.qty); if (!est) throw httpError(400, `O ${kit.name} é a partir de ${kit.minQty} unidades.`);
+      if (est.qty > 10000) throw httpError(400, 'Quantidade muito alta: fale com a gente pelo WhatsApp.');
+      const company = clean(b.company, 100); if (company.length < 2) throw httpError(400, 'Informe o nome da empresa.');
+      const cnpj = String(b.cnpj || '').replace(/\D/g, ''); if (cnpj && cnpj.length !== 14) throw httpError(400, 'CNPJ inválido (14 números) ou deixe em branco.');
+      const date = String(b.date || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) !== date) throw httpError(400, 'Escolha a data de entrega.');
+      if (date < catalog.addDays(catalog.todayISO(), kit.leadDays)) throw httpError(400, `Para o ${kit.name}, peça com pelo menos ${kit.leadDays} dias de antecedência.`);
+      const custom = (Array.isArray(b.custom) ? b.custom : []).map((o) => clean(o, 40)).filter((o) => kit.options.includes(o));
+      // o estimado vem SEMPRE da tabela salva; o que o navegador mandar é ignorado
+      data = { company, cnpj, kitId: kit.id, kit: kit.name, qty: est.qty, unit: est.unit, tierMin: est.tierMin, estimate: est.total, date, custom, address: clean(b.address, 200), details: clean(b.details, 1200) };
     } else {
       const date = String(b.date || '');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) !== date) throw httpError(400, 'Escolha a data do evento.');

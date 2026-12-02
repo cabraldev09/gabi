@@ -6,6 +6,7 @@
 // - Cupom para uma cliente: a dona cria um CLIENTE-xxxx que só vale para aquele WhatsApp.
 const crypto = require('crypto');
 const { httpError } = require('./http');
+const { brandEmail } = require('./messages');
 
 const RULES = {
   loyalty: { blockCents: 30000, rewardCents: 2000, days: 90 },
@@ -183,8 +184,7 @@ function create({ db, orders, outbox, publicUrl = () => '' }) {
     const waSkip = cust.opted_out_at ? 'cliente pediu para parar' : !Number(cust.optin_whatsapp) ? 'sem consentimento da cliente' : null;
     await outbox.enqueue({ channel: 'whatsapp', orderCode: null, customerId: cust.id, statusKey: kind, to: phone, body, skip: waSkip, dedupeKey: key + '|whatsapp' });
     const mailSkip = !cust.email ? 'cliente sem e-mail' : cust.email_opted_out_at ? 'cliente descadastrou o e-mail' : !Number(cust.optin_email) ? 'sem consentimento da cliente' : null;
-    const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const html = `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#3b2a20;max-width:520px"><p>${esc(intro)}</p><p style="font-size:22px;font-weight:700;letter-spacing:.06em;background:#fdeef4;border-radius:12px;padding:14px 18px;text-align:center">${esc(code)}</p><p>${esc(ruleLabel)}, válido até ${esc(when)}.${note ? ' ' + esc(note) : ''}</p><p><a href="${esc(site)}" style="color:#b0306a;font-weight:700">Escolher meus doces</a></p></div>`;
+    const html = brandEmail({ text: intro + '\n\n' + ruleLabel + ', válido até ' + when + '.' + (note ? ' ' + note : ''), highlight: code, cta: { href: site, label: 'Escolher meus doces' }, reason: 'Você recebe este e-mail porque é cliente e aceitou receber avisos.', unsubscribe: cust.email && outbox.unsubscribeUrl ? outbox.unsubscribeUrl(cust.email) : undefined });
     await outbox.enqueue({ channel: 'email', orderCode: null, customerId: cust.id, statusKey: kind, to: cust.email || '-', body, templateParams: { subject: kind === 'aniversario' ? 'Feliz aniversário! Um presente da Flor de Tangerina' : 'Um cupom só seu na Flor de Tangerina', html }, skip: mailSkip, dedupeKey: key + '|email' });
   }
 

@@ -80,14 +80,14 @@ function inspect(W) {
     if (await pg.locator('main button:has-text("Qua"), main button:has-text("Qui")').count()) { await pg.fill('input[placeholder="76800-000"]', '76820972').catch(() => {}); await pg.fill('input[placeholder^="Av. Jorge"]', 'Av. Jorge Teixeira, 1200').catch(() => {}); await pg.waitForTimeout(1200); await snap('site · sacola com entrega'); }
     await click('header button[aria-label="Meus pedidos"]'); await snap('site · meus pedidos');
     await pg.goto(BASE + '/ui_kits/site/', { waitUntil: 'networkidle' });
-    for (const [lab, name] of [['Como pedir e entregas', 'site · como pedir'], ['Monte sua caixa', 'site · monte sua caixa'], ['Pronta entrega', 'site · pronta entrega']]) { await click(`footer >> text=${lab}`); await snap(name); }
+    for (const [lab, name] of [['Como pedir e entregas', 'site · como pedir'], ['Monte sua caixa', 'site · monte sua caixa'], ['Pronta entrega', 'site · pronta entrega'], ['Para empresas', 'site · para empresas']]) { await click(`footer >> text=${lab}`); await snap(name); }
 
     // ---- admin ----
     if (PASS) {
       await pg.goto(BASE + '/ui_kits/admin/', { waitUntil: 'networkidle' }); await snap('admin · entrar');
       await pg.fill('input >> nth=0', 'flor'); await pg.fill('input[type=password]', PASS); await pg.click('button:has-text("Entrar")'); await pg.waitForTimeout(1500);
       // todas as abas pelo endereço (no celular várias ficam no "Mais"), e cada seção das Configurações
-      const TABS = [['overview', 'Visão geral'], ['orders', 'Pedidos'], ['production', 'Produção'], ['agenda', 'Agenda'], ['ifood', 'Motoboy iFood'], ['leads', 'Orçamentos e avisos'], ['payments', 'Pagamentos'], ['promos', 'Promoções e cupons'], ['rewards', 'Fidelidade e vales'], ['nfse', 'Notas fiscais'], ['products', 'Produtos'], ['ready', 'Pronta entrega'], ['stock', 'Estoque'], ['messages', 'Mensagens'], ['envios', 'Envios'], ['agent', 'Atendente IA'], ['settings', 'Configurações']];
+      const TABS = [['customers', 'Clientes'], ['campaigns', 'Campanhas'], ['report', 'Relatório do mês'], ['overview', 'Visão geral'], ['orders', 'Pedidos'], ['production', 'Produção'], ['agenda', 'Agenda'], ['ifood', 'Motoboy iFood'], ['leads', 'Orçamentos e avisos'], ['payments', 'Pagamentos'], ['promos', 'Promoções e cupons'], ['rewards', 'Fidelidade e vales'], ['nfse', 'Notas fiscais'], ['products', 'Produtos'], ['ready', 'Pronta entrega'], ['stock', 'Estoque'], ['messages', 'Mensagens'], ['envios', 'Envios'], ['agent', 'Atendente IA'], ['settings', 'Configurações']];
       for (const [id, t] of TABS) { await pg.goto(BASE + '/ui_kits/admin/#/' + id, { waitUntil: 'networkidle' }); await pg.waitForTimeout(400); await snap('admin · ' + t); }
       for (const t of ['Página Sobre', 'Segurança e acesso', 'Integrações', 'Saúde do site']) { if (await click(`.st-tab:has-text("${t}")`)) await snap('admin · Configurações · ' + t); }
       await pg.goto(BASE + '/ui_kits/admin/#/products', { waitUntil: 'networkidle' }); if (await click('button:has-text("Editar")')) await snap('admin · editar produto');
