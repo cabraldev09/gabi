@@ -122,6 +122,7 @@ function BenefitsPanel() {
         </div>
       ) : null}
       <RwMarketing initial={!!r.marketing} card={card} />
+      {r.review ? <div style={card}><b style={{ color: 'var(--text-strong)' }}>Avalie e ganhe</b><span style={{ fontSize: 14, lineHeight: 1.5 }}>Depois que o pedido for entregue, avalie em "Meus pedidos" e ganhe {r.review} no próximo.</span></div> : null}
       {r.birthday && r.birthday.gift ? (
         <div style={card}>
           <b style={{ color: 'var(--text-strong)' }}>Presente de aniversário</b>

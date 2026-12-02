@@ -93,18 +93,18 @@
     pronto: { subject: 'Pedido pronto', wa: '{nome}, seu pedido {pedido} está pronto e embalado. {proximo}' },
     a_caminho: { subject: 'Seu pedido está a caminho', wa: 'Saiu para entrega! Seu pedido {pedido} está indo para {endereco} e chega em cerca de {tempo}. Acompanhe: {link}' },
     chegando: { subject: 'Estamos chegando', wa: '{nome}, estamos chegando! Faltam {tempo}. Seu código de entrega é {codigo}: é só dizer ao motoboy.' },
-    entregue: { subject: 'Obrigada pelo pedido!', wa: 'Entregue! Obrigada, {nome}. Conta pra gente o que achou? Sua avaliação ajuda muito: {link}/avaliar' },
+    entregue: { subject: 'Obrigada pelo pedido!', wa: 'Entregue! Obrigada, {nome}. Conta pra gente o que achou? Sua avaliação ajuda muito: {avaliar}' },
   };
   const VARS = [
     ['nome', 'Primeiro nome da cliente'], ['pedido', 'Código do pedido'], ['itens', 'Lista de itens'], ['total', 'Valor total'],
     ['data', 'Dia da entrega/retirada'], ['modo', 'Entrega ou Retirada'], ['endereco', 'Endereço de entrega'], ['tempo', 'Tempo estimado'],
-    ['codigo', 'Código de entrega'], ['link', 'Link de acompanhamento'], ['atelie', 'Nome do ateliê'], ['proximo', 'Frase de entrega ou retirada'],
+    ['codigo', 'Código de entrega'], ['link', 'Link de acompanhamento'], ['avaliar', 'Link para avaliar o pedido'], ['atelie', 'Nome do ateliê'], ['proximo', 'Frase de entrega ou retirada'],
   ];
   const fill = (tpl, o) => {
     const v = {
       nome: first(o.customer.name), pedido: o.code, total: window.FDT_brl(o.total), data: o.date, endereco: window.FDT_WHERE(o) || 'o seu endereço', bairro: window.FDT_WHERE(o),
       modo: o.mode === 'Entrega' ? 'Entrega' : 'Retirada', itens: o.items.map((i) => `• ${i.qty}× ${i.name}${i.size ? ' ' + i.size : ''}`).join('\n'),
-      tempo: o.track && o.track.eta ? o.track.eta + ' min' : 'uns minutos', codigo: codeOf(o), link: `flordetangerina.com.br/pedido/${o.code}`,
+      tempo: o.track && o.track.eta ? o.track.eta + ' min' : 'uns minutos', codigo: codeOf(o), link: `flordetangerina.app.br/pedido/${o.code}`, avaliar: `flordetangerina.app.br/pedido/${o.code}?avaliar=1`,
       atelie: window.FDT_ATELIE.nome, proximo: o.mode === 'Entrega' ? 'Logo sai para entrega.' : `Pode retirar no ateliê (${window.FDT_ATELIE.nome}).`,
     };
     return String(tpl || '').replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));

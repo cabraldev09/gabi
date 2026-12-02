@@ -23,6 +23,10 @@ function TrackingScreen({ code, go, reorder }) {
   const [q, setQ] = React.useState('');
   const [stars, setStars] = React.useState(0);
   const [sent, setSent] = React.useState(!!(order && order.review));
+  const [coupon, setCoupon] = React.useState(null); const [copied, setCopied] = React.useState(false);
+  const reviewRef = React.useRef(null);
+  // veio pelo link "avaliar" da mensagem de entregue: rola até o formulário
+  React.useEffect(() => { let want = null; try { want = sessionStorage.getItem('fdt-review'); } catch (e) { /* ok */ } if (order && want === order.code) { try { sessionStorage.removeItem('fdt-review'); } catch (e) { /* ok */ } setTimeout(() => reviewRef.current && reviewRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' }), 400); } }, [order && order.code]);
   const [text, setText] = React.useState('');
   const [revErr, setRevErr] = React.useState('');
   const [show, setShow] = React.useState(false);
@@ -76,15 +80,21 @@ function TrackingScreen({ code, go, reorder }) {
           <StatusTimeline order={order} />
           {window.FDT_DEMO ? <TkButton variant="ghost" icon="arrow-right" onClick={advance} disabled={done}>Simular próximo status (protótipo)</TkButton> : null}
           {done ? (
-            <div style={{ background: 'var(--surface-brand-soft)', border: '1px solid var(--magenta-100)', borderRadius: 'var(--radius-lg)', padding: 22, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div ref={reviewRef} style={{ background: 'var(--surface-brand-soft)', border: '1px solid var(--magenta-100)', borderRadius: 'var(--radius-lg)', padding: 22, display: 'flex', flexDirection: 'column', gap: 12 }}>
               <b style={{ fontFamily: 'var(--font-serif)', fontSize: 24, fontWeight: 600, color: 'var(--text-strong)' }}>{sent ? 'Obrigada pela avaliação!' : 'Como foi?'}</b>
+              {!sent && window.FDT_REWARDS && window.FDT_REWARDS.review ? <span style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--magenta-700)' }}>Avalie e ganhe um cupom para o próximo pedido.</span> : null}
               {!sent ? (<>
                 <div style={{ display: 'flex', gap: 6 }}>{[1, 2, 3, 4, 5].map((n) => <button key={n} onClick={() => setStars(n)} aria-label={n + ' estrelas'} style={{ border: 'none', background: 'none', cursor: 'pointer', width: 44, height: 44, display: 'grid', placeItems: 'center', color: n <= stars ? 'var(--tangerina-500)' : 'var(--marrom-300)' }}><TkIcon name="star" size={28} /></button>)}</div>
                 <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, 500))} placeholder="Conta pra gente (opcional)" style={{ ...ctInput, height: 80, padding: 12, resize: 'vertical' }}></textarea>
                 {srv ? <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 14 }}><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} style={{ marginTop: 3, width: 18, height: 18 }} /><span>Pode mostrar minha avaliação no site da Flor de Tangerina (só com meu primeiro nome).</span></label> : null}
                 {revErr ? <span role="alert" style={{ fontSize: 13, fontWeight: 700, color: 'var(--magenta-700)' }}>{revErr}</span> : null}
-                <div><TkButton disabled={!stars} onClick={() => (srv ? window.FDT_SERVER.site.review(order.code, stars, text, show).then(() => setSent(true)).catch((e) => setRevErr(e.message)) : setSent(true))}>Enviar avaliação</TkButton></div>
-              </>) : <span style={{ fontSize: 15 }}>Seu cupom <b>VOLTEI10</b> (10% na próxima encomenda) já está no seu WhatsApp.</span>}
+                <div><TkButton disabled={!stars} onClick={() => (srv ? window.FDT_SERVER.site.review(order.code, stars, text, show).then((r) => { setCoupon(r && r.coupon); setSent(true); }).catch((e) => setRevErr(e.message)) : setSent(true))}>Enviar avaliação</TkButton></div>
+              </>) : coupon ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <span style={{ fontSize: 15 }}>Como agradecimento, um cupom de <b>{coupon.label}</b> para o próximo pedido, válido até {String(coupon.until).split('-').reverse().join('/')}. Ele só funciona com o seu WhatsApp.</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><b style={{ fontSize: 20, letterSpacing: '.06em', padding: '8px 14px', borderRadius: 12, background: 'var(--surface-card)', border: '1px dashed var(--magenta-500)', color: 'var(--magenta-800)' }}>{coupon.code}</b><TkButton size="sm" variant="secondary" onClick={() => { try { navigator.clipboard.writeText(coupon.code); setCopied(true); } catch (e) { /* ok */ } }}>{copied ? 'Copiado' : 'Copiar cupom'}</TkButton></div>
+                </div>
+              ) : <span style={{ fontSize: 15 }}>Sua opinião ajuda muito a confeitaria a crescer.</span>}
 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>{order.mode === 'Digital' ? null : <TkButton variant="secondary" icon="shopping-bag" onClick={() => reorder(order)}>Pedir de novo</TkButton>}{window.FDT_CONFIG.instagram ? <TkButton variant="ghost" icon="brand-instagram">Marcar no Instagram</TkButton> : null}</div>
             </div>
           ) : null}

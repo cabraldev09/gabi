@@ -40,7 +40,7 @@ function App() {
   const [toast, setToast] = React.useState(null);
   const [bump, setBump] = React.useState(0);
   const [mobile, setMobile] = React.useState(window.innerWidth < 720);
-  React.useEffect(() => { if (window.FDT_SERVER.server) window.FDT_SERVER.site.consumeHash().then((r) => { if (r) go('tracking', r.code, { replace: true }); else if (/^#\/pedido\//.test(location.hash)) go('home', undefined, { replace: true }); }); }, []);
+  React.useEffect(() => { if (window.FDT_SERVER.server) window.FDT_SERVER.site.consumeHash().then((r) => { if (r) { if (r.review) { try { sessionStorage.setItem('fdt-review', r.code); } catch (e) { /* ok */ } } go('tracking', r.code, { replace: true }); } else if (/^#\/pedido\//.test(location.hash)) go('home', undefined, { replace: true }); }); }, []);
   React.useEffect(() => { const f = () => setMobile(window.innerWidth < 720); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
   React.useEffect(() => { if (!bump) return; const el = document.querySelector('header button[aria-label^="Sacola"]'); if (el) { el.classList.remove('fdt-bump'); void el.offsetWidth; el.classList.add('fdt-bump'); } }, [bump]);
   useReveal(route.name + (route.arg || '') + season);

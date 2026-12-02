@@ -303,7 +303,7 @@ async function initOnce() {
       m = p.match(/^\/api\/orders\/(FT-\d+)\/(review|demo-pay)$/);
       if (M === 'POST' && m) {
         const b = parseJson(await readBody(req, 5e3)); const r = await orders.orderByToken(m[1], b.t); if (!r) throw httpError(404, 'Pedido não encontrado.');
-        if (m[2] === 'review') { if (!(await limiter.hit('review:' + ip(req), 10, 3600e3))) throw httpError(429, 'Muitas tentativas.'); return send(res, 200, await orders.addReview(m[1], b.t, Number(b.stars), b.text, b.show === true)); }
+        if (m[2] === 'review') { if (!(await limiter.hit('review:' + ip(req), 10, 3600e3))) throw httpError(429, 'Muitas tentativas.'); const rv = await orders.addReview(m[1], b.t, Number(b.stars), b.text, b.show === true); let coupon = null; try { coupon = await rewards.onReview(JSON.parse(r.data)); } catch (e) { console.error('cupom de avaliação:', e.message); } outbox.tick().catch(() => {}); return send(res, 200, { ...rv, coupon }); }
         if (!simulatedPayments) throw httpError(403, 'Pagamento simulado desligado.');
         const o = JSON.parse(r.data); if (r.status !== 'recebido') throw httpError(409, 'Pedido já confirmado.');
         await orders.syncOrder({ ...o, status: 'confirmado', payment: { ...o.payment, status: 'RECEIVED' } }, { source: 'site' }); outbox.tick().catch(() => {});

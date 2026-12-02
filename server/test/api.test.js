@@ -457,7 +457,7 @@ test('aniversário: valor definido no painel, um cupom por ano, só para o Whats
   const small = await placeAs({ customer: lu, items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(62), pay: 'Pix', coupon: c.code });
   assert.equal(small.status, 409, 'abaixo do pedido mínimo');
   const other = await placeAs({ customer: customer({ whatsapp: '(69) 98111-3434', cpf: '529.982.247-25' }), items: [{ id: 'bolo', size: 'P', flavor: 'Tradicional', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(63), pay: 'Pix', coupon: c.code });
-  assert.equal(other.status, 409, 'outro WhatsApp não usa');
+  assert.equal(other.status, 409, 'outro WhatsApp não usa: ' + other.text);
   const ok = await placeAs({ customer: lu, items: [{ id: 'bolo', size: 'P', flavor: 'Tradicional', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(64), pay: 'Pix', coupon: c.code });
   assert.equal(ok.status, 201); assert.equal(ok.order.discount, 13.35, '15% de R$ 89');
   const adm = (await call('GET', '/api/admin/rewards')).json;
@@ -616,6 +616,40 @@ test('kits para empresas: estimado pela faixa calculado no servidor, validaçõe
   await call('PUT', '/api/admin/state/corporate', { value: { enabled: false, kits: [] } });
   assert.equal((await lead({ ...base, kitId: 'kit-teste', qty: 40 })).status, 409);
   assert.equal((await call('GET', '/empresas', undefined, { auth: false, raw: true })).status, 302);
+});
+
+test('avaliação com recompensa: cupom AVAL só com o programa ligado, um por pedido, só para o WhatsApp dela', async () => {
+  const bia = customer({ name: 'Bia Avalia', whatsapp: '(69) 98601-0001', cpf: '153.509.460-56', email: 'biaav@exemplo.com' });
+  let dn = 50;
+  const deliver = async () => {
+    const o = await placeAs({ customer: bia, items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(dn++), pay: 'Cartão de crédito', installments: 1, card: { brand: 'Visa', last4: '4242' } });
+    assert.equal(o.status, 201);
+    const full = (await call('GET', '/api/admin/state')).json.state.orders.find((x) => x.code === o.order.code);
+    await call('PUT', `/api/admin/orders/${o.order.code}`, { order: { ...full, status: 'entregue' } });
+    return o;
+  };
+  // desligado: avalia, sem cupom
+  const a = await deliver();
+  let r = await call('POST', `/api/orders/${a.order.code}/review`, { t: a.token, stars: 5, text: 'Delicioso demais' }, { auth: false });
+  assert.equal(r.status, 200); assert.equal(r.json.coupon, null);
+  // liga com R$ 15
+  const cur = (await call('GET', '/api/admin/rewards')).json.config;
+  assert.equal((await call('PUT', '/api/admin/state/rewards', { value: { ...cur, review: true, avaliacao: { type: 'valor', value: 15, min: 0, days: 30 } } })).status, 200);
+  const b = await deliver();
+  r = await call('POST', `/api/orders/${b.order.code}/review`, { t: b.token, stars: 4, text: 'Muito bom' }, { auth: false });
+  assert.equal(r.status, 200); assert.match(r.json.coupon.code, /^AVAL-[A-Z2-9]{6}$/); assert.match(r.json.coupon.label, /15,00/);
+  assert.equal((await call('POST', `/api/orders/${b.order.code}/review`, { t: b.token, stars: 4 }, { auth: false })).status, 409, 'uma avaliação por pedido');
+  const n = await app.db.prepare("SELECT COUNT(*) AS n FROM personal_coupons WHERE kind = 'avaliacao' AND source_order = ?").get(b.order.code);
+  assert.equal(Number(n.n), 1);
+  const other = await placeAs({ customer: customer({ whatsapp: '(69) 98601-0002', cpf: '248.438.500-55' }), items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(55), pay: 'Pix', coupon: r.json.coupon.code });
+  assert.equal(other.status, 409, 'outro WhatsApp não usa: ' + other.text);
+  const mine = await placeAs({ customer: bia, items: [{ id: 'brownie', size: '6 un', qty: 1 }], mode: 'Retirada no ateliê', date: openDay(56), pay: 'Pix', coupon: r.json.coupon.code });
+  assert.equal(mine.status, 201, mine.text); assert.equal(mine.order.discount, 15);
+  // o link de avaliar da mensagem de entregue abre o formulário
+  const msg = await app.db.prepare("SELECT body FROM message_outbox WHERE order_code = ? AND status_key = 'entregue' AND channel = 'whatsapp'").get(b.order.code);
+  if (msg) assert.match(msg.body, /\/pedido\/FT-\d+\?t=[\w-]+&avaliar=1/);
+  const red = await call('GET', `/pedido/${b.order.code}?t=${b.token}&avaliar=1`, undefined, { auth: false, raw: true });
+  assert.equal(red.status, 302); assert.match(red.headers.get('location'), /&avaliar=1$/);
 });
 
 test('indique uma amiga: 10% na primeira compra da amiga e R$ 15 para quem indicou', async () => {

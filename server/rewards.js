@@ -17,13 +17,15 @@ const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const rand = (n) => Array.from(crypto.randomBytes(n), (b) => ALPHA[b % ALPHA.length]).join('');
 const brl = (c) => 'R$ ' + (c / 100).toFixed(2).replace('.', ',');
 const NIVER_DEFAULT = { type: 'valor', value: 20, min: 0, days: 30 };
-const KIND_LABEL = { fidelidade: 'fidelidade', indicacao: 'indicação', aniversario: 'aniversário', manual: 'presente' };
-const PREFIX = { fidelidade: 'FID-', indicacao: 'IND-', aniversario: 'NIVER-', manual: 'CLIENTE-' };
+const KIND_LABEL = { fidelidade: 'fidelidade', indicacao: 'indicação', aniversario: 'aniversário', manual: 'presente', avaliacao: 'avaliação' };
+const PREFIX = { fidelidade: 'FID-', indicacao: 'IND-', aniversario: 'NIVER-', manual: 'CLIENTE-', avaliacao: 'AVAL-' };
+const REVIEW_DEFAULT = { type: 'pct', value: 10, min: 0, days: 60 };
 // regra do cupom vinda do painel, sempre dentro de limites sãos
-function couponRule(r) {
+function couponRule(r, def = NIVER_DEFAULT) {
+  r = r || def;
   const type = r && r.type === 'pct' ? 'pct' : 'valor';
-  const value = Math.max(1, Math.min(type === 'pct' ? 50 : 500, Math.round(Number(r && r.value) || NIVER_DEFAULT.value)));
-  return { type, value, min: Math.max(0, Math.min(5000, Math.round(Number(r && r.min) || 0))), days: Math.max(1, Math.min(365, Math.round(Number(r && r.days) || NIVER_DEFAULT.days))) };
+  const value = Math.max(1, Math.min(type === 'pct' ? 50 : 500, Math.round(Number(r && r.value) || def.value)));
+  return { type, value, min: Math.max(0, Math.min(5000, Math.round(Number(r && r.min) || 0))), days: Math.max(1, Math.min(365, Math.round(Number(r && r.days) || def.days))) };
 }
 const ruleText = (r) => (r.type === 'pct' ? r.value + '% de desconto' : brl(r.value * 100) + ' de desconto') + (r.min ? ' em pedidos a partir de ' + brl(r.min * 100) : '');
 // dia e mês "dd/mm" (sem ano); null se vazio, false se inválido
@@ -40,7 +42,7 @@ function create({ db, orders, outbox, publicUrl = () => '' }) {
   const now = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   const inDays = (d) => new Date(Date.now() + d * 864e5).toISOString().replace(/\.\d+Z$/, 'Z');
   const phoneOf = (v) => { const p = orders.normPhone(v); return p.valid ? p.digits : null; };
-  const config = async () => { const c = { loyalty: true, referral: true, giftcard: true, birthday: false, ...((await orders.getState('rewards', {})) || {}) }; c.niver = couponRule(c.niver); return c; };
+  const config = async () => { const c = { loyalty: true, referral: true, giftcard: true, birthday: false, review: false, ...((await orders.getState('rewards', {})) || {}) }; c.niver = couponRule(c.niver); c.avaliacao = couponRule(c.avaliacao, REVIEW_DEFAULT); return c; };
 
   async function codeFor(phone) {
     const r = await q('SELECT code FROM customer_codes WHERE phone = ?').get(phone); if (r) return r.code;
@@ -70,13 +72,13 @@ function create({ db, orders, outbox, publicUrl = () => '' }) {
           await q('INSERT INTO giftcard_uses(code, order_code, amount_cents, created_at) VALUES (?,?,?,?)').run(code, orderCode, d, now());
         } };
     }
-    if (/^(FID|IND|NIVER|CLIENTE)-/.test(code)) {
+    if (/^(FID|IND|NIVER|CLIENTE|AVAL)-/.test(code)) {
       const c = await q('SELECT * FROM personal_coupons WHERE code = ?').get(code);
       if (!c) return { ok: false, msg: 'Cupom não encontrado.' };
       if (c.used_order) return { ok: false, msg: 'Este cupom já foi usado.' };
       if (c.expires_at < now()) return { ok: false, msg: 'Este cupom venceu.' };
       if (!preview && phone !== c.phone) return { ok: false, msg: 'Este cupom é pessoal: use o mesmo WhatsApp ' + (c.kind === 'fidelidade' || c.kind === 'indicacao' ? 'do pedido em que você ganhou.' : 'em que você recebeu o cupom.') };
-      if ((c.kind === 'aniversario' || c.kind === 'manual') && digitalOnly) return { ok: false, msg: 'Este cupom vale para doces, não para vale-presente.' };
+      if ((c.kind === 'aniversario' || c.kind === 'manual' || c.kind === 'avaliacao') && digitalOnly) return { ok: false, msg: 'Este cupom vale para doces, não para vale-presente.' };
       const min = Number(c.min_cents) || 0;
       if (min && subtotalCents < min) return { ok: false, msg: `Este cupom vale para pedidos a partir de ${brl(min)}.` };
       const d = c.pct ? Math.round(subtotalCents * Number(c.pct) / 100) : Math.min(Number(c.value_cents), subtotalCents);
@@ -151,7 +153,8 @@ function create({ db, orders, outbox, publicUrl = () => '' }) {
       .map((g) => ({ code: g.code, order: g.order_code, value: g.initial_cents / 100, balance: g.balance_cents / 100, to: g.to_name, msg: g.message, until: g.expires_at.slice(0, 10) }));
     return {
       rules: { loyaltyBlock: RULES.loyalty.blockCents / 100, loyaltyReward: RULES.loyalty.rewardCents / 100, friendPct: RULES.referral.friendPct, referralReward: RULES.referral.rewardCents / 100 },
-      enabled: { loyalty: !!cfg.loyalty, referral: !!cfg.referral, giftcard: !!cfg.giftcard, birthday: !!cfg.birthday },
+      enabled: { loyalty: !!cfg.loyalty, referral: !!cfg.referral, giftcard: !!cfg.giftcard, birthday: !!cfg.birthday, review: !!cfg.review },
+      review: cfg.review ? ruleText(cfg.avaliacao) : null,
       birthday: { saved: bd ? String(bd.day).padStart(2, '0') + '/' + String(bd.month).padStart(2, '0') : null, gift: cfg.birthday ? ruleText(cfg.niver) : null },
       loyalty: { spent: spent / 100, toNext: (RULES.loyalty.blockCents - (spent % RULES.loyalty.blockCents)) / 100 },
       referralCode: cfg.referral ? await codeFor(phone) : null, coupons, giftcards,
@@ -178,14 +181,14 @@ function create({ db, orders, outbox, publicUrl = () => '' }) {
     const cust = await q('SELECT * FROM customers WHERE phone = ?').get(phone); if (!cust) return;
     const first = String(cust.name || '').trim().split(/\s+/)[0] || '';
     const when = until.slice(0, 10).split('-').reverse().join('/'); const site = publicUrl() + '/';
-    const intro = kind === 'aniversario' ? `Feliz aniversário${first ? ', ' + first : ''}! A Flor de Tangerina preparou um presente para você:` : `Oi${first ? ', ' + first : ''}! A Flor de Tangerina separou um cupom só seu:`;
+    const intro = kind === 'avaliacao' ? `Obrigada pela avaliação${first ? ', ' + first : ''}! Como agradecimento, um cupom para o próximo pedido:` : kind === 'aniversario' ? `Feliz aniversário${first ? ', ' + first : ''}! A Flor de Tangerina preparou um presente para você:` : `Oi${first ? ', ' + first : ''}! A Flor de Tangerina separou um cupom só seu:`;
     const body = `${intro} ${ruleLabel} com o cupom ${code}, válido até ${when}.${note ? ' ' + note : ''} É só colar no campo de cupom da sacola: ${site}`;
     const key = 'cupom:' + code;
     const waSkip = cust.opted_out_at ? 'cliente pediu para parar' : !Number(cust.optin_whatsapp) ? 'sem consentimento da cliente' : null;
     await outbox.enqueue({ channel: 'whatsapp', orderCode: null, customerId: cust.id, statusKey: kind, to: phone, body, skip: waSkip, dedupeKey: key + '|whatsapp' });
     const mailSkip = !cust.email ? 'cliente sem e-mail' : cust.email_opted_out_at ? 'cliente descadastrou o e-mail' : !Number(cust.optin_email) ? 'sem consentimento da cliente' : null;
     const html = brandEmail({ text: intro + '\n\n' + ruleLabel + ', válido até ' + when + '.' + (note ? ' ' + note : ''), highlight: code, cta: { href: site, label: 'Escolher meus doces' }, reason: 'Você recebe este e-mail porque é cliente e aceitou receber avisos.', unsubscribe: cust.email && outbox.unsubscribeUrl ? outbox.unsubscribeUrl(cust.email) : undefined });
-    await outbox.enqueue({ channel: 'email', orderCode: null, customerId: cust.id, statusKey: kind, to: cust.email || '-', body, templateParams: { subject: kind === 'aniversario' ? 'Feliz aniversário! Um presente da Flor de Tangerina' : 'Um cupom só seu na Flor de Tangerina', html }, skip: mailSkip, dedupeKey: key + '|email' });
+    await outbox.enqueue({ channel: 'email', orderCode: null, customerId: cust.id, statusKey: kind, to: cust.email || '-', body, templateParams: { subject: kind === 'avaliacao' ? 'Obrigada pela avaliação! Um cupom para você' : kind === 'aniversario' ? 'Feliz aniversário! Um presente da Flor de Tangerina' : 'Um cupom só seu na Flor de Tangerina', html }, skip: mailSkip, dedupeKey: key + '|email' });
   }
 
   async function issueFromRule(phone, kind, rule, { note = null, source = null } = {}) {
@@ -206,6 +209,15 @@ function create({ db, orders, outbox, publicUrl = () => '' }) {
       await issueFromRule(r.phone, 'aniversario', cfg.niver, { source: 'NIVER-' + t.year }); n++;
     }
     return n;
+  }
+
+  // cupom por avaliação: uma vez por pedido avaliado, só com o programa ligado, preso ao WhatsApp do pedido
+  async function onReview(o) {
+    const cfg = await config(); if (!cfg.review) return null;
+    const phone = phoneOf(o.customer && o.customer.whatsapp); if (!phone) return null;
+    if (!(await once(o.code, 'review'))) return null;
+    const r = await issueFromRule(phone, 'avaliacao', cfg.avaliacao, { source: o.code });
+    return { code: r.code, until: r.until, label: ruleText(cfg.avaliacao) };
   }
 
   // devolve saldo de vale e cupom pessoal presos em pedidos que nunca foram pagos (Pix vencido)
@@ -253,7 +265,7 @@ function create({ db, orders, outbox, publicUrl = () => '' }) {
     throw httpError(404, 'Rota não encontrada.');
   }
 
-  return { resolve, onPaid, forPhone, codeFor, releaseStale, adminRoute, config, saveBirthday, birthdaySweep, RULES };
+  return { resolve, onPaid, onReview, forPhone, codeFor, releaseStale, adminRoute, config, saveBirthday, birthdaySweep, RULES };
 }
 
 module.exports = { create, RULES, parseBirthday, couponRule };

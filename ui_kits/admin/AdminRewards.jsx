@@ -9,7 +9,7 @@ const rwaApi = async (method, url, body) => {
 const rwaPhone = (p) => (/^55\d{10,11}$/.test(p) ? `(${p.slice(2, 4)}) ${p.slice(4, -4)}-${p.slice(-4)}` : p);
 const rwaDate = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '');
 
-const rwaKind = { fidelidade: 'Fidelidade', indicacao: 'Indicação', aniversario: 'Aniversário', manual: 'Para uma cliente' };
+const rwaKind = { fidelidade: 'Fidelidade', indicacao: 'Indicação', aniversario: 'Aniversário', manual: 'Para uma cliente', avaliacao: 'Avaliação' };
 const rwaRule = (r) => (r.type === 'pct' ? r.value + '% de desconto' : window.FDT_brl(r.value) + ' de desconto') + (r.min ? ' em pedidos a partir de ' + window.FDT_brl(r.min) : '');
 
 // tipo (R$ ou %), valor, pedido mínimo e validade: usado no aniversário e no cupom para uma cliente
@@ -41,6 +41,25 @@ function RwaNiver({ cfg, save, birthdays }) {
       <RwaRuleFields v={v} set={setV} idp="niver" />
       <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Até 50% ou R$ 500. Quem cadastra o aniversário dentro do próprio mês ganha a partir do ano seguinte.</span>
       {dirty ? <div><AdButton size="sm" disabled={bad} onClick={() => save({ niver: { type: v.type, value: Number(v.value), min: Number(v.min || 0), days: Number(v.days) } }, 'Salvar o novo cupom de aniversário?')}>Salvar valor</AdButton></div> : null}
+    </div>
+  );
+}
+
+// cupom por avaliação: quem avalia um pedido entregue ganha um cupom para o próximo
+function RwaReview({ cfg, save }) {
+  const r = cfg.avaliacao;
+  const [v, setV] = React.useState({ type: r.type, value: String(r.value), min: String(r.min || ''), days: String(r.days) });
+  const dirty = v.type !== r.type || Number(v.value) !== r.value || Number(v.min || 0) !== r.min || Number(v.days) !== r.days;
+  const bad = !(Number(v.value) > 0) || (v.type === 'pct' && Number(v.value) > 50) || (v.type !== 'pct' && Number(v.value) > 500) || !(Number(v.days) >= 1 && Number(v.days) <= 365);
+  return (
+    <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+        <b style={{ color: 'var(--text-strong)', fontSize: 16 }}>Cupom por avaliação</b>
+        <Toggle label="Ligar cupom por avaliação" on={!!cfg.review} onChange={() => save({ review: !cfg.review }, (cfg.review ? 'Desligar' : 'Ligar') + ' o cupom por avaliação?')} />
+      </div>
+      <span style={{ fontSize: 13.5, lineHeight: 1.5, color: 'var(--text-body)' }}>Quem avalia um pedido entregue ganha um cupom AVAL-… só dela, um por pedido, para usar no próximo. Aparece na hora na tela e vai por WhatsApp/e-mail (se autorizou). Hoje: <b>{rwaRule(r)}</b>, válido por {r.days} dias.</span>
+      <RwaRuleFields v={v} set={setV} idp="aval" />
+      {dirty ? <div><AdButton size="sm" disabled={bad} onClick={() => save({ avaliacao: { type: v.type, value: Number(v.value), min: Number(v.min || 0), days: Number(v.days) } }, 'Salvar o novo cupom por avaliação?')}>Salvar valor</AdButton></div> : null}
     </div>
   );
 }
@@ -88,7 +107,7 @@ function AdminRewards() {
   if (err) return <div role="alert" style={{ ...ad.card, color: 'var(--magenta-700)', fontWeight: 700 }}>{err}</div>;
   if (!d) return <span style={{ fontSize: 14, color: 'var(--text-muted)' }}>Carregando…</span>;
   const R = d.rules, cfg = d.config;
-  const base = { loyalty: cfg.loyalty, referral: cfg.referral, giftcard: cfg.giftcard, birthday: !!cfg.birthday, niver: cfg.niver };
+  const base = { loyalty: cfg.loyalty, referral: cfg.referral, giftcard: cfg.giftcard, birthday: !!cfg.birthday, niver: cfg.niver, review: !!cfg.review, avaliacao: cfg.avaliacao };
   const save = (patch, title, text) => window.confirmSave({ title, text, confirm: 'Salvar', saved: 'Salvo' }, () => rwaApi('PUT', '/api/admin/state/rewards', { value: { ...base, ...patch } }).then(load));
   const toggle = (k) => window.confirmSave({ title: (cfg[k] ? 'Desligar ' : 'Ligar ') + { loyalty: 'o cartão fidelidade', referral: 'o indique uma amiga', giftcard: 'a venda de vale-presente' }[k] + '?', text: cfg[k] ? 'Quem já tem cupom ou vale continua podendo usar.' : undefined, confirm: cfg[k] ? 'Desligar' : 'Ligar', saved: 'Salvo' },
     () => rwaApi('PUT', '/api/admin/state/rewards', { value: { ...base, [k]: !cfg[k] } }).then(load));
@@ -123,6 +142,7 @@ function AdminRewards() {
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 14, alignItems: 'start' }}>
         <RwaNiver key={JSON.stringify(cfg.niver)} cfg={cfg} save={save} birthdays={d.birthdays} />
+        <RwaReview key={JSON.stringify(cfg.avaliacao)} cfg={cfg} save={save} />
         <RwaClientCoupon onDone={load} />
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: 14 }}>

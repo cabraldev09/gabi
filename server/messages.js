@@ -11,7 +11,7 @@ const FALLBACK = {
   pronto: { subject: 'Pedido pronto', wa: '{nome}, seu pedido {pedido} está pronto e embalado. {proximo}' },
   a_caminho: { subject: 'Seu pedido está a caminho', wa: 'Saiu para entrega! Seu pedido {pedido} está indo para {endereco} e chega em cerca de {tempo}. Acompanhe: {link}' },
   chegando: { subject: 'Estamos chegando', wa: '{nome}, estamos chegando! Faltam {tempo}. Seu código de entrega é {codigo}: é só dizer ao motoboy.' },
-  entregue: { subject: 'Obrigada pelo pedido!', wa: 'Entregue! Obrigada, {nome}. Conta pra gente o que achou? Sua avaliação ajuda muito: {link}/avaliar' },
+  entregue: { subject: 'Obrigada pelo pedido!', wa: 'Entregue! Obrigada, {nome}. Conta pra gente o que achou? Sua avaliação ajuda muito: {avaliar}' },
 };
 
 // Modelos aprovados na Meta (modo template): nome + variáveis na ordem de {{1}}, {{2}}...
@@ -37,11 +37,12 @@ function vars(o, status) {
     nome: first(o.customer && o.customer.name), pedido: o.code, total: brl(o.total), data: o.date || '',
     endereco: o.address || 'o seu endereço', modo: o.mode === 'Entrega' ? 'Entrega' : 'Retirada',
     itens: (o.items || []).map((i) => `• ${i.qty}× ${i.name}${i.size ? ' ' + i.size : ''}`).join('\n'),
-    tempo: status === 'chegando' ? 'poucos minutos' : eta ? eta + ' min' : 'uns minutos', codigo: o.deliveryCode || '', link: `${PUBLIC_URL}/pedido/${o.code}${o.trackToken ? '?t=' + o.trackToken : ''}`,
+    tempo: status === 'chegando' ? 'poucos minutos' : eta ? eta + ' min' : 'uns minutos', codigo: o.deliveryCode || '', link: `${PUBLIC_URL}/pedido/${o.code}${o.trackToken ? '?t=' + o.trackToken : ''}`, avaliar: `${PUBLIC_URL}/pedido/${o.code}${o.trackToken ? '?t=' + o.trackToken + '&avaliar=1' : ''}`,
     atelie: ATELIE, proximo: o.mode === 'Entrega' ? 'Logo sai para entrega.' : `Pode retirar no ateliê (${ATELIE}).`,
   };
 }
-const fill = (tpl, v) => String(tpl || '').replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
+// modelos antigos (salvos no painel) usavam "{link}/avaliar", que gerava um endereço quebrado
+const fill = (tpl, v) => String(tpl || '').replace(/\{link\}\/avaliar/g, '{avaliar}').replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
 // Parâmetros de modelo Meta não aceitam quebra de linha nem 4+ espaços seguidos.
 const oneLine = (s) => String(s).replace(/\s*\n\s*/g, ' · ').replace(/ {2,}/g, ' ').trim();
 
