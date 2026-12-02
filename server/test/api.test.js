@@ -180,6 +180,10 @@ test('avaliações na vitrine: só com aceite da cliente E aprovação da loja, 
   assert.equal(pub.some((x) => x.name === 'Gabriela'), false, 'aprovada pela loja mas a cliente não aceitou: nunca aparece');
   assert.equal(JSON.stringify(pub).includes('Souza'), false);
   assert.equal((await call('PUT', `/api/admin/reviews/${sim}`, { approved: true }, { auth: false })).status, 401);
+  const st = (await call('GET', '/api/public/state', undefined, { auth: false })).json;
+  assert.ok(st.ratings.brownie && st.ratings.brownie[1] >= 2 && st.ratings.brownie[0] === 5, 'nota média do produto conta todas as entregues');
+  const byProd = (await call('GET', '/api/public/reviews?product=brownie', undefined, { auth: false })).json.items;
+  assert.ok(byProd.some((x) => x.name === 'Fernanda') && !byProd.some((x) => x.name === 'Gabriela'), 'comentário no produto: só com aceite e aprovação');
 });
 
 test('descadastro de e-mail: link assinado por endereço funciona, adulterado não', async () => {
@@ -622,4 +626,22 @@ test('endereço público: PUBLIC_URL, domínio de produção da Vercel ou local'
   assert.equal(publicUrl({ VERCEL_PROJECT_PRODUCTION_URL: 'flor-de-tangerina.vercel.app', VERCEL_URL: 'x-123.vercel.app' }), 'https://flor-de-tangerina.vercel.app');
   assert.equal(publicUrl({ VERCEL_URL: 'x-123.vercel.app' }), 'https://x-123.vercel.app');
   assert.equal(publicUrl({}, 8080), 'http://127.0.0.1:8080');
+});
+
+test('sacola abandonada: só com autorização, preço do servidor, some quando a cliente conclui', async () => {
+  const sid = 'c'.repeat(32), phone = '(69) 97777-3131';
+  const save = (b) => call('POST', '/api/public/cart-draft', { session: sid, name: 'Paula Reis', phone, items: [{ id: 'brownie', size: '6 un', qty: 2 }], mode: 'Retirada no ateliê', date: 'Sex, 11/12', ...b }, { auth: false });
+  assert.equal((await save({ consent: false })).json.saved, false, 'sem autorização não guarda');
+  assert.equal((await save({ consent: true, items: [{ id: 'brownie', size: '6 un', qty: 2, price: 1 }] })).json.saved, true);
+  await app.db.prepare("UPDATE cart_drafts SET updated_at = '2000-01-02T00:00:00Z' WHERE session = ?").run(sid);
+  assert.equal((await call('GET', '/api/admin/carts', undefined, { auth: false })).status, 401);
+  let it = (await call('GET', '/api/admin/carts')).json.items.find((x) => x.session === sid);
+  assert.ok(it); assert.equal(it.total, 108, 'preço do servidor, não o do navegador'); assert.equal(it.phone, '5569977773131');
+  assert.equal((await call('PATCH', '/api/admin/carts/' + sid, { status: 'contatada' })).status, 200);
+  const o = await call('POST', '/api/orders', { customer: customer({ whatsapp: phone, cpf: '714.602.380-01', email: 'paula@exemplo.com' }), items: [{ id: 'brownie', size: '6 un', qty: 2 }], mode: 'Retirada no ateliê', date: openDay(9), pay: 'Pix' }, { auth: false });
+  assert.equal(o.status, 201, o.text);
+  await new Promise((ok) => setTimeout(ok, 50));
+  it = (await call('GET', '/api/admin/carts')).json.items.find((x) => x.session === sid);
+  assert.equal(it, undefined, 'concluiu o pedido: sai da lista');
+  await save({ consent: false });   // desmarcar depois de concluir não apaga o registro do pedido
 });

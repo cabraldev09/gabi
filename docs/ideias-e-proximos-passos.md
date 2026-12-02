@@ -29,6 +29,11 @@ Esforço: P (horas), M (1–3 dias), G (1 semana ou mais).
 - **Saúde do site** (Configurações): o que está ligado de verdade e os erros do site, do painel e do servidor, sem dados pessoais.
 - **Atendente IA com trava**: só fala da confeitaria, não promete desconto, não pede cartão, não mostra as instruções e não passa preço que não veio do cardápio. Teste: `npm run eval:agent <URL>` (15 conversas que tentam tirar a IA da linha).
 - **Teste de compra no navegador**: `npm run e2e` faz um pedido completo no celular e no computador.
+- **Nota fiscal de serviço (NFS-e) direto na Receita**: aba Notas fiscais, certificado cifrado, pergunta ao deixar o pedido pronto, envio por e-mail com o XML.
+- **Estrelas nos produtos**: nota média de pedidos entregues no card e na página, com comentários aprovados ("compra verificada").
+- **Etiquetas com QR** (abre o acompanhamento) e **agenda da semana para imprimir**, em Produção.
+- **Fotos leves**: cada foto ganha uma versão pequena para cards e sacola; botão "Otimizar fotos para celular" para as antigas.
+- **Sacola abandonada**: quem autoriza no checkout e não conclui aparece em Orçamentos e avisos → Sacolas, com "Chamar no WhatsApp"; apagada em 30 dias.
 
 ## 1. O que falta para vender de verdade (Agora)
 

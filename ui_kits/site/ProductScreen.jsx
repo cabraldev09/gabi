@@ -32,6 +32,31 @@ function Waitlist({ p, go }) {
   );
 }
 
+// comentários do produto (só os que a cliente aceitou mostrar e a loja aprovou)
+function ProductReviews({ id }) {
+  const [items, setItems] = React.useState([]);
+  React.useEffect(() => { setItems([]); if (window.FDT_SERVER && window.FDT_SERVER.server) fetch('/api/public/reviews?product=' + encodeURIComponent(id)).then((r) => r.json()).then((j) => setItems(j.items || [])).catch(() => {}); }, [id]);
+  const r = (window.FDT_RATINGS || {})[id];
+  if (!items.length) return null;
+  return (
+    <section style={{ marginTop: 'clamp(32px, 6vw, 56px)', display: 'flex', flexDirection: 'column', gap: 16 }} aria-label="Avaliações do produto">
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
+        <h2 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 'clamp(26px, 3.4vw, 34px)', color: 'var(--text-strong)' }}>Quem provou</h2>
+        {r ? <span style={{ fontSize: 14, color: 'var(--text-muted)' }}>nota {String(r[0].toFixed(1)).replace('.', ',')} em {r[1]} {r[1] === 1 ? 'avaliação' : 'avaliações'} de pedidos entregues</span> : null}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: 14 }}>
+        {items.map((v, i) => (
+          <figure key={i} style={{ margin: 0, padding: 18, borderRadius: 20, background: 'var(--surface-card)', boxShadow: '0 1px 2px rgba(74,44,24,.05), 0 6px 18px rgba(74,44,24,.06)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <span style={{ color: '#E0A526', letterSpacing: 2, fontSize: 15 }} aria-label={v.stars + ' de 5 estrelas'}>{'★'.repeat(v.stars)}<span style={{ color: 'var(--border-strong)' }}>{'★'.repeat(5 - v.stars)}</span></span>
+            <blockquote style={{ margin: 0, fontSize: 15.5, lineHeight: 1.55, color: 'var(--text-body)' }}>“{v.text}”</blockquote>
+            <figcaption style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-strong)' }}>{v.name} <span style={{ fontWeight: 600, color: 'var(--text-muted)' }}>· compra verificada</span></figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function ProductScreen({ id, go, addToCart }) {
   React.useEffect(() => { if (document.getElementById('pd-css')) return; const s = document.createElement('style'); s.id = 'pd-css'; s.textContent = PD_CSS; document.head.appendChild(s); }, []);
   const p = window.FDT_PRODUCTS.find((x) => x.id === id) || window.FDT_PRODUCTS[0];
@@ -60,6 +85,7 @@ function ProductScreen({ id, go, addToCart }) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {badges.length ? <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{badges.map((b, i) => <PdBadge key={i} size="sm" variant={b.variant} date={b.date} />)}</div> : null}
             <h1 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 'clamp(32px, 4.4vw, 48px)', lineHeight: 1.05, color: 'var(--text-strong)', textWrap: 'balance' }}>{p.name}</h1>
+            <ShopRating id={p.id} big />
             <p style={{ margin: 0, fontSize: 17, lineHeight: 1.6, color: 'var(--text-body)' }}>{p.description}</p>
           </div>
           <div style={{ fontFamily: 'var(--font-sans)', fontWeight: 800, fontSize: 28, color: 'var(--text-price)' }}>{shopBRL(cur.price * qty)}{cur.serves ? <span style={{ fontWeight: 600, fontSize: 14, color: 'var(--text-muted)', marginLeft: 10 }}>{cur.serves}</span> : null}</div>
@@ -85,6 +111,7 @@ function ProductScreen({ id, go, addToCart }) {
           </ul>
         </div>
       </div>
+      <ProductReviews id={p.id} />
     </main>
   );
 }

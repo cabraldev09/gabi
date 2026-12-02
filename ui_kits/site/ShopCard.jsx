@@ -10,6 +10,7 @@ const SHOP_CSS = `
 .shop-media:focus-visible,.shop-fab:focus-visible{outline:3px solid var(--magenta-500);outline-offset:3px}
 .shop-body{display:flex;flex-direction:column;gap:6px;padding:14px 8px 0;flex:1}
 .shop-name{margin:0;font-family:var(--font-serif);font-weight:600;font-size:clamp(18px,2vw,21px);line-height:1.15;color:var(--text-strong);cursor:pointer;text-wrap:balance}
+.shop-rate{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:700;color:var(--text-body)}.shop-rate svg{color:#E0A526}.shop-rate small{font-weight:600;color:var(--text-muted)}
 .shop-desc{margin:0;font-size:13.5px;line-height:1.45;color:var(--text-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .shop-foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 4px 4px 8px}
 .shop-price{display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -57,11 +58,12 @@ function ShopCard({ product: p, onOpen, onAdd }) {
   return (
     <article className="shop-card">
       <button type="button" className="shop-media" onClick={onOpen} aria-label={'Ver ' + p.name} style={{ filter: p.soldOut ? 'grayscale(.6)' : 'none' }}>
-        <ShopPhoto src={p.image} alt={p.name} />
+        <ShopPhoto src={p.thumb || p.image} alt={p.name} />
         {badge ? <span style={{ position: 'absolute', top: 10, left: 10, maxWidth: 'calc(100% - 20px)', overflow: 'hidden', borderRadius: 999 }}><ScBadge size="sm" variant={badge.variant} date={badge.date}>{badge.label}</ScBadge></span> : null}
       </button>
       <div className="shop-body">
         <h3 className="shop-name" onClick={onOpen}>{p.name}</h3>
+        <ShopRating id={p.id} />
         {p.description ? <p className="shop-desc">{p.description}</p> : null}
       </div>
       <div className="shop-foot">
@@ -72,6 +74,14 @@ function ShopCard({ product: p, onOpen, onAdd }) {
       </div>
     </article>
   );
+}
+
+const SC_STAR = (fill) => <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8Z" fill={fill ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>;
+// nota média do produto (pedidos entregues e avaliados)
+function ShopRating({ id, big }) {
+  const r = (window.FDT_RATINGS || {})[id]; if (!r || !r[1]) return null;
+  const [avg, n] = r;
+  return <span className="shop-rate" style={big ? { fontSize: 15 } : undefined} aria-label={'Nota ' + String(avg).replace('.', ',') + ' de 5, ' + n + (n === 1 ? ' avaliação' : ' avaliações')}>{SC_STAR(true)}{String(avg.toFixed(1)).replace('.', ',')} <small>({n})</small></span>;
 }
 
 function ShopGrid({ products, go, addToCart, style }) {
@@ -87,7 +97,7 @@ function ShopGrid({ products, go, addToCart, style }) {
 function fdtImg(id, name) {
   const P = window.FDT_PRODUCTS || [];
   const p = (id && P.find((x) => x.id === id)) || (name && P.find((x) => x.name === name));
-  return p ? p.image : null;
+  return p ? (p.thumb || p.image) : null;   // versão pequena (cards, sacola, checkout)
 }
 
 function ItemLine({ item, size = 56 }) {
@@ -104,4 +114,4 @@ function ItemLine({ item, size = 56 }) {
   );
 }
 
-Object.assign(window, { ShopCard, ShopGrid, ShopPhoto, shopBRL, fdtImg, ItemLine });
+Object.assign(window, { ShopRating, ShopCard, ShopGrid, ShopPhoto, shopBRL, fdtImg, ItemLine });

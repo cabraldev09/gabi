@@ -2,7 +2,7 @@ const { Button: CkButton, OptionChips: CkChips, Icon: CkIcon, Logo: CkLogo, Paym
 
 function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
   const brl = window.FDT_brl;
-  const [f, setF] = React.useState({ name: '', cpf: '', whatsapp: '', email: '', complement: '', notes: '', pay: 'Pix', split: false, optin: true, cc: '', ccName: '', ccExp: '', ccCvv: '', inst: 1 });
+  const [f, setF] = React.useState({ name: '', cpf: '', whatsapp: '', email: '', complement: '', notes: '', pay: 'Pix', split: false, optin: true, help: false, cc: '', ccName: '', ccExp: '', ccCvv: '', inst: 1 });
   const [paying, setPaying] = React.useState(false);
   const P = window.FDT_PAY;
   const isCard = f.pay === 'Cartão de crédito';
@@ -15,6 +15,19 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
   const cpfValid = (v) => { const n = v.replace(/\D/g, ''); if (n.length !== 11 || /^(\d)\1+$/.test(n)) return false; const dv = (len) => { let s = 0; for (let i = 0; i < len; i++) s += +n[i] * (len + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; }; return dv(9) === +n[9] && dv(10) === +n[10]; };
   const cpfOk = cpfValid(f.cpf);
   const phone = (v) => v.replace(/\D/g, '').slice(0, 11).replace(/^(\d{2})(\d)/, '($1) $2').replace(/(\d{5})(\d{1,4})$/, '$1-$2');
+  // sacola abandonada: só com a caixa marcada; desmarcar apaga
+  const cartSid = React.useMemo(() => { try { let x = sessionStorage.getItem('fdt-cart-sid'); if (!/^[a-f0-9]{32}$/.test(x || '')) { x = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''); sessionStorage.setItem('fdt-cart-sid', x); } return x; } catch (e) { return null; } }, []);
+  const sentHelp = React.useRef(false);
+  React.useEffect(() => {
+    if (!srv || !cartSid || digital) return;
+    const ok = f.help && f.name.trim().length > 2 && f.whatsapp.replace(/\D/g, '').length >= 10;
+    if (!ok && !sentHelp.current) return;
+    const t = setTimeout(() => {
+      fetch('/api/public/cart-draft', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session: cartSid, consent: !!ok, name: f.name, phone: f.whatsapp, items: window.FDT_SERVER.site.items(cart), mode: checkout.mode, date: date ? fmtDay(date) : '' }) }).catch(() => {});
+      sentHelp.current = !!ok;
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [f.help, f.name, f.whatsapp]);
   const valid = f.name.trim().length > 2 && cpfOk && f.whatsapp.replace(/\D/g, '').length >= 10 && /.+@.+\..+/.test(f.email) && ccOk;
   const srv = !!(window.FDT_SERVER && window.FDT_SERVER.server);
   const [err, setErr] = React.useState(null);
@@ -37,7 +50,7 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
         cep: checkout.cep, address: checkout.address, complement: f.complement, quoteToken: checkout.quoteToken || (checkout.delivery && checkout.delivery.quoteToken),
         coupon: checkout.coupon || '', pay: f.pay, split: !!f.split, installments: f.inst, card: isCard ? { brand: ccBrand, last4: f.cc.replace(/\D/g, '').slice(-4) } : undefined, notes: f.notes,
       });
-      onPlaced(order);
+      try { sessionStorage.removeItem('fdt-cart-sid'); } catch (e) { /* ok */ } onPlaced(order);
     } catch (e) { setPaying(false); setErr({ msg: e.message, back: ['QUOTE', 'DATE', 'COUPON', 'NATAL'].includes(e.code) || e.status === 409 }); }
   };
   const placeNow = () => {
@@ -65,6 +78,7 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
             {field('whatsapp', 'WhatsApp', { placeholder: '(69) 99999-0000', inputMode: 'tel' })}
             {field('email', 'E-mail', { placeholder: 'voce@email.com', type: 'email' })}
           </div>
+          {srv && !digital ? <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 13.5, lineHeight: 1.45, color: 'var(--text-body)' }}><input type="checkbox" checked={f.help} onChange={(e) => setF({ ...f, help: e.target.checked })} style={{ width: 20, height: 20, accentColor: 'var(--magenta-500)', flex: 'none' }} /><span>Se eu não terminar o pedido, podem me chamar no WhatsApp para ajudar. <span style={{ color: 'var(--text-muted)' }}>(opcional; guardamos só nome, WhatsApp e a sacola, por até 30 dias)</span></span></label> : null}
           {checkout.mode === 'Entrega' ? <><div style={{ fontSize: 15, padding: '12px 14px', borderRadius: 'var(--radius-md)', background: 'var(--surface-card)', border: '1px solid var(--border-soft)' }}><b style={{ color: 'var(--text-strong)' }}>Entrega em</b><br />{checkout.address} · CEP {checkout.cep}<br /><button type="button" onClick={() => go('cart')} style={{ border: 'none', background: 'none', padding: 0, color: 'var(--magenta-500)', fontWeight: 700, fontSize: 13, textDecoration: 'underline', cursor: 'pointer' }}>Mudar endereço</button></div>{field('complement', 'Complemento ou ponto de referência (opcional)', { placeholder: 'Ex.: casa azul, portão preto' })}</> : null}
           {canSplit ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

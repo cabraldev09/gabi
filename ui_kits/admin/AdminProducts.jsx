@@ -1,7 +1,7 @@
 const { Button: PrButton, Icon: PrIcon, Badge: PrBadge, ProductCard: PrCard } = window.FlorDeTangerinaDesignSystem_d2b2d4;
 
-const prBlank = () => ({ id: '', cat: '', name: '', description: '', sizes: [{ label: '', serves: '', price: '' }], flavors: [], natal: false, mais: false, prazo: '', leadDays: 2, image: '', occasions: [], sub: '' });
-const prFromProduct = (p) => ({ id: p.id, cat: p.cat, name: p.name, description: p.description || '', sizes: p.sizes.map((s) => ({ label: s.label, serves: s.serves || '', price: String(s.price).replace('.', ',') })), flavors: p.flavors || [], natal: (p.badges || []).some((b) => b.variant === 'natal'), mais: (p.badges || []).some((b) => b.variant === 'mais-pedido'), prazo: ((p.badges || []).find((b) => b.variant === 'prazo') || {}).date || '', leadDays: p.leadDays ?? (window.FDT_LEAD[p.cat] || 2), image: p.image || '', occasions: window.fdtOccasionsOf ? window.fdtOccasionsOf(p) : (p.occasions || []), sub: window.fdtSubOf ? window.fdtSubOf(p) : (p.sub || '') });
+const prBlank = () => ({ id: '', cat: '', name: '', description: '', sizes: [{ label: '', serves: '', price: '' }], flavors: [], natal: false, mais: false, prazo: '', leadDays: 2, image: '', thumb: '', occasions: [], sub: '' });
+const prFromProduct = (p) => ({ id: p.id, cat: p.cat, name: p.name, description: p.description || '', sizes: p.sizes.map((s) => ({ label: s.label, serves: s.serves || '', price: String(s.price).replace('.', ',') })), flavors: p.flavors || [], natal: (p.badges || []).some((b) => b.variant === 'natal'), mais: (p.badges || []).some((b) => b.variant === 'mais-pedido'), prazo: ((p.badges || []).find((b) => b.variant === 'prazo') || {}).date || '', leadDays: p.leadDays ?? (window.FDT_LEAD[p.cat] || 2), image: p.image || '', thumb: p.thumb || '', occasions: window.fdtOccasionsOf ? window.fdtOccasionsOf(p) : (p.occasions || []), sub: window.fdtSubOf ? window.fdtSubOf(p) : (p.sub || '') });
 const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 
 function PrSection({ n, title, hint, children }) {
@@ -57,6 +57,21 @@ function PhotoDrop({ image, busy, onFile, onRemove }) {
 // apaga do servidor uma foto que ninguém mais usa (o servidor recusa se ainda estiver em um produto salvo)
 const dropUpload = (url) => { const m = /^\/media\/([a-f0-9]{24}\.(?:jpg|png|webp))$/.exec(url || ''); if (m && window.FDT_SERVER.server) fetch('/api/admin/uploads/' + m[1], { method: 'DELETE', credentials: 'same-origin', headers: { 'X-FDT': '1' } }).catch(() => {}); };
 
+// fotos: reduz no navegador (WebP) e envia; o servidor guarda e devolve o endereço /media/...
+const prLoadImage = (src) => new Promise((ok, fail) => { const img = new Image(); img.crossOrigin = 'anonymous'; img.onload = () => ok(img); img.onerror = () => fail(new Error('Não consegui ler essa imagem.')); img.src = src; });
+const prResize = (img, max, q) => { const k = Math.min(1, max / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height)); const c = document.createElement('canvas'); c.width = Math.round((img.naturalWidth || img.width) * k); c.height = Math.round((img.naturalHeight || img.height) * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/webp', q); };
+async function prUpload(dataUrl) { const r = await fetch('/api/admin/uploads', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-FDT': '1' }, body: JSON.stringify({ dataUrl }) }); const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Falha ao enviar a foto.'); return j.url; }
+// fotos já enviadas sem a versão pequena: gera e salva de uma vez
+async function optimizeAllPhotos(store) {
+  const todo = store.products.filter((p) => p.image && !p.thumb && /^\/media\//.test(p.image));
+  if (!todo.length) { window.FDT_SERVER.toast('Todas as fotos já estão otimizadas para celular.'); return; }
+  const done = {};
+  for (const p of todo) { try { const img = await prLoadImage(p.image); done[p.id] = await prUpload(prResize(img, 480, 0.8)); } catch (e) { /* pula a que falhar */ } }
+  const n = Object.keys(done).length;
+  if (n) window.FDT_STORE.save((s) => ({ ...s, products: s.products.map((p) => (done[p.id] ? { ...p, thumb: done[p.id] } : p)) }));
+  window.FDT_SERVER.toast(n ? n + ' foto(s) otimizada(s): os cards ficam mais leves no celular.' : 'Não consegui otimizar as fotos agora.', !n);
+}
+
 function ProductEditor({ store, initial, onClose: close }) {
   const fresh = React.useRef([]);   // fotos enviadas nesta edição
   const [photoBusy, setPhotoBusy] = React.useState(false);
@@ -72,7 +87,7 @@ function ProductEditor({ store, initial, onClose: close }) {
   const addFlavor = () => { const v = flavor.trim(); if (v && !f.flavors.includes(v)) set({ flavors: [...f.flavors, v] }); setFlavor(''); };
   const sizes = f.sizes.filter((s) => s.label.trim() || s.price).map((s) => ({ label: s.label.trim() || 'Único', serves: s.serves.trim() || undefined, price: Number(String(s.price).replace(/\./g, '').replace(',', '.')) || 0 }));
   const badges = [f.natal && { variant: 'natal' }, f.mais && { variant: 'mais-pedido' }, f.prazo && { variant: 'prazo', date: f.prazo }].filter(Boolean);
-  const product = { id: f.id || slug(f.name) + '-' + Date.now().toString(36).slice(-3), cat: f.cat || cats[0], name: f.name.trim(), description: f.description.trim(), badges, sizes: sizes.length ? sizes : [{ label: 'Único', price: 0 }], flavors: f.flavors, leadDays: Number(f.leadDays) || 1, image: f.image || undefined, occasions: f.occasions || [], sub: f.sub || undefined, active: true };
+  const product = { id: f.id || slug(f.name) + '-' + Date.now().toString(36).slice(-3), cat: f.cat || cats[0], name: f.name.trim(), description: f.description.trim(), badges, sizes: sizes.length ? sizes : [{ label: 'Único', price: 0 }], flavors: f.flavors, leadDays: Number(f.leadDays) || 1, image: f.image || undefined, thumb: (f.image && f.thumb) || undefined, occasions: f.occasions || [], sub: f.sub || undefined, active: true };
   const valid = product.name && sizes.length && sizes.every((s) => s.price > 0);
   const save = () => window.confirmSave({ title: f.id ? 'Salvar alterações em "' + product.name + '"?' : 'Publicar "' + product.name + '" no site?', changes: [product.cat, product.sizes.map((s) => s.label + ' ' + window.FDT_brl(s.price)).join(' · '), product.flavors.length ? product.flavors.length + ' sabor(es)' : 'Sem sabores', badges.length ? badges.length + ' selo(s)' : 'Sem selos'], confirm: f.id ? 'Salvar' : 'Publicar', saved: f.id ? 'Produto atualizado' : 'Produto publicado' }, () => {
     S.save((s) => {
@@ -80,21 +95,26 @@ function ProductEditor({ store, initial, onClose: close }) {
       return { ...s, products: exists ? s.products.map((p) => (p.id === f.id ? { ...p, ...product } : p)) : [product, ...s.products], recipes: { ...(s.recipes || {}), [product.id]: window.rowsToRecipe(recipeRows) } };
     });
     // depois de salvar, as fotos que ficaram para trás (a antiga e as testadas) saem do servidor
-    setTimeout(() => { [initial.image, ...fresh.current].filter((u) => u && u !== product.image).forEach(dropUpload); }, 1500);
+    setTimeout(() => { [initial.image, initial.thumb, ...fresh.current].filter((u) => u && u !== product.image && u !== product.thumb).forEach(dropUpload); }, 1500);
     close();
   });
   // foto: reduz no navegador (máx. 1200 px, WebP) e, com servidor, envia e guarda só o endereço (/media/...)
-  const onClose = () => { fresh.current.filter((u) => u !== initial.image).forEach(dropUpload); close(); };   // cancelou: o que foi enviado agora não fica guardado
-  const removePhoto = () => { if (fresh.current.includes(f.image)) { dropUpload(f.image); fresh.current = fresh.current.filter((u) => u !== f.image); } set({ image: '' }); };
+  const onClose = () => { fresh.current.filter((u) => u !== initial.image && u !== initial.thumb).forEach(dropUpload); close(); };   // cancelou: o que foi enviado agora não fica guardado
+  const removePhoto = () => { [f.image, f.thumb].forEach((u) => { if (u && fresh.current.includes(u)) { dropUpload(u); fresh.current = fresh.current.filter((x) => x !== u); } }); set({ image: '', thumb: '' }); };
   const onPhoto = async (file) => {
     if (!file) return;
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { window.FDT_SERVER.toast('Use uma foto JPG, PNG ou WebP.', true); return; }
     if (file.size > 20e6) { window.FDT_SERVER.toast('Foto grande demais (máx. 20 MB).', true); return; }
     try {
-      const url = URL.createObjectURL(file);
-      const dataUrl = await new Promise((ok, fail) => { const img = new Image(); img.onload = () => { const k = Math.min(1, 1200 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); ok(c.toDataURL('image/webp', 0.82)); }; img.onerror = () => fail(new Error('Não consegui ler essa imagem.')); img.src = url; });
       setPhotoBusy(true);
-      if (window.FDT_SERVER.server) { const r = await fetch('/api/admin/uploads', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-FDT': '1' }, body: JSON.stringify({ dataUrl }) }); const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Falha ao enviar a foto.'); if (fresh.current.includes(f.image)) { dropUpload(f.image); } fresh.current = [...fresh.current.filter((u) => u !== f.image), j.url]; set({ image: j.url }); } else set({ image: dataUrl });
+      const img = await prLoadImage(URL.createObjectURL(file));
+      const big = prResize(img, 1200, 0.82), small = prResize(img, 480, 0.8);   // grande para a página do produto; pequena para cards e sacola
+      if (window.FDT_SERVER.server) {
+        const [image, thumb] = [await prUpload(big), await prUpload(small)];
+        [f.image, f.thumb].forEach((u) => { if (u && fresh.current.includes(u)) dropUpload(u); });
+        fresh.current = [...fresh.current.filter((u) => u !== f.image && u !== f.thumb), image, thumb];
+        set({ image, thumb });
+      } else set({ image: big, thumb: small });
     } catch (x) { window.FDT_SERVER.toast(x.message, true); } finally { setPhotoBusy(false); }
   };
   const descLen = f.description.length;
@@ -242,7 +262,7 @@ function AdminProducts({ store }) {
   if (editing) return <ProductEditor store={store} initial={editing} onClose={() => setEditing(null)} />;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}><h1 style={ad.h1}>Produtos</h1><span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><PrButton variant="secondary" onClick={() => setManaging(!managing)}>Categorias e subcategorias</PrButton><PrButton icon="plus" onClick={() => setEditing({ ...prBlank(), cat: cat === 'Todas' ? store.categories[0] : cat })}>Novo produto</PrButton></span></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}><h1 style={ad.h1}>Produtos</h1><span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{store.products.some((p) => p.image && !p.thumb && /^\/media\//.test(p.image)) ? <PrButton variant="ghost" onClick={() => optimizeAllPhotos(store)}>Otimizar fotos para celular</PrButton> : null}<PrButton variant="secondary" onClick={() => setManaging(!managing)}>Categorias e subcategorias</PrButton><PrButton icon="plus" onClick={() => setEditing({ ...prBlank(), cat: cat === 'Todas' ? store.categories[0] : cat })}>Novo produto</PrButton></span></div>
       {managing ? <CategoryManager store={store} onClose={() => setManaging(false)} /> : null}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
         {['Todas', ...store.categories].map((c) => { const on = cat === c; return (
@@ -258,7 +278,7 @@ function AdminProducts({ store }) {
           <div key={p.id} style={{ ...ad.card, padding: 14, display: 'flex', flexDirection: 'column', gap: 10, opacity: p.active === false ? .6 : 1 }}>
             <div style={{ display: 'grid', gridTemplateColumns: '72px minmax(0,1fr) auto', gap: 12, alignItems: 'center' }}>
               <button type="button" onClick={() => setEditing(prFromProduct(p))} aria-label={'Editar foto de ' + p.name} style={{ width: 72, height: 72, borderRadius: 16, overflow: 'hidden', border: p.image ? 0 : '1.5px dashed var(--border-strong)', background: p.image ? 'var(--creme-200)' : 'var(--adm-soft)', padding: 0, cursor: 'pointer', display: 'grid', placeItems: 'center', color: 'var(--text-muted)' }}>
-                {p.image ? <img src={p.image} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, fontSize: 11, fontWeight: 800 }}><PrIcon name="plus" size={16} />Sem foto</span>}
+                {p.image ? <img src={p.thumb || p.image} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, fontSize: 11, fontWeight: 800 }}><PrIcon name="plus" size={16} />Sem foto</span>}
               </button>
               <div style={{ minWidth: 0 }}><b style={{ display: 'block', color: 'var(--text-strong)', fontSize: 15.5, lineHeight: 1.25 }}>{p.name}</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{p.cat} · a partir de {window.FDT_brl(Math.min(...p.sizes.map((s) => s.price)))}</span></div>
               <PrButton size="sm" variant="secondary" onClick={() => setEditing(prFromProduct(p))}>Editar</PrButton>

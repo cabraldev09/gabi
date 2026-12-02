@@ -41,6 +41,7 @@
     window.FDT_STORE.replace(patch);
     window.FDT_PAYMENTS_SIMULATED = !!ps.paymentsSimulated;
     window.FDT_CHAT = !!ps.chat;
+    window.FDT_RATINGS = ps.ratings || {};
     window.FDT_REWARDS = ps.rewards || { loyalty: true, referral: true, giftcard: true };
     const shop = ps.shop || {}; const wa = String(shop.whatsapp || '').replace(/\D/g, '');
     if (wa.length >= 10) { window.FDT_WA = wa.length <= 11 ? '55' + wa : wa; window.FDT_CONFIG.whatsapp = wa.length === 11 ? '(' + wa.slice(0, 2) + ') ' + wa.slice(2, 7) + '-' + wa.slice(7) : shop.whatsapp; }

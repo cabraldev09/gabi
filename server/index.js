@@ -82,6 +82,7 @@ async function initOnce() {
 
     const agent = require('./agent').create({ db, orders, outbox, whatsapp, catalog, ifood, env: process.env });
     const leads = require('./leads').create({ db, orders, catalog });
+    const carts = require('./carts').create({ db, orders, catalog });
 
     const getDelivery = async (code) => {
       const d = await db.prepare('SELECT * FROM deliveries WHERE order_code = ?').get(code); if (!d) return null;
@@ -126,7 +127,7 @@ async function initOnce() {
       });
       const promos = (await orders.getState('promos', [])).filter((x) => x.active);
       const agenda = await orders.getAgenda(); const taken = await orders.takenByDate(today);
-      return { now: Date.now(), today, products, categories: await orders.getState('categories', null), subcats: await orders.getState('subcats', null), promos, shop: await orders.getState('shop', {}), agenda: { ...agenda, taken }, giftbox: catalog.shared.FDT_GIFTBOX, paymentsSimulated: simulatedPayments, chat: await agent.webChatOn(), rewards: await rewards.config(), ready: await ready.publicList(products) };
+      return { now: Date.now(), today, products, categories: await orders.getState('categories', null), subcats: await orders.getState('subcats', null), promos, shop: await orders.getState('shop', {}), agenda: { ...agenda, taken }, giftbox: catalog.shared.FDT_GIFTBOX, paymentsSimulated: simulatedPayments, chat: await agent.webChatOn(), rewards: await rewards.config(), ready: await ready.publicList(products), ratings: await orders.productRatings() };
     }
     async function adminState() {
       const state = {};
@@ -148,7 +149,7 @@ async function initOnce() {
       return u;
     };
     // perfil "cozinha": vê pedidos, produção, agenda, estoque e motoboy; não mexe em dinheiro, cupons, chaves, IA nem usuários
-    const KITCHEN = [['GET', /^\/api\/admin\/(state|pulse|health)$/], ['PUT', /^\/api\/admin\/orders\/FT-\d+$/], ['PUT', /^\/api\/admin\/state\/(ingredients|stockLog)$/], [null, /^\/api\/admin\/ready(\/PE-[0-9a-f]{8})?$/],
+    const KITCHEN = [['GET', /^\/api\/admin\/(state|pulse|health|order-links)$/], ['PUT', /^\/api\/admin\/orders\/FT-\d+$/], ['PUT', /^\/api\/admin\/state\/(ingredients|stockLog)$/], [null, /^\/api\/admin\/ready(\/PE-[0-9a-f]{8})?$/],
       [null, /^\/api\/admin\/2fa\//], [null, /^\/api\/delivery\//], ['GET', /^\/api\/agenda$/]];
     const kitchenOk = (M, p) => KITCHEN.some(([m, re]) => (!m || m === M) && re.test(p));
     const ip = (req) => H.clientIp(req);
@@ -162,7 +163,7 @@ async function initOnce() {
       if (M === 'GET' && p === '/api/health') return send(res, 200, { ok: true });
 
       // tarefas de fundo: sem timer em serverless, então aproveitamos chamadas frequentes (estado público) para adiantar o essencial
-      if (M === 'GET' && (p === '/api/public/state' || p === '/api/health')) { outbox.tick().catch(() => {}); reconcileDeliveries().catch(() => {}); limiter.hit('maint:purge', 1, 12 * 3600e3).then((go) => go && Promise.all([agent.purgeOld(), leads.purgeOld(), rewards.releaseStale(), purgeOrphanUploads(), errors.purgeOld()])).catch((e) => console.error('limpeza:', e.message)); limiter.hit('maint:ready', 1, 5 * 60e3).then((go) => go && ready.releaseStale()).catch((e) => console.error('pronta entrega:', e.message)); }
+      if (M === 'GET' && (p === '/api/public/state' || p === '/api/health')) { outbox.tick().catch(() => {}); reconcileDeliveries().catch(() => {}); limiter.hit('maint:purge', 1, 12 * 3600e3).then((go) => go && Promise.all([agent.purgeOld(), leads.purgeOld(), rewards.releaseStale(), purgeOrphanUploads(), errors.purgeOld(), carts.purgeOld()])).catch((e) => console.error('limpeza:', e.message)); limiter.hit('maint:ready', 1, 5 * 60e3).then((go) => go && ready.releaseStale()).catch((e) => console.error('pronta entrega:', e.message)); }
 
       // ----- webhooks (assinatura própria) -----
       if (M === 'POST' && p === '/api/ifood/webhook') {
@@ -220,7 +221,7 @@ async function initOnce() {
 
       // ----- público: vitrine, cotação, cupom, pedido, acompanhamento -----
       if (M === 'GET' && p === '/api/public/state') return send(res, 200, await publicState());
-      if (M === 'GET' && p === '/api/public/reviews') return send(res, 200, { items: await orders.publicReviews() });
+      if (M === 'GET' && p === '/api/public/reviews') { const pid = url.searchParams.get('product'); return send(res, 200, { items: pid ? await orders.productReviews(String(pid).slice(0, 80)) : await orders.publicReviews() }); }
       // benefícios da cliente (fidelidade, cupons, código de amiga, vales comprados): quem prova é o token de um pedido dela
       if (M === 'GET' && p === '/api/public/rewards') {
         if (!(await limiter.hit('rewards:' + ip(req), 120, 10 * 60e3))) throw httpError(429, 'Muitas consultas.');
@@ -267,10 +268,14 @@ async function initOnce() {
         const r = catalog.applyCoupon(b.coupon, { subtotalCents, feeCents: qv ? qv.finalCents : 0, returning: null, coupons: await orders.getState('coupons', []), today: catalog.todayISO() });   // CPF/telefone não entram aqui (senão virava consulta de "quem já comprou"); o pedido confere de verdade
         return send(res, 200, r.ok ? { ok: true, code: r.coupon.code, type: r.coupon.type, discount: catalog.reais(r.discountCents), pendingFirst: !!r.coupon.firstOnly, msg: r.msg } : { ok: false, msg: r.msg });
       }
+      if (M === 'POST' && p === '/api/public/cart-draft') {   // só com autorização da cliente (caixa no checkout)
+        if (!(await limiter.hit('cart:' + ip(req), 30, 10 * 60e3))) return send(res, 200, { ok: true, saved: false });
+        return send(res, 200, await carts.savePublic(parseJson(await readBody(req, 20e3))));
+      }
       if (M === 'POST' && p === '/api/orders') {
         if (!(await limiter.hit('order:' + ip(req), Number(process.env.ORDER_RATE_LIMIT) || 10, 3600e3))) throw httpError(429, 'Muitos pedidos deste dispositivo. Fale com a gente pelo WhatsApp.');
         const r = await checkout.createOrder(parseJson(await readBody(req, 60e3)));
-        outbox.tick().catch(() => {});
+        outbox.tick().catch(() => {}); carts.convert(r.order.customer.whatsapp, r.order.code).catch(() => {});
         return send(res, 201, { order: await orders.publicOrder({ code: r.order.code, status: r.order.status, data: JSON.stringify(r.order) }), token: r.trackToken });
       }
       let m = p.match(/^\/api\/orders\/(FT-\d+)$/);
@@ -357,8 +362,14 @@ async function initOnce() {
         if (M === 'POST' && p === '/api/admin/backup') return send(res, 200, { file: 'o Supabase faz backup automático do banco; não é preciso um botão aqui' });
         // agente de IA
         if (p.startsWith('/api/admin/agent')) return agent.adminRoute(req, res, url, { readBody, parseJson, send, httpError, user: u });
+        if (p === '/api/admin/carts' || p.startsWith('/api/admin/carts/')) return carts.adminRoute(req, res, url, { readBody, parseJson, send });
         if (p.startsWith('/api/admin/leads')) return leads.adminRoute(req, res, url, { readBody, parseJson, send });
         if (p.startsWith('/api/admin/rewards')) return rewards.adminRoute(req, res, url, { send });
+        if (M === 'GET' && p === '/api/admin/order-links') {   // etiquetas: link de acompanhamento (com o código secreto) de cada pedido
+          const codes = String(url.searchParams.get('codes') || '').split(',').filter((c) => /^FT-\d+$/.test(c)).slice(0, 60); const links = {};
+          for (const c of codes) { const r = await db.prepare('SELECT track_token FROM orders WHERE code = ?').get(c); if (r && r.track_token) links[c] = PUBLIC_URL + '/pedido/' + c + '?t=' + r.track_token; }
+          return send(res, 200, { links });
+        }
         if (p === '/api/admin/nfse' || p.startsWith('/api/admin/nfse/')) return nfse.adminRoute(req, res, url, { readBody, parseJson, send });
         if (p === '/api/admin/errors') {
           if (M === 'GET') return send(res, 200, { items: await errors.list() });
@@ -427,7 +438,7 @@ async function initOnce() {
       }
     }
 
-    return { requestHandler, db, outbox, orders, whatsapp, auth, checkout, quote, ready, errors, nfse, nfseCerts, purgeOrphanUploads, agent, boot, simulatedPayments, liveIfood, emailer, reconcileDeliveries };
+    return { requestHandler, db, outbox, orders, whatsapp, auth, checkout, quote, ready, errors, carts, nfse, nfseCerts, purgeOrphanUploads, agent, boot, simulatedPayments, liveIfood, emailer, reconcileDeliveries };
   }
 }
 

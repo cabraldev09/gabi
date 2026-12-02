@@ -43,7 +43,7 @@ function ReadyCard({ r, go, addToCart }) {
   return (
     <article className="shop-card">
       <button type="button" className="shop-media" onClick={open} aria-label={'Ver ' + r.product.name}>
-        <ShopPhoto src={r.product.image} alt={r.product.name} />
+        <ShopPhoto src={r.product.thumb || r.product.image} alt={r.product.name} />
         <span className="rd-tag"><span className="rd-dot" aria-hidden="true"></span>Pronta entrega</span>
       </button>
       <div className="shop-body">

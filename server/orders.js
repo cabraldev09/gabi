@@ -161,6 +161,10 @@ function create(db, outbox) {
   }
   // avaliações para a vitrine: só com aceite da cliente + aprovação da loja; só o primeiro nome
   const publicReviews = async () => (await q("SELECT r.stars, r.text, r.created_at, u.name, (SELECT name FROM order_items WHERE order_code = r.order_code ORDER BY id LIMIT 1) AS item FROM reviews r JOIN orders o ON o.code = r.order_code JOIN customers u ON u.id = o.customer_id WHERE r.public = 1 AND r.approved = 1 AND r.stars >= 4 AND length(COALESCE(r.text, '')) >= 10 ORDER BY r.created_at DESC LIMIT 9").all()).map((r) => ({ stars: r.stars, text: r.text, name: String(r.name || '').trim().split(/\s+/)[0] || 'Cliente', item: r.item || '', at: r.created_at }));
+  // nota média por produto: todas as avaliações de pedidos entregues (só a estrela; sem nome nem texto)
+  const productRatings = async () => Object.fromEntries((await q('SELECT oi.product_id pid, AVG(r.stars) a, COUNT(DISTINCT r.order_code) n FROM reviews r JOIN order_items oi ON oi.order_code = r.order_code WHERE oi.product_id IS NOT NULL GROUP BY oi.product_id').all()).map((r) => [r.pid, [Math.round(Number(r.a) * 10) / 10, Number(r.n)]]));
+  // comentários de um produto: mesma regra da vitrine (aceite da cliente + aprovação da loja), qualquer nota
+  const productReviews = async (pid) => (await q("SELECT DISTINCT r.order_code, r.stars, r.text, r.created_at, u.name FROM reviews r JOIN orders o ON o.code = r.order_code JOIN customers u ON u.id = o.customer_id JOIN order_items oi ON oi.order_code = r.order_code WHERE oi.product_id = ? AND r.public = 1 AND r.approved = 1 AND length(COALESCE(r.text, '')) >= 10 ORDER BY r.created_at DESC LIMIT 6").all(pid)).map((r) => ({ stars: r.stars, text: r.text, name: String(r.name || '').trim().split(/\s+/)[0] || 'Cliente', at: r.created_at }));
   const reviewOf = async (code) => (await q('SELECT stars, text, public, approved, created_at FROM reviews WHERE order_code = ?').get(code)) || null;
   const setApproved = async (code, v) => { if (!(await reviewOf(code))) throw httpError(404, 'Avaliação não encontrada.'); await q('UPDATE reviews SET approved = ? WHERE order_code = ?').run(v ? 1 : 0, code); };
   const returning = async ({ cpf, phone }) => { const c = digits(cpf), p = normPhone(phone).digits; if (c.length < 11 && p.length < 12) return null; return !!(await q("SELECT 1 FROM orders o JOIN customers u ON u.id = o.customer_id WHERE o.status <> 'recebido' AND o.mode <> 'Digital' AND ((? <> '' AND u.cpf = ?) OR (? <> '' AND u.phone = ?)) LIMIT 1").get(c.length === 11 ? c : '', c, p, p)); };
@@ -197,7 +201,7 @@ function create(db, outbox) {
   // Pedido ainda "recebido" (aguardando pagamento) segura a vaga por 30 min; depois solta, senão qualquer um lotaria a agenda sem pagar.
   const takenByDate = async (fromISO) => Object.fromEntries((await q("SELECT delivery_date d, COUNT(*) n FROM orders WHERE delivery_date >= ? AND delivery_date IS NOT NULL AND (status <> 'recebido' OR created_at >= ?) GROUP BY delivery_date").all(fromISO, new Date(Date.now() - 30 * 60e3).toISOString().slice(0, 16))).map((r) => [r.d, Number(r.n)]));
 
-  return { setOnPaid, syncOrder, applyDelivery, getState, putState, revOf, saveTemplates, getAgenda, saveAgenda, takenByDate, orderByToken, publicOrder, addReview, publicReviews, reviewOf, setApproved, returning, normPhone, reoptIn, optOut, emailOptOut, PIPELINE, STATE_KEYS };
+  return { setOnPaid, syncOrder, applyDelivery, getState, putState, revOf, saveTemplates, getAgenda, saveAgenda, takenByDate, orderByToken, publicOrder, addReview, publicReviews, productRatings, productReviews, reviewOf, setApproved, returning, normPhone, reoptIn, optOut, emailOptOut, PIPELINE, STATE_KEYS };
 }
 
 module.exports = { create, normPhone, PIPELINE, STATE_KEYS };
