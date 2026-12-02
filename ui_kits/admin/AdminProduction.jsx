@@ -49,21 +49,6 @@ function pdPrintWindow(title, css, body) {
 }
 const pdEsc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// etiquetas da embalagem: código, cliente, itens, entrega/retirada, código de entrega e QR do acompanhamento
-async function printLabels(orders, dayLabel) {
-  if (!orders.length) return window.FDT_SERVER.toast('Nenhum pedido neste dia.', true);
-  let links = {};
-  if (window.FDT_SERVER.server) { try { const r = await fetch('/api/admin/order-links?codes=' + orders.map((o) => o.code).join(','), { credentials: 'same-origin' }); links = (await r.json()).links || {}; } catch (e) { /* sem QR */ } }
-  let qr = null; try { qr = await loadQr(); } catch (e) { /* sem QR */ }
-  const qrOf = (url) => { if (!qr || !url) return ''; const g = qr(0, 'M'); g.addData(url); g.make(); return `<img class="qr" src="${g.createDataURL(3, 2)}" alt="">`; };
-  const body = '<div class="grid">' + orders.map((o) => `<div class="lbl"><div class="top"><div><div class="brand">Flor de Tangerina</div><div class="code">${pdEsc(o.code)}</div><div class="who">${pdEsc(o.customer.name)}</div></div>${qrOf(links[o.code])}</div>
-    <div class="items">${o.items.map((i) => `${i.qty}× ${pdEsc(i.name)}${i.size ? ' · ' + pdEsc(i.size) : ''}${i.flavor ? ' · ' + pdEsc(i.flavor) : ''}`).join('<br>')}</div>
-    <div class="foot"><span>${o.mode === 'Entrega' ? '<b>Entrega</b> · ' + pdEsc(window.FDT_WHERE ? window.FDT_WHERE(o) : o.address) : '<b>Retirada</b> no ateliê'} · ${pdEsc(o.date)}</span>${o.mode === 'Entrega' && o.deliveryCode ? `<span class="dc">Código ${pdEsc(o.deliveryCode)}</span>` : ''}</div>
-    ${o.gift ? `<div class="gift">Presente para <b>${pdEsc(o.gift.to)}</b>${o.gift.from ? ' · de ' + pdEsc(o.gift.from) : ''}</div>` : ''}</div>`).join('') + '</div>';
-  const css = '.grid{display:grid;grid-template-columns:repeat(2,90mm);gap:5mm}.lbl{width:90mm;min-height:60mm;border:1px dashed #b9a99a;border-radius:4mm;padding:4mm;display:flex;flex-direction:column;gap:2.5mm;break-inside:avoid}.top{display:flex;justify-content:space-between;gap:3mm}.brand{font:italic 600 13px Georgia,serif;color:#c2185b}.code{font-size:22px;font-weight:800;letter-spacing:.02em}.who{font-size:14px;font-weight:700}.qr{width:24mm;height:24mm;image-rendering:pixelated}.items{font-size:12.5px;flex:1}.foot{display:flex;justify-content:space-between;gap:3mm;font-size:11.5px;border-top:1px solid #e8dccf;padding-top:2mm}.dc{font-weight:800;white-space:nowrap}.gift{font-size:11.5px;color:#c2185b}';
-  pdPrintWindow('Etiquetas ' + dayLabel, css, `<h1>Etiquetas · ${pdEsc(dayLabel)} · ${orders.length} pedido(s)</h1><p style="margin:0 0 8px;color:#7a5a48">O QR abre o acompanhamento do pedido (a cliente pode ler com a câmera).</p>` + body);
-}
-
 // agenda da semana para imprimir e deixar na cozinha
 function printWeek(days, byDay, store) {
   const cols = days.slice(0, 7).map((d) => { const k = pdKey(d); const os = byDay(k); const tot = {}; os.forEach((o) => o.items.forEach((i) => { if (i.ready) return; const n = i.name + (i.size ? ' · ' + i.size : ''); tot[n] = (tot[n] || 0) + (i.qty || 1); }));
@@ -96,7 +81,7 @@ function AdminProduction({ store }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
         <div><h1 style={ad.h1}>Produção</h1><span style={{ fontSize: 14, color: 'var(--text-muted)' }}>O que fazer em cada dia, com insumos e custo.</span></div>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><PdButton size="sm" variant="secondary" onClick={() => shift(-7)}>← Semana</PdButton><PdButton size="sm" variant="secondary" onClick={() => shift(7)}>Semana →</PdButton><PdButton size="sm" variant="ghost" icon="calendar" onClick={() => printWeek(days, byDay, store)}>Imprimir semana</PdButton><PdButton size="sm" icon="gift" onClick={() => printLabels(dayOrders, sel)}>Etiquetas do dia</PdButton></div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><PdButton size="sm" variant="secondary" onClick={() => shift(-7)}>← Semana</PdButton><PdButton size="sm" variant="secondary" onClick={() => shift(7)}>Semana →</PdButton><PdButton size="sm" icon="calendar" onClick={() => printWeek(days, byDay, store)}>Imprimir semana</PdButton></div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(76px, 1fr))', gap: 6, overflowX: 'auto', scrollSnapType: 'x mandatory', paddingBottom: 4 }}>
         {days.map((d) => { const k = pdKey(d); const n = byDay(k).length; const on = k === sel; const closed = !window.FDT_AGENDA.state(d).open; const isToday = k === pdKey(today); return (

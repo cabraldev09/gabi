@@ -31,7 +31,7 @@ Esforço: P (horas), M (1–3 dias), G (1 semana ou mais).
 - **Teste de compra no navegador**: `npm run e2e` faz um pedido completo no celular e no computador.
 - **Nota fiscal de serviço (NFS-e) direto na Receita**: aba Notas fiscais, certificado cifrado, pergunta ao deixar o pedido pronto, envio por e-mail com o XML.
 - **Estrelas nos produtos**: nota média de pedidos entregues no card e na página, com comentários aprovados ("compra verificada").
-- **Etiquetas com QR** (abre o acompanhamento) e **agenda da semana para imprimir**, em Produção.
+- **Agenda da semana para imprimir**, em Produção (o que fazer em cada dia e os pedidos).
 - **Fotos leves**: cada foto ganha uma versão pequena para cards e sacola; botão "Otimizar fotos para celular" para as antigas.
 - **Sacola abandonada**: quem autoriza no checkout e não conclui aparece em Orçamentos e avisos → Sacolas, com "Chamar no WhatsApp"; apagada em 30 dias.
 

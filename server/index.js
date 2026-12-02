@@ -149,7 +149,7 @@ async function initOnce() {
       return u;
     };
     // perfil "cozinha": vê pedidos, produção, agenda, estoque e motoboy; não mexe em dinheiro, cupons, chaves, IA nem usuários
-    const KITCHEN = [['GET', /^\/api\/admin\/(state|pulse|health|order-links)$/], ['PUT', /^\/api\/admin\/orders\/FT-\d+$/], ['PUT', /^\/api\/admin\/state\/(ingredients|stockLog)$/], [null, /^\/api\/admin\/ready(\/PE-[0-9a-f]{8})?$/],
+    const KITCHEN = [['GET', /^\/api\/admin\/(state|pulse|health)$/], ['PUT', /^\/api\/admin\/orders\/FT-\d+$/], ['PUT', /^\/api\/admin\/state\/(ingredients|stockLog)$/], [null, /^\/api\/admin\/ready(\/PE-[0-9a-f]{8})?$/],
       [null, /^\/api\/admin\/2fa\//], [null, /^\/api\/delivery\//], ['GET', /^\/api\/agenda$/]];
     const kitchenOk = (M, p) => KITCHEN.some(([m, re]) => (!m || m === M) && re.test(p));
     const ip = (req) => H.clientIp(req);
@@ -365,11 +365,6 @@ async function initOnce() {
         if (p === '/api/admin/carts' || p.startsWith('/api/admin/carts/')) return carts.adminRoute(req, res, url, { readBody, parseJson, send });
         if (p.startsWith('/api/admin/leads')) return leads.adminRoute(req, res, url, { readBody, parseJson, send });
         if (p.startsWith('/api/admin/rewards')) return rewards.adminRoute(req, res, url, { send });
-        if (M === 'GET' && p === '/api/admin/order-links') {   // etiquetas: link de acompanhamento (com o código secreto) de cada pedido
-          const codes = String(url.searchParams.get('codes') || '').split(',').filter((c) => /^FT-\d+$/.test(c)).slice(0, 60); const links = {};
-          for (const c of codes) { const r = await db.prepare('SELECT track_token FROM orders WHERE code = ?').get(c); if (r && r.track_token) links[c] = PUBLIC_URL + '/pedido/' + c + '?t=' + r.track_token; }
-          return send(res, 200, { links });
-        }
         if (p === '/api/admin/nfse' || p.startsWith('/api/admin/nfse/')) return nfse.adminRoute(req, res, url, { readBody, parseJson, send });
         if (p === '/api/admin/errors') {
           if (M === 'GET') return send(res, 200, { items: await errors.list() });
