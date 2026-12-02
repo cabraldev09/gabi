@@ -4,6 +4,7 @@
   "../site/Notifications.jsx",
   "../site/PromoCombo.jsx",
   "../site/Occasions.jsx",
+  "AdminIcons.jsx",
   "AdminScreens.jsx",
   "AdminProducts.jsx",
   "AdminMore.jsx",

@@ -20,7 +20,7 @@ function IntegCard({ id, name, mark, color, desc, fields, value, onSave, docs })
         <BrandTile brand={mark} />
         <span style={{ flex: '1 1 200px', minWidth: 0 }}><b style={{ display: 'block', fontSize: 16, color: 'var(--text-strong)' }}>{name}</b><span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{desc}</span></span>
         <span style={{ fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: status[1], color: status[2], whiteSpace: 'nowrap' }}>{status[0]}{value.ok && value.env ? ' · ' + (value.env === 'Produção' ? 'produção' : 'testes') : ''}</span>
-        <StIcon name="chevron-down" size={18} style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .3s ease' }} />
+        <AdIco name="chevron-down" size={18} style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .3s ease' }} />
       </button>
       {open ? (
         <div className="fdt-pop" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '0 16px 16px', borderTop: '1px solid var(--border-soft)', paddingTop: 14 }}>
@@ -125,14 +125,6 @@ const ST_CSS = `
 @media (max-width:900px){.st-wrap{grid-template-columns:minmax(0,1fr);gap:16px}.st-nav{position:static;flex-direction:row;overflow-x:auto;scrollbar-width:none;padding:6px}.st-nav::-webkit-scrollbar{display:none}.st-tab{flex:none;min-height:42px;padding:0 12px 0 6px}.st-tab small{display:none}.st-tab .st-ic{width:30px;height:30px}.st-row{grid-template-columns:minmax(0,1fr);gap:10px;padding:16px}}
 @media (max-width:820px){.st-save{bottom:calc(84px + env(safe-area-inset-bottom))}}
 `;
-const stSvg = (d) => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: d }} />;
-const ST_ICONS = {
-  loja: '<path d="M3 9.5 4.5 4h15L21 9.5"/><path d="M3 9.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8M10 20v-5h4v5"/>',
-  sobre: '<path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14l-4-3H6a2 2 0 0 1-2-2Z"/><path d="M8 8h8M8 12h5"/>',
-  seguranca: '<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6Z"/><path d="m9 12 2 2 4-4"/>',
-  saude: '<path d="M3 12h4l2-5 4 10 2-5h6"/>',
-  integracoes: '<path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0Z"/><path d="M12 16v5"/>',
-};
 function SiteHealth() {
   const [h, setH] = React.useState(null); const [errs, setErrs] = React.useState(null);
   const api = (m) => fetch('/api/admin/errors', { method: m, credentials: 'same-origin', headers: { 'X-FDT': '1' } }).then((r) => r.json());
@@ -218,7 +210,7 @@ function AdminSettings({ store }) {
         <nav className="st-nav" aria-label="Seções das configurações">
           {tabs.map(([id, label, sub]) => (
             <button key={id} type="button" className={'st-tab' + (cur === id ? ' is-on' : '')} aria-current={cur === id ? 'page' : undefined} onClick={() => setTab(id)}>
-              <span className="st-ic">{stSvg(ST_ICONS[id])}</span><span style={{ minWidth: 0 }}>{label}<small>{sub}</small></span>
+              <span className="st-ic"><AdIco name={id} size={18} /></span><span style={{ minWidth: 0 }}>{label}<small>{sub}</small></span>
             </button>
           ))}
         </nav>

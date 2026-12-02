@@ -2,7 +2,7 @@ const { Button: AdButton, Icon: AdIcon, Badge: AdBadge, OptionChips: AdChips, Lo
 
 const ad = {
   h1: { margin: 0, fontFamily: 'var(--font-serif)', fontWeight: 500, fontSize: 'clamp(26px, 3vw, 32px)', lineHeight: 1.1, color: 'var(--text-strong)' },
-  card: { background: 'var(--surface-card)', border: '1px solid var(--border-soft)', borderRadius: 18, padding: 20, boxShadow: '0 1px 2px rgba(40,28,18,.04), 0 6px 20px rgba(40,28,18,.04)' },
+  card: { background: 'var(--surface-card)', border: '1px solid var(--border-soft)', borderRadius: 18, padding: 20, boxShadow: 'var(--adm-shadow)' },
   label: { fontSize: 13, fontWeight: 700, color: 'var(--text-strong)' },
   input: { height: 44, padding: '0 12px', borderRadius: 12, border: '1px solid var(--border-strong)', background: 'var(--adm-input)', transition: 'border-color .15s, box-shadow .15s', fontFamily: 'var(--font-sans)', fontSize: 15, color: 'var(--text-strong)', width: '100%', boxSizing: 'border-box' },
   th: { textAlign: 'left', padding: '10px 12px', fontSize: 13, fontWeight: 700, color: 'var(--text-muted)', borderBottom: '1px solid var(--border-soft)', background: 'var(--surface-page)', whiteSpace: 'nowrap' },
@@ -14,7 +14,7 @@ function AdPageHeader({ title, subtitle, actions, logo }) {
   return (
     <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
-        {logo || null}
+        {logo || <AdAreaChip />}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
           <h1 style={ad.h1}>{title}</h1>
           {subtitle ? <p style={{ margin: 0, fontSize: 14, color: 'var(--text-muted)' }}>{subtitle}</p> : null}
@@ -41,6 +41,129 @@ function BrandTile({ brand, size = 44 }) {
   if (brand === 'efi') return <span style={{ ...box, background: '#fff', border: '1px solid var(--border-soft)' }}><img src="/assets/brands/efi-color.svg" alt="Efí Bank" style={{ width: '80%', height: 'auto', display: 'block' }} /></span>;
   if (brand === 'whatsapp') return <span style={{ ...box, background: 'var(--action-whatsapp, #1E7A4C)', color: '#fff' }}><AdIcon name="brand-whatsapp" size={Math.round(size * .5)} /></span>;
   return <span style={{ ...box, background: 'var(--magenta-50)', color: 'var(--magenta-500)' }}><AdIcon name="mail" size={Math.round(size * .46)} /></span>;
+}
+
+// ícone da tela atual na cor da área (Operação, Vendas, Cardápio, Atendimento, Sistema): ajuda a se localizar
+function AdAreaChip() {
+  const n = (window.FDT_ADM_NAV || []).find((x) => x[0] === window.FDT_ADM_TAB); if (!n) return null;
+  return <span data-area={n[3]} className="ad-areachip" aria-hidden="true"><AdIco name={n[2]} size={24} /></span>;
+}
+
+// variação percentual com seta; good='up' quando subir é bom (vendas), 'down' quando cair é bom (cancelamentos)
+function AdDelta({ v, good = 'up', vs }) {
+  if (v == null || !isFinite(v)) return <span style={{ fontSize: 12.5, color: 'var(--text-muted)', fontWeight: 600 }}>{vs ? 'sem dados para comparar' : '—'}</span>;
+  const up = v > 0, flat = v === 0, ok = flat ? null : (up === (good === 'up'));
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 12.5 }}>
+      <span className="ad-delta" style={{ color: ok == null ? 'var(--text-muted)' : ok ? 'var(--good)' : 'var(--bad)', background: ok == null ? 'var(--adm-hover)' : ok ? 'var(--good-bg)' : 'var(--bad-bg)' }}>
+        {flat ? null : <AdIco name={up ? 'trend-up' : 'trend-down'} size={14} />}{flat ? '0%' : (up ? '+' : '−') + Math.abs(Math.round(v)) + '%'}
+      </span>
+      {vs ? <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>vs. {vs}</span> : null}
+    </span>
+  );
+}
+
+// minigráfico de tendência (linha + área), sem eixo: mostra o formato da semana/mês
+function AdSpark({ data, color = 'var(--a-ac, var(--chart-1))', height = 36, label }) {
+  const pts = (data || []).map(Number); const uid = React.useMemo(() => 'sp' + Math.random().toString(36).slice(2, 8), []);
+  if (pts.length < 2) return null;
+  const W = 120, H = height, max = Math.max(...pts, 1), min = Math.min(...pts, 0), r = max - min || 1;
+  const xy = pts.map((v, i) => [(i / (pts.length - 1)) * W, H - 3 - ((v - min) / r) * (H - 6)]);
+  const line = xy.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" width="100%" height={H} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : 'true'} style={{ display: 'block', color }}>
+      <defs><linearGradient id={uid} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="currentColor" stopOpacity=".22" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></linearGradient></defs>
+      <path d={line + ` L${W} ${H} L0 ${H} Z`} fill={`url(#${uid})`} />
+      <path d={line} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={xy[xy.length - 1][0]} cy={xy[xy.length - 1][1]} r="3" fill="currentColor" />
+    </svg>
+  );
+}
+
+// cartão de indicador: ícone da área, número grande, variação e minigráfico
+function AdKpi({ icon, area = 'op', label, value, delta, good, vs, spark, hint }) {
+  return (
+    <div data-area={area} className="ad-kpi" style={{ ...ad.card }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <span className="ad-kpi-ic" aria-hidden="true"><AdIco name={icon} size={18} /></span>
+        <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-body)', minWidth: 0 }}>{label}</span>
+      </div>
+      <span className="ad-kpi-v">{value}</span>
+      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+          {delta !== undefined ? <AdDelta v={delta} good={good} vs={vs} /> : null}
+          {hint ? <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-muted)' }}>{hint}</span> : null}
+        </div>
+        {spark ? <div className="ad-kpi-spark" style={{ width: 96, flex: 'none' }}><AdSpark data={spark} /></div> : null}
+      </div>
+    </div>
+  );
+}
+
+// gráfico de barras com grade, média e período anterior tracejado. data: [{ label, value, title? }], prev: números alinhados
+function useAdWidth(fallback = 600) {
+  const ref = React.useRef(null); const [w, setW] = React.useState(fallback);
+  React.useLayoutEffect(() => {
+    const el = ref.current; if (!el) return; const set = () => setW(Math.max(240, Math.round(el.getBoundingClientRect().width)));
+    set(); if (!window.ResizeObserver) return; const ro = new ResizeObserver(set); ro.observe(el); return () => ro.disconnect();
+  }, []);
+  return [ref, w];
+}
+function AdBarChart({ data, prev, fmt = (v) => v, highlight, height = 200, label, avg = true, tickEvery = 1 }) {
+  const [box, boxW] = useAdWidth();
+  const vals = data.map((d) => Number(d.value) || 0); const pv = (prev || []).map((x) => Number(x) || 0);
+  const top = Math.max(1, ...vals, ...pv); const nice = (() => { const p = Math.pow(10, Math.floor(Math.log10(top))); const m = top / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; })();
+  const W = boxW, H = height, autoTick = Math.max(tickEvery, Math.ceil(data.length / Math.max(4, Math.floor(boxW / 34)))), L = 44, B = 24, T = 10, cw = (W - L - 8) / data.length, bw = Math.min(40, cw * .6);
+  const y = (v) => T + (H - T - B) * (1 - v / nice);
+  const mean = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+  const prevLine = pv.length ? pv.map((v, i) => (i ? 'L' : 'M') + (L + cw * i + cw / 2).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ') : null;
+  return (
+    <div ref={box} style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={label} style={{ display: 'block', overflow: 'visible', fontFamily: 'var(--font-sans)' }}>
+        {[0, .5, 1].map((f) => (
+          <g key={f}>
+            <line x1={L} x2={W - 4} y1={y(nice * f)} y2={y(nice * f)} stroke="var(--chart-grid)" strokeWidth="1" />
+            <text x={L - 8} y={y(nice * f) + 4} textAnchor="end" fontSize="11" fill="var(--text-muted)">{fmt(nice * f, true)}</text>
+          </g>
+        ))}
+        {data.map((d, i) => {
+          const v = vals[i], h = Math.max(v ? 3 : 0, (H - T - B) - (y(v) - T)); const x = L + cw * i + (cw - bw) / 2; const hi = highlight != null && highlight === i;
+          return (
+            <g key={i} className="ad-bar" tabIndex={0} aria-label={(d.title || d.label) + ': ' + fmt(v)}>
+              <title>{(d.title || d.label) + ': ' + fmt(v) + (pv.length ? ' (antes: ' + fmt(pv[i] || 0) + ')' : '')}</title>
+              <rect x={L + cw * i} y={T} width={cw} height={H - T - B} fill="transparent" />
+              {v ? <rect x={x} y={y(v)} width={bw} height={h} rx={Math.min(6, bw / 3)} fill="var(--chart-1)" opacity={highlight == null || hi ? 1 : .55} /> : <rect x={x} y={H - B - 2} width={bw} height="2" rx="1" fill="var(--chart-grid)" />}
+              {i % autoTick === 0 || i === data.length - 1 ? <text x={L + cw * i + cw / 2} y={H - 6} textAnchor="middle" fontSize="11" fill={hi ? 'var(--text-strong)' : 'var(--text-muted)'} fontWeight={hi ? 800 : 500}>{d.label}</text> : null}
+            </g>
+          );
+        })}
+        {prevLine ? <path d={prevLine} fill="none" stroke="var(--chart-prev)" strokeWidth="2" strokeDasharray="5 5" strokeLinejoin="round" /> : null}
+        {avg && mean ? <g><line x1={L} x2={W - 4} y1={y(mean)} y2={y(mean)} stroke="var(--chart-2)" strokeWidth="1.5" strokeDasharray="2 4" /></g> : null}
+      </svg>
+      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 12.5, color: 'var(--text-muted)', fontWeight: 600 }}>
+        <span className="ad-leg"><i style={{ background: 'var(--chart-1)' }} />Vendas</span>
+        {prevLine ? <span className="ad-leg"><i className="is-dash" style={{ borderColor: 'var(--chart-prev)' }} />Período anterior</span> : null}
+        {avg && mean ? <span className="ad-leg"><i className="is-dot" style={{ borderColor: 'var(--chart-2)' }} />Média {fmt(mean)}</span> : null}
+      </div>
+    </div>
+  );
+}
+
+// lista ranqueada com barra horizontal (campeões, entrega × retirada, assuntos do chat)
+function AdMeter({ rows, value, label, fmt, color = 'var(--chart-1)', rank }) {
+  const max = Math.max(1, ...rows.map(value));
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {rows.map((r, i) => (
+        <div key={i} style={{ display: 'grid', gridTemplateColumns: (rank ? '26px ' : '') + 'minmax(0,1fr) auto', gap: '6px 10px', alignItems: 'center', fontSize: 14 }}>
+          {rank ? <span className="ad-rank" style={{ gridRow: 'span 2' }}>{i + 1}</span> : null}
+          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-strong)', fontWeight: 700 }}>{label(r)}</span>
+          <span style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', color: 'var(--text-body)', fontWeight: 600 }}>{fmt(r)}</span>
+          <div style={{ gridColumn: rank ? '2 / -1' : '1 / -1', height: 8, borderRadius: 999, background: 'var(--adm-hover)', overflow: 'hidden' }} aria-hidden="true"><div style={{ height: '100%', width: Math.max(3, (value(r) / max) * 100) + '%', borderRadius: 999, background: color, opacity: 1 - Math.min(.45, i * .09) }} /></div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function AdStat({ label, value, hint, tone }) {
@@ -176,7 +299,7 @@ function AdminOrders({ store }) {
       <AdPageHeader title="Pedidos" subtitle={openN ? openN + (openN === 1 ? ' pedido em aberto' : ' pedidos em aberto') : 'Nenhum pedido em aberto'} />
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
         <label className="ord-search">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <AdIco name="search" size={18} />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar pedido, nome ou telefone" aria-label="Buscar pedidos" style={{ ...ad.input, paddingLeft: 38 }} />
         </label>
         <div role="radiogroup" aria-label="Filtrar pedidos" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -314,4 +437,4 @@ function AdminMessages({ store }) {
   );
 }
 
-Object.assign(window, { AdminOrders, AdminMessages, ad, AdField, Toggle, AdChips, AdPageHeader, AdCard, AdStat, BrandTile });
+Object.assign(window, { AdminOrders, AdminMessages, ad, AdField, Toggle, AdChips, AdPageHeader, AdCard, AdStat, BrandTile, AdKpi, AdDelta, AdSpark, AdBarChart, AdMeter, AdAreaChip });

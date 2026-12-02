@@ -66,7 +66,7 @@ function IfoodOrder({ o }) {
         {d ? (
           <div className="fdt-pop" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', borderRadius: 14, background: 'var(--surface-page)', border: '1px solid var(--border-soft)', flexWrap: 'wrap' }}>
             <span style={{ width: 42, height: 42, borderRadius: 999, background: '#EA1D2C', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 900 }}>{d.name[0]}</span>
-            <div style={{ flex: 1, minWidth: 140 }}><b style={{ color: 'var(--text-strong)' }}>{d.name}</b> <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>★ {d.rating}</span><div style={{ fontSize: 13 }}>{d.vehicle} · placa {d.plate}</div></div>
+            <div style={{ flex: 1, minWidth: 140 }}><b style={{ color: 'var(--text-strong)' }}>{d.name}</b> <span style={{ fontSize: 12.5, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 3 }}><AdIco name="star" size={13} fill style={{ color: 'var(--dourado-500, #C9A24A)' }} />{d.rating}</span><div style={{ fontSize: 13 }}>{d.vehicle} · placa {d.plate}</div></div>
             <div style={{ textAlign: 'center', padding: '6px 12px', borderRadius: 12, border: '1px solid #EA1D2C' }}><span style={{ ...ad.label, color: '#B3141F' }}>Código de coleta</span><b style={{ display: 'block', fontSize: 22, letterSpacing: '.16em', color: '#B3141F', fontVariantNumeric: 'tabular-nums' }}>{o.ifood.pickupCode}</b></div>
             <div style={{ textAlign: 'center', padding: '6px 12px', borderRadius: 12, border: '1.5px dashed var(--magenta-200)' }}><span style={ad.label}>Código de entrega</span><b style={{ display: 'block', fontSize: 22, letterSpacing: '.16em', color: 'var(--magenta-700)', fontVariantNumeric: 'tabular-nums' }}>{window.FDT_STORE.codeOf(o)}</b></div>
           </div>
@@ -124,7 +124,7 @@ function AdminIfood({ store }) {
             <input style={ad.input} value={addr} onChange={(e) => setAddr(e.target.value)} placeholder="Rua e número" />
             <IfButton variant="secondary" icon="search" onClick={async () => setCov(await window.FDT_IFOOD.quote({ cep, address: addr }))}>Consultar cobertura</IfButton>
             {cov ? (cov.available
-              ? <div className="fdt-pop" style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}><span style={{ color: 'var(--oliva-700)', fontWeight: 800 }}>✓ Atendido pelo iFood</span><span>Serviço {window.FDT_brl(cov.final)} · {cov.eta[0]}–{cov.eta[1]} min</span><span style={{ color: 'var(--text-muted)' }}>A cliente paga esse mesmo valor na sacola.</span></div>
+              ? <div className="fdt-pop" style={{ fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}><span style={{ color: 'var(--oliva-700)', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 6 }}><AdIco name="check" size={16} />Atendido pelo iFood</span><span>Serviço {window.FDT_brl(cov.final)} · {cov.eta[0]}–{cov.eta[1]} min</span><span style={{ color: 'var(--text-muted)' }}>A cliente paga esse mesmo valor na sacola.</span></div>
               : <span style={{ fontSize: 14, color: 'var(--magenta-700)', fontWeight: 700 }}>{cov.reason}</span>) : null}
           </div>
         </div>

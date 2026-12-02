@@ -35,7 +35,7 @@ const NF_CSS = `
 .nf-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.nf-chips::-webkit-scrollbar{display:none}
 .nf-chip{flex:none;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--border-soft);background:var(--surface-card);font:700 13px var(--font-sans);color:var(--text-body);cursor:pointer;white-space:nowrap}
 .nf-chip[aria-pressed=true]{background:var(--magenta-50);border-color:var(--magenta-500);color:var(--magenta-800)}
-.nf-bar{height:8px;border-radius:999px;background:var(--adm-hover);overflow:hidden}.nf-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--magenta-500),#e0679a);transition:width .5s cubic-bezier(.16,1,.3,1)}
+.nf-bar{height:8px;border-radius:999px;background:var(--adm-hover);overflow:hidden}.nf-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--chart-1),var(--chart-2));transition:width .5s cubic-bezier(.16,1,.3,1)}
 .nf-step{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:start;padding:14px 0;border-top:1px solid var(--border-soft)}
 .nf-step:first-of-type{border-top:0}
 .nf-dot{width:32px;height:32px;border-radius:999px;display:grid;place-items:center;font-weight:800;font-size:13px}

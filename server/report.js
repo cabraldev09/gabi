@@ -50,6 +50,10 @@ function create({ db }) {
     // vendas por dia (gráfico de barras)
     const byDay = Array.from({ length: R.days }, (_, i) => ({ day: i + 1, total: 0, count: 0 }));
     for (const r of cur.rows) { const d = byDay[localDay(r.created_at) - 1]; if (d) { d.total += Number(r.total_cents || 0) / 100; d.count++; } }
+    // mês anterior dia a dia (inteiro), para a linha tracejada do gráfico
+    const prevFull = isCur ? await sales(P.start, P.end) : prev;
+    const prevByDay = Array.from({ length: P.days }, () => 0);
+    for (const r of prevFull.rows) { const i = localDay(r.created_at) - 1; if (i >= 0 && i < P.days) prevByDay[i] += Number(r.total_cents || 0) / 100; }
 
     // campeões
     const items = await inCodes('SELECT product_id, name, qty, price_cents FROM order_items WHERE order_code IN (?)');
@@ -89,7 +93,7 @@ function create({ db }) {
     return {
       month: ym, current: isCur, compare: isCur ? 'mesmos dias do mês anterior' : 'mês anterior',
       sales: { total: cur.total / 100, count: cur.count, avg: cur.avg / 100, prevTotal: prev.total / 100, prevCount: prev.count, prevAvg: prev.avg / 100, deltaTotal: delta(cur.total, prev.total), deltaCount: delta(cur.count, prev.count), deltaAvg: delta(cur.avg, prev.avg) },
-      byDay, products, modes: Object.values(modes).sort((a, b) => b.count - a.count),
+      byDay, prevByDay, products, modes: Object.values(modes).sort((a, b) => b.count - a.count),
       customers: { total: custIds.length, new: custIds.length - returning, returning },
       discounts: { total: discount / 100, kinds: Object.entries(kinds).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count), giftcardsSold: Number((giftSold[0] || {}).s || 0) / 100, giftcardsCount: Number((giftSold[0] || {}).n || 0) },
       carts: { recovered: Number(carts.n), value: Number(carts.s) / 100 },

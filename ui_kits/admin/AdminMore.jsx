@@ -20,17 +20,16 @@ function AdminPayments({ store }) {
   const fees = tx.filter((t) => t.ok).reduce((s, t) => s + t.fee, 0);
   const cardPending = tx.filter((t) => t.ok && t.m !== 'PIX').reduce((s, t) => s + t.net, 0);
   const rows = [['Pix', 'pix', 1], ['Cartão à vista', 'card', 1], ['Cartão 2–6×', 'card', 3], ['Cartão 7–12×', 'card', 10]];
-  const kpi = (l, v, sub, tone) => <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 4 }}><span style={ad.label}>{l}</span><b style={{ fontSize: 'clamp(19px, 2.2vw, 26px)', fontWeight: 800, whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', color: tone || 'var(--text-strong)', fontVariantNumeric: 'tabular-nums' }}>{v}</b>{sub ? <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{sub}</span> : null}</div>;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
         <AdPageHeader title="Pagamentos" subtitle={'Pix e cartão de crédito processados pelo ' + P.provider} logo={<BrandTile brand="efi" size={48} />} actions={<IntegStatus id="efi" label="Efí Bank" />} />
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 14 }}>
-        {kpi('Recebido', window.FDT_brl(gross), tx.filter((t) => t.ok).length + ' pagamentos')}
-        {kpi('Taxas', window.FDT_brl(fees), gross ? ((fees / gross) * 100).toFixed(2).replace('.', ',') + '% do total' : '')}
-        {kpi('Líquido', window.FDT_brl(gross - fees), 'já descontadas as taxas', 'var(--oliva-700)')}
-        {kpi('Cartão a receber', window.FDT_brl(cardPending), 'cai em até 31 dias')}
+      <div className="ad-kpis">
+        <AdKpi area="sales" icon="wallet" label="Recebido" value={window.FDT_brl(gross)} hint={tx.filter((t) => t.ok).length + ' pagamentos'} />
+        <AdKpi area="sys" icon="card" label="Taxas" value={window.FDT_brl(fees)} hint={gross ? ((fees / gross) * 100).toFixed(2).replace('.', ',') + '% do total' : ''} />
+        <AdKpi area="menu" icon="check" label="Líquido" value={window.FDT_brl(gross - fees)} hint="já descontadas as taxas" />
+        <AdKpi area="op" icon="clock" label="Cartão a receber" value={window.FDT_brl(cardPending)} hint="cai em até 31 dias" />
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 16, alignItems: 'start' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -68,69 +67,113 @@ function AdminOverview({ store, go }) {
   const S = window.FDT_STORE;
   const orders = store.orders;
   const paidO = orders.filter((o) => o.status !== 'recebido');
-  const total = paidO.reduce((s, o) => s + o.total, 0);
-  const dayList = Array.from({ length: 7 }, (_, i) => { const d = new Date(window.FDT_TODAY); d.setDate(d.getDate() - (6 - i)); return d; });
   const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  const days = dayList.map((d) => ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][d.getDay()]);
-  const vals = dayList.map((d) => paidO.filter((o) => (o.createdAt || '').slice(0, 10) === iso(d)).reduce((s2, o) => s2 + o.total, 0));
-  const max = Math.max(...vals, 1);
+  const dayAt = (back) => { const d = new Date(window.FDT_TODAY); d.setDate(d.getDate() - back); return d; };
+  const WD = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const sumDay = (d) => paidO.filter((o) => (o.createdAt || '').slice(0, 10) === iso(d));
+  const week = Array.from({ length: 7 }, (_, i) => dayAt(6 - i)), prevWeek = Array.from({ length: 7 }, (_, i) => dayAt(13 - i));
+  const vals = week.map((d) => sumDay(d).reduce((s2, o) => s2 + o.total, 0)), prevVals = prevWeek.map((d) => sumDay(d).reduce((s2, o) => s2 + o.total, 0));
+  const cnt = week.map((d) => sumDay(d).length), prevCnt = prevWeek.map((d) => sumDay(d).length);
+  const sum = (a) => a.reduce((x, y) => x + y, 0);
+  const pct = (a, b) => (b ? ((a - b) / b) * 100 : null);
+  const wTotal = sum(vals), pTotal = sum(prevVals), wCnt = sum(cnt), pCnt = sum(prevCnt);
+  const avgT = wCnt ? wTotal / wCnt : 0, avgP = pCnt ? pTotal / pCnt : 0;
+  const open = orders.filter((o) => !['entregue', 'recebido'].includes(o.status));
+  const todayISO = iso(window.FDT_TODAY);
+  const forToday = open.filter((o) => o.dateISO === todayISO || o.date === 'Hoje');
+  const waiting = orders.filter((o) => o.status === 'recebido').length;
+  const moving = orders.filter((o) => o.mode === 'Entrega' && ['pronto', 'a_caminho', 'chegando'].includes(o.status)).length;
   const byStatus = S.STATUS.map((st) => ({ ...st, n: orders.filter((o) => o.status === st.id).length }));
-  const top = Object.entries(orders.flatMap((o) => o.items).reduce((m, i) => ({ ...m, [i.name]: (m[i.name] || 0) + i.qty }), {})).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const top = Object.entries(orders.flatMap((o) => o.items).reduce((m, i) => ({ ...m, [i.name]: (m[i.name] || 0) + i.qty }), {})).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const soldOut = store.products.filter((p) => p.soldOut);
   const noDesc = store.products.filter((p) => !p.description);
+  const lowStock = store.ingredients ? store.ingredients.filter((i) => i.qty <= i.min).length : 0;
   const daysNatal = Math.max(0, Math.floor((window.FDT_NATAL_DEADLINE - window.FDT_TODAY) / 864e5));
+  // gravidade: 'alta' (dinheiro parado / falta de insumo), 'media' (prazo), 'baixa' (cadastro)
   const alerts = [
-    daysNatal <= 25 && ['calendar', `Encomendas de Natal fecham em ${daysNatal} dias`, 'promos', 'Ver promoções'],
-    soldOut.length && ['info', `${soldOut.length} produto(s) esgotado(s)`, 'products', 'Revisar'],
-    noDesc.length && ['info', `${noDesc.length} produto(s) sem descrição`, 'products', 'Completar'],
-    store.ingredients && store.ingredients.filter((i) => i.qty <= i.min).length && ['package', `${store.ingredients.filter((i) => i.qty <= i.min).length} insumo(s) abaixo do mínimo`, 'stock', 'Ver estoque'],
-    orders.filter((o) => o.status === 'recebido').length && ['clock', `${orders.filter((o) => o.status === 'recebido').length} pedido(s) aguardando pagamento`, 'orders', 'Ver'],
+    waiting && ['alta', 'clock', `${waiting} pedido(s) aguardando pagamento`, 'orders', 'Ver pedidos'],
+    lowStock && ['alta', 'package', `${lowStock} insumo(s) abaixo do mínimo`, 'stock', 'Ver estoque'],
+    daysNatal <= 25 && ['media', 'calendar', `Encomendas de Natal fecham em ${daysNatal} dia(s)`, 'promos', 'Promoções'],
+    soldOut.length && ['media', 'alert', `${soldOut.length} produto(s) esgotado(s)`, 'products', 'Revisar'],
+    noDesc.length && ['baixa', 'nota', `${noDesc.length} produto(s) sem descrição`, 'products', 'Completar'],
   ].filter(Boolean);
-  const kpi = (l, v, d) => <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 4 }}><span style={ad.label}>{l}</span><b style={{ fontSize: 'clamp(19px, 2.2vw, 26px)', fontWeight: 800, whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--text-strong)', fontVariantNumeric: 'tabular-nums' }}>{v}</b>{d ? <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--oliva-700)' }}>{d}</span> : null}</div>;
+  const tone = { alta: ['var(--bad)', 'var(--bad-bg)', 'Urgente'], media: ['var(--area-sales-fg)', 'var(--area-sales-bg)', 'Atenção'], baixa: ['var(--text-muted)', 'var(--adm-hover)', 'Quando der'] };
+  const hello = (() => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; })();
+  const brl = window.FDT_brl, short = (v) => (v >= 1000 ? 'R$ ' + (v / 1000).toFixed(1).replace('.', ',') + ' mil' : 'R$ ' + Math.round(v));
+  const card = { ...ad.card, display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 };
+  const h2 = (t, action) => <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}><h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text-strong)' }}>{t}</h2>{action || null}</div>;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
-        <div><span style={ad.label}>{['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][window.FDT_TODAY.getDay()]}, {String(window.FDT_TODAY.getDate()).padStart(2, '0')}/{String(window.FDT_TODAY.getMonth() + 1).padStart(2, '0')}</span><h1 style={ad.h1}>{(() => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; })()}! Vamos ver a semana.</h1></div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <PyButton size="sm" icon="plus" onClick={() => go('products')}>Produto</PyButton>
-          <PyButton size="sm" variant="secondary" icon="star" onClick={() => go('promos')}>Promoção</PyButton>
-          <PyButton size="sm" variant="secondary" icon="truck" onClick={() => go('ifood')}>Entregas</PyButton>
-        </div>
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: 14 }}>
-        {kpi('Faturamento', window.FDT_brl(total), paidO.length + ' pedido(s) pagos')}
-        {kpi('Pedidos', orders.length, orders.filter((o) => o.status !== 'entregue').length + ' em aberto')}
-        {kpi('Ticket médio', window.FDT_brl(paidO.length ? total / paidO.length : 0))}
-        {kpi('Entregas em andamento', orders.filter((o) => o.mode === 'Entrega' && ['pronto', 'a_caminho', 'chegando'].includes(o.status)).length)}
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 16, alignItems: 'start' }}>
-        <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <b style={{ color: 'var(--text-strong)' }}>Vendas dos últimos 7 dias</b>
-          {!vals.some(Boolean) && <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Ainda sem vendas nesta semana. Os pedidos pagos aparecem aqui.</span>}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 8, alignItems: 'end', height: 150 }}>
-            {vals.map((v, i) => <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, height: '100%', justifyContent: 'flex-end' }}><span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>{v ? Math.round(v) : ''}</span><div title={window.FDT_brl(v)} style={{ width: '100%', height: Math.max(4, (v / max) * 110), borderRadius: '8px 8px 3px 3px', background: i === 6 ? 'var(--magenta-500)' : v ? 'var(--magenta-200)' : 'var(--creme-300)', transition: 'height .8s cubic-bezier(.16,1,.3,1)' }}></div><span style={{ fontSize: 12, fontWeight: 700 }}>{days[i]}</span></div>)}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <section className="ad-hero" aria-label="Resumo do dia">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0, maxWidth: 640 }}>
+            <span style={{ fontSize: 13, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--magenta-700)' }}>{WD[window.FDT_TODAY.getDay()]}, {String(window.FDT_TODAY.getDate()).padStart(2, '0')}/{String(window.FDT_TODAY.getMonth() + 1).padStart(2, '0')}</span>
+            <h1 style={{ ...ad.h1, fontSize: 'clamp(28px, 3.4vw, 38px)' }}>{hello}!</h1>
+            <p style={{ margin: 0, fontSize: 15.5, lineHeight: 1.5, color: 'var(--text-body)' }}>
+              {forToday.length ? <><b style={{ color: 'var(--text-strong)' }}>{forToday.length} pedido(s) para hoje</b>, </> : 'Nenhum pedido marcado para hoje, '}
+              {open.length} em produção ou a caminho{waiting ? <>, <b style={{ color: 'var(--bad)' }}>{waiting} aguardando pagamento</b></> : ''}.
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <PyButton size="sm" icon="plus" onClick={() => go('products')}>Produto</PyButton>
+            <PyButton size="sm" variant="secondary" icon="star" onClick={() => go('promos')}>Promoção</PyButton>
+            <PyButton size="sm" variant="secondary" icon="truck" onClick={() => go('ifood')}>Entregas</PyButton>
           </div>
         </div>
-        <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <b style={{ color: 'var(--text-strong)' }}>Precisa da sua atenção</b>
-          {alerts.length ? alerts.map(([ic, t, tab, cta]) => <div key={t} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px 10px', padding: '10px 12px', borderRadius: 12, background: 'var(--surface-page)', border: '1px solid var(--border-soft)' }}><PyIcon name={ic} size={18} color="var(--magenta-500)" /><span style={{ flex: 1, fontSize: 14 }}>{t}</span><PyButton size="sm" variant="ghost" onClick={() => go(tab)}>{cta}</PyButton></div>) : <span style={{ fontSize: 14, color: 'var(--text-muted)' }}>Tudo em dia.</span>}
-        </div>
+      </section>
+      <div className="ad-kpis">
+        <AdKpi area="sales" icon="wallet" label="Vendas (7 dias)" value={brl(wTotal)} delta={pct(wTotal, pTotal)} vs="semana anterior" spark={vals} />
+        <AdKpi area="op" icon="receipt" label="Pedidos (7 dias)" value={wCnt} delta={pct(wCnt, pCnt)} vs="semana anterior" spark={cnt} />
+        <AdKpi area="menu" icon="bag" label="Ticket médio" value={brl(avgT)} delta={pct(avgT, avgP)} vs="semana anterior" />
+        <AdKpi area="care" icon="truck" label="Em aberto" value={open.length} hint={moving + ' entrega(s) a caminho · ' + forToday.length + ' para hoje'} />
       </div>
-      <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><b style={{ color: 'var(--text-strong)' }}>Pedidos por etapa</b><PyButton size="sm" variant="ghost" iconRight="arrow-right" onClick={() => go('orders')}>Abrir pedidos</PyButton></div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 132px), 1fr))', gap: 8 }}>
-          {byStatus.map((s) => <button key={s.id} onClick={() => go('orders')} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, padding: 12, borderRadius: 14, border: '1px solid var(--border-soft)', background: s.n ? 'var(--magenta-50)' : 'var(--surface-page)', cursor: 'pointer', fontFamily: 'var(--font-sans)', textAlign: 'left' }}><PyIcon name={s.icon} size={16} color={s.n ? 'var(--magenta-500)' : 'var(--text-muted)'} /><b style={{ fontSize: 22, color: 'var(--text-strong)' }}>{s.n}</b><span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', lineHeight: 1.2 }}>{s.label}</span></button>)}
-        </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 16, alignItems: 'start' }}>
+        <section style={{ ...card, gridColumn: 'span 1' }}>
+          {h2('Vendas dos últimos 7 dias', <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-muted)' }}>{brl(wTotal)}</span>)}
+          {vals.some(Boolean) || prevVals.some(Boolean)
+            ? <AdBarChart data={week.map((d, i) => ({ label: i === 6 ? 'Hoje' : WD[d.getDay()], title: WD[d.getDay()] + ' ' + String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'), value: vals[i] }))} prev={prevVals} highlight={6} fmt={(v, axis) => (axis ? short(v) : brl(v))} label="Vendas dos últimos 7 dias comparadas com a semana anterior" height={190} />
+            : <span style={{ fontSize: 14, color: 'var(--text-muted)' }}>Ainda sem vendas nesta semana. Os pedidos pagos aparecem aqui.</span>}
+        </section>
+        <section style={card}>
+          {h2('Precisa da sua atenção', alerts.length ? <span className="ad-delta" style={{ background: 'var(--bad-bg)', color: 'var(--bad)' }}>{alerts.length}</span> : null)}
+          {alerts.length ? alerts.map(([lv, ic, t, tab, cta]) => (
+            <div key={t} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px 12px', padding: '10px 12px', borderRadius: 14, background: 'var(--adm-soft)', border: '1px solid var(--border-soft)', borderLeft: '4px solid ' + tone[lv][0] }}>
+              <span style={{ width: 32, height: 32, borderRadius: 10, display: 'grid', placeItems: 'center', background: tone[lv][1], color: tone[lv][0], flex: 'none' }}><AdIco name={ic} size={17} /></span>
+              <span style={{ flex: '1 1 160px', display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}><b style={{ fontSize: 14, color: 'var(--text-strong)' }}>{t}</b><span style={{ fontSize: 12, fontWeight: 700, color: tone[lv][0] }}>{tone[lv][2]}</span></span>
+              <PyButton size="sm" variant="ghost" iconRight="arrow-right" onClick={() => go(tab)}>{cta}</PyButton>
+            </div>
+          )) : <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 700, color: 'var(--good)' }}><AdIco name="check" size={18} />Tudo em dia.</span>}
+        </section>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 16, alignItems: 'start' }}>
-        <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <b style={{ color: 'var(--text-strong)', marginBottom: 6 }}>Próximas entregas e retiradas</b>
-          {orders.filter((o) => !['entregue', 'recebido'].includes(o.status)).slice(0, 5).map((o) => <div key={o.code} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '10px 0', borderTop: '1px solid var(--border-soft)', fontSize: 14, flexWrap: 'wrap' }}><span><b>{o.date}</b> · {o.customer.name} · {o.mode === 'Entrega' ? window.FDT_WHERE(o) : 'Retirada'}</span><span style={{ color: 'var(--magenta-700)', fontWeight: 700 }}>{S.statusesFor(o).find((s) => s.id === o.status).label}</span></div>)}
-        </div>
-        <div style={{ ...ad.card, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <b style={{ color: 'var(--text-strong)', marginBottom: 4 }}>Mais vendidos</b>
-          {top.map(([n, q], i) => <div key={n} style={{ display: 'grid', gridTemplateColumns: '22px 1fr auto', gap: 10, alignItems: 'center', fontSize: 14 }}><b style={{ color: 'var(--text-gold)' }}>{i + 1}</b><span>{n}</span><span style={{ fontWeight: 800 }}>{q}</span></div>)}
-        </div>
+      <section style={card}>
+        {h2('Pedidos por etapa', <PyButton size="sm" variant="ghost" iconRight="arrow-right" onClick={() => go('orders')}>Abrir pedidos</PyButton>)}
+        <ol className="ad-steps">
+          {byStatus.map((s) => (
+            <li key={s.id}>
+              <button type="button" onClick={() => go('orders')} className={s.n ? 'is-on' : ''} aria-label={s.label + ': ' + s.n + ' pedido(s)'}>
+                <span className="ad-step-ic"><PyIcon name={s.icon} size={16} /></span>
+                <b>{s.n}</b><span>{s.label}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 16, alignItems: 'start' }}>
+        <section style={{ ...card, gap: 4 }}>
+          {h2('Próximas entregas e retiradas')}
+          <div style={{ height: 8 }} />
+          {open.length ? open.slice(0, 5).map((o) => (
+            <button type="button" key={o.code} onClick={() => go('orders')} className="ad-row">
+              <span className="ad-date">{(() => { const m = /(\w+),?\s*(\d{2})\/(\d{2})/.exec(o.date || ''); return m ? <><small>{m[1]}</small><b>{m[2]}</b></> : <b>{(o.date || '—').slice(0, 5)}</b>; })()}</span>
+              <span style={{ flex: '1 1 160px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2, textAlign: 'left' }}><b style={{ color: 'var(--text-strong)', fontSize: 14 }}>{o.customer.name}</b><span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>{o.date} · {o.mode === 'Entrega' ? window.FDT_WHERE(o) : 'Retirada'}</span></span>
+              <span className="ad-pill">{S.statusesFor(o).find((s) => s.id === o.status).label}</span>
+            </button>
+          )) : <span style={{ fontSize: 14, color: 'var(--text-muted)' }}>Nada em aberto agora.</span>}
+        </section>
+        <section style={card}>
+          {h2('Mais vendidos')}
+          {top.length ? <AdMeter rows={top} rank value={(r) => r[1]} label={(r) => r[0]} fmt={(r) => r[1] + ' un'} color="var(--chart-2)" /> : <span style={{ fontSize: 14, color: 'var(--text-muted)' }}>Sem vendas ainda.</span>}
+        </section>
       </div>
     </div>
   );
