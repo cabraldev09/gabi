@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Hero de Natal</title>
-<link rel="preload" as="image" href="https://flor-de-tangerina.vercel.app/media/90745fb01d00c24619a86995.webp">
+<link rel="preload" as="image" href="https://images.unsplash.com/photo-1762304887845-0eef96543910?w=900&h=1216&fit=crop&q=80&auto=format">
 <style>
 @font-face{font-family:"Parisienne";src:url("https://flor-de-tangerina.vercel.app/fonts/Parisienne-Regular.ttf") format("truetype");font-display:swap}
 @font-face{font-family:"Cormorant Garamond";src:url("https://flor-de-tangerina.vercel.app/fonts/CormorantGaramond-wght-.ttf") format("truetype");font-weight:300 700;font-display:swap}
@@ -57,7 +57,7 @@ button{font:inherit}
 @keyframes fade{to{opacity:var(--o,.2)}}
 
 /* enfeites pendurados (no vão entre as colunas) */
-.hx-orn{position:absolute;top:0;left:calc(47% - 45px);width:90px;height:150px;z-index:0;pointer-events:none;overflow:visible}
+.hx-orn{position:absolute;top:14px;left:calc(47% - 45px);width:90px;height:150px;z-index:0;pointer-events:none;overflow:visible}
 .hx-orn g{transform-box:view-box;animation:swing 5s ease-in-out infinite,drop 1.4s var(--ease) both}
 .hx-orn g:nth-child(1){transform-origin:18px 0;animation-delay:0s,.5s}
 .hx-orn g:nth-child(2){transform-origin:48px 0;animation-delay:-1.6s,.65s}
@@ -69,7 +69,7 @@ button{font:inherit}
 @keyframes rv{to{opacity:1;filter:blur(0);transform:none}}
 
 .hx-main{min-height:0;display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:clamp(24px,4vw,72px);align-items:center;
-  padding:clamp(22px,4.4vh,52px) clamp(28px,4.4vw,68px) clamp(16px,3vh,32px)}
+  padding:clamp(44px,6vh,64px) clamp(28px,4.4vw,68px) clamp(16px,3vh,28px)}
 
 /* ---------- texto ---------- */
 .hx-copy{display:flex;flex-direction:column;gap:clamp(11px,2.1vh,20px);align-items:flex-start;min-width:0;max-width:560px}
@@ -183,8 +183,15 @@ button{font:inherit}
 .hx-cap>*{transition:opacity .45s var(--ease),transform .45s var(--ease)}
 .hx-cap.swap>*:not(.hx-bars){opacity:0;transform:translateY(8px)}
 
-.hx-ring{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none}
-.hx-ring text{font:800 10.5px var(--sans);letter-spacing:.3em;fill:var(--dourado-100);text-transform:uppercase;opacity:.9}
+.hx-ring{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35))}
+.hx-ring .nd{stroke-linecap:round}
+.hx-ring .bulb{animation:tw 2.4s ease-in-out infinite}
+@keyframes tw{0%,100%{opacity:1}50%{opacity:.35}}
+.hx-bow{position:absolute;left:50%;top:0;width:86px;height:auto;transform:translate(-50%,-58%);filter:drop-shadow(0 6px 8px rgba(0,0,0,.4));overflow:visible;animation:bow 1s var(--ease) 1.3s both}
+@keyframes bow{from{opacity:0;transform:translate(-50%,-90%) scale(.6)}}
+/* cordão de luzes no topo */
+.hx-lights{position:absolute;left:0;top:0;width:100%;height:46px;z-index:0;pointer-events:none;overflow:visible}
+.hx-lights .bulb{animation:tw 2.2s ease-in-out infinite}
 
 /* faixa correndo */
 .hx-marq{position:relative;z-index:1;height:46px;display:flex;align-items:center;overflow:hidden;border-top:1px solid rgba(227,199,126,.22);
@@ -209,9 +216,10 @@ button{font:inherit}
 @media (max-width:860px){
   .hx-wrap{padding:10px 12px 0}
   .hx{height:calc(100svh - var(--chrome) - 10px - 18px);min-height:500px;max-height:none;border-radius:26px;grid-template-rows:minmax(0,1fr)}
-  .hx-main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;align-items:stretch;gap:clamp(12px,2.2svh,20px);padding:14px 16px 18px}
+  .hx-main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;align-items:stretch;gap:clamp(12px,2.2svh,20px);padding:46px 16px 18px}
   .hx-show{order:-1;gap:0;justify-content:center;height:auto;min-height:0;padding:0;perspective:none}
   .hx-rail,.hx-ring,.hx-orn,.hx-marq,.hx-count,.hx-trust{display:none}
+  .hx-bow{display:none}
   .hx-stage{height:100%;margin-top:0;aspect-ratio:auto;width:min(100%,440px);transform:none}
   .hx-cap{padding:0 16px 14px}
   .hx-cap-d{display:none}
@@ -238,6 +246,7 @@ button{font:inherit}
 <div class="hx-wrap">
 <section class="hx" id="hero" aria-label="Natal 2026">
   <canvas class="hx-dust" id="dust" aria-hidden="true"></canvas>
+  <svg class="hx-lights" id="lights" aria-hidden="true"></svg>
   <svg class="hx-arcs" viewBox="0 0 760 700" aria-hidden="true">
     <path style="--o:.28;animation-delay:.1s" d="M120 700V380a260 260 0 0 1 520 0v320"/>
     <path style="--o:.2;animation-delay:.25s" d="M60 700V380a320 320 0 0 1 640 0v320"/>
@@ -301,7 +310,14 @@ button{font:inherit}
             </div>
           </div>
         </div>
-        <svg class="hx-ring" id="ring" aria-hidden="true"><path id="ringPath" fill="none"/><text><textPath id="ringText" href="#ringPath"></textPath></text></svg>
+        <svg class="hx-ring" id="ring" aria-hidden="true"></svg>
+        <svg class="hx-bow" viewBox="0 0 120 80" aria-hidden="true">
+          <defs><linearGradient id="rb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E0245E"/><stop offset="1" stop-color="#8E0E3C"/></linearGradient></defs>
+          <path d="M60 34C44 12 14 2 8 16s10 32 52 22z" fill="url(#rb)"/><path d="M60 34C76 12 106 2 112 16s-10 32-52 22z" fill="url(#rb)"/>
+          <path d="M22 18c10 2 24 8 34 16M98 18c-10 2-24 8-34 16" stroke="#FF8DB5" stroke-width="1.4" fill="none" opacity=".55"/>
+          <path d="M54 38 40 76l10-4 6 8 4-40zM66 38l14 38-10-4-6 8-4-40z" fill="url(#rb)"/>
+          <ellipse cx="60" cy="36" rx="9" ry="8" fill="#B3164F"/><ellipse cx="57" cy="33" rx="3.5" ry="2.5" fill="#FF9CC0" opacity=".6"/>
+        </svg>
       </div>
     </div>
   </div>
@@ -315,7 +331,7 @@ button{font:inherit}
 const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const M='https://flor-de-tangerina.vercel.app/media/';
 const PRODUCTS=[
-  {n:'Panetone de Tangerina',d:'Fermentação natural de 36 h e casca de tangerina cristalizada na casa.',p:'a partir de',v:'R$ 79,00',img:M+'90745fb01d00c24619a86995.webp'},
+  {n:'Panetone de Tangerina',d:'Fermentação natural de 36 h e casca de tangerina cristalizada na casa.',p:'a partir de',v:'R$ 79,00',img:'https://images.unsplash.com/photo-1762304887845-0eef96543910?w=900&h=1216&fit=crop&q=80&auto=format'},
   {n:'Bolo Guirlanda de Natal',d:'Massa de especiarias, recheio de doce de leite com nozes e guirlanda de frutas.',p:'serve 20',v:'R$ 169,00',img:M+'e892641e9584b1971448b78c.webp'},
   {n:'Tarte de Natal com Especiarias',d:'Frutas secas, canela, cravo e laranja sobre massa de amêndoas.',p:'serve 12',v:'R$ 159,00',img:M+'615c26f5612fa0cdc72dd83b.webp'},
 ];
@@ -355,19 +371,40 @@ const PRODUCTS=[
 /* ---- faixa ---- */
 (function(){
   const items=['Panetone de Tangerina','Bolo Guirlanda de Natal','Tarte de Natal com Especiarias','Caixas de presente','Feito em pouca quantidade','Encomendas até 20/12'];
-  const html=items.map(t=>`<span>${t}</span><em>✦</em>`).join('');document.getElementById('marq').innerHTML=html+html+html+html;
+  const html=items.map((t,k)=>`<span>${t}</span><em>${k%2?'✦':'❄'}</em>`).join('');document.getElementById('marq').innerHTML=html+html+html+html;
 })();
 
-/* ---- frase em volta do arco ---- */
+/* ---- guirlanda de pinheiro com luzinhas em volta do arco ---- */
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const BULB=['#FFE7A3','#FFD166','#FF8DB5','#FFF6DD','#F7C873'];
+function bulbSVG(x,y,r,k){const c=BULB[k%BULB.length];
+  return `<circle class="bulb" cx="${x}" cy="${y}" r="${r*2.6}" fill="${c}" opacity=".25" style="animation-delay:${(-rnd()*2.4).toFixed(2)}s"/><circle class="bulb" cx="${x}" cy="${y}" r="${r}" fill="${c}" style="animation-delay:${(-rnd()*2.4).toFixed(2)}s"/>`}
 (function(){
-  const st=document.getElementById('stage'),ring=document.getElementById('ring'),path=document.getElementById('ringPath'),tp=document.getElementById('ringText');
-  const phrase='Fermentação natural de 36 h ✦ Feito à mão em Porto Velho ✦ Natal 2026 ✦ ';
-  let len=0,off=0,last=performance.now();
-  function layout(){const w=st.offsetWidth,h=st.offsetHeight,c=w/2,R=c+17,drop=Math.min(56,h*.11);
-    ring.setAttribute('viewBox',`0 0 ${w} ${h}`);path.setAttribute('d',`M${c-R} ${c+drop}V${c}A${R} ${R} 0 0 1 ${c+R} ${c}V${c+drop}`)}
-  function start(){layout();tp.textContent=phrase;len=tp.getComputedTextLength();tp.textContent=phrase.repeat(5);if(RM)return;
-    (function tick(t){off=(off+(t-last)*.016)%len;last=t;tp.setAttribute('startOffset',(-off).toFixed(2));requestAnimationFrame(tick)})(last)}
-  addEventListener('resize',layout);(document.fonts?document.fonts.ready:Promise.resolve()).then(start);
+  const st=document.getElementById('stage'),ring=document.getElementById('ring');
+  function build(){seed=7;const w=st.offsetWidth,h=st.offsetHeight;if(!w)return;const c=w/2,R=c+24,drop=Math.min(h*.42,h-c-30);
+    const ns='http://www.w3.org/2000/svg',tmp=document.createElementNS(ns,'path');
+    tmp.setAttribute('d',`M${c-R} ${c+drop}V${c}A${R} ${R} 0 0 1 ${c+R} ${c}V${c+drop}`);ring.setAttribute('viewBox',`0 0 ${w} ${h}`);ring.innerHTML='';ring.appendChild(tmp);
+    const L=tmp.getTotalLength();let g='<g class="nd">';const greens=['#1E4A2B','#285E37','#3C7A48','#4E8F58','#2F6B3C'];
+    for(let d=0;d<L;d+=1.5){const p=tmp.getPointAtLength(d),q=tmp.getPointAtLength(Math.min(L,d+1));let tx=q.x-p.x,ty=q.y-p.y;const m=Math.hypot(tx,ty)||1;tx/=m;ty/=m;
+      for(let k=0;k<4;k++){const side=rnd()<.5?-1:1,ang=(rnd()*.9+.3)*side,len=8+rnd()*9,ca=Math.cos(ang),sa=Math.sin(ang);
+        const nx=-ty,ny=tx;const dx=(nx*ca+tx*sa*.6)*len*(side),dy=(ny*ca+ty*sa*.6)*len*(side);
+        g+=`<line x1="${p.x.toFixed(1)}" y1="${p.y.toFixed(1)}" x2="${(p.x+dx).toFixed(1)}" y2="${(p.y+dy).toFixed(1)}" stroke="${greens[(rnd()*5)|0]}" stroke-width="${(1.3+rnd()*1).toFixed(2)}"/>`}}
+    g+='</g>';let lights='';let k=0;
+    for(let d=20;d<L-6;d+=44){const p=tmp.getPointAtLength(d);lights+=bulbSVG(p.x.toFixed(1),p.y.toFixed(1),2.8,k++)}
+    let berries='';for(let d=40;d<L-20;d+=90){const p=tmp.getPointAtLength(d);berries+=`<circle cx="${p.x+3}" cy="${p.y+2}" r="3.4" fill="#B3164F"/><circle cx="${p.x-2}" cy="${p.y+4}" r="3" fill="#C2185B"/><circle cx="${p.x+2}" cy="${p.y+1}" r="1" fill="#FFB3CC"/>`}
+    tmp.remove();ring.innerHTML=g+berries+lights}
+  addEventListener('resize',build);build();
+})();
+/* ---- cordão de luzes no topo do hero ---- */
+(function(){
+  const svg=document.getElementById('lights'),h=document.getElementById('hero');
+  function build(){seed=11;const W=h.clientWidth,seg=W<700?110:150,n=Math.ceil(W/seg),dip=W<700?14:18;let d=`M0 4`,b='';
+    svg.setAttribute('viewBox',`0 0 ${W} 46`);
+    for(let i=0;i<n;i++){const x0=i*seg,x1=x0+seg;d+=` Q${x0+seg/2} ${4+dip*2} ${x1} 4`;
+      for(const t of [.22,.5,.78]){const x=(1-t)*(1-t)*x0+2*(1-t)*t*(x0+seg/2)+t*t*x1,y=(1-t)*(1-t)*4+2*(1-t)*t*(4+dip*2)+t*t*4;
+        b+=`<rect x="${(x-2).toFixed(1)}" y="${(y-1).toFixed(1)}" width="4" height="4" rx="1" fill="#6b5a2e"/>`+bulbSVG(x.toFixed(1),(y+6).toFixed(1),3.4,i*3+t*10|0)}}
+    svg.innerHTML=`<path d="${d}" fill="none" stroke="#1a2f1f" stroke-width="1.4"/>`+b}
+  addEventListener('resize',build);build();
 })();
 
 /* ---- inclinação 3D + reflexo + luz do cursor ---- */
@@ -385,9 +422,9 @@ const PRODUCTS=[
 (function(){
   const c=document.getElementById('dust'),x=c.getContext('2d'),h=document.getElementById('hero');let W,H,P=[];
   function size(){const d=Math.min(2,devicePixelRatio||1);W=h.clientWidth;H=h.clientHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);
-    P=Array.from({length:Math.round(W*H/16000)},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.6+.4,v:Math.random()*.25+.08,a:Math.random()*.5+.15,w:Math.random()*6.28}))}
+    P=Array.from({length:Math.round(W*H/9000)},()=>{const gold=Math.random()<.18;return{x:Math.random()*W,y:Math.random()*H,r:gold?Math.random()*1.2+.4:Math.random()*2.2+.6,v:Math.random()*.35+.12,a:Math.random()*.5+.25,w:Math.random()*6.28,c:gold?'240,214,150':'255,255,255'}})}
   function draw(){x.clearRect(0,0,W,H);for(const p of P){p.y+=p.v;p.w+=.01;p.x+=Math.sin(p.w)*.15;if(p.y>H+4){p.y=-4;p.x=Math.random()*W}
-    x.beginPath();x.arc(p.x,p.y,p.r,0,6.28);x.fillStyle=`rgba(240,214,150,${p.a})`;x.fill()}if(!RM)requestAnimationFrame(draw)}
+    x.beginPath();x.arc(p.x,p.y,p.r,0,6.28);x.fillStyle=`rgba(${p.c},${p.a})`;x.fill()}if(!RM)requestAnimationFrame(draw)}
   size();addEventListener('resize',size);draw();
 })();
 </script>
