@@ -1,0 +1,22 @@
+/* Camada sazonal de Natal — ativa com data-season="natal" (até 15/jan). Não altera logo, tipo nem botões. */
+:root{
+--natal-pinho-500:#2F5A3A;--natal-pinho-700:#22442B;--natal-canela-500:#8B4A26;--natal-cravo-700:#4E2A1A;--natal-dourado-500:#C9A24A;--natal-dourado-100:#F5EBD3;
+}
+:root{
+--surface-campaign:var(--magenta-500);
+--surface-campaign-soft:var(--magenta-50);
+--text-on-campaign:var(--branco);
+--badge-season-bg:var(--magenta-500);
+--badge-season-fg:var(--branco);
+--badge-season-border:var(--magenta-500);
+}
+[data-season="natal"]{
+--surface-campaign:var(--natal-pinho-500);
+--surface-campaign-soft:var(--natal-dourado-100);
+--text-on-campaign:var(--creme-50);
+--border-decor:var(--natal-dourado-500);
+--badge-season-bg:var(--natal-pinho-500);
+--badge-season-fg:var(--creme-50);
+--badge-season-border:var(--natal-dourado-500);
+--decor-leaf:var(--natal-pinho-500);
+}
