@@ -6,7 +6,7 @@ const ckBdOk = (v) => { const m = /^(\d{2})\/(\d{2})$/.exec(v || ''); if (!m) re
 
 function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
   const brl = window.FDT_brl;
-  const [f, setF] = React.useState({ name: '', cpf: '', whatsapp: '', email: '', complement: '', notes: '', pay: 'Pix', split: false, optin: true, help: false, birthday: '', cc: '', ccName: '', ccExp: '', ccCvv: '', inst: 1 });
+  const [f, setF] = React.useState({ name: '', cpf: '', whatsapp: '', email: '', complement: '', notes: '', pay: 'Pix', split: false, optin: true, marketing: false, help: false, birthday: '', cc: '', ccName: '', ccExp: '', ccCvv: '', inst: 1 });
   const [paying, setPaying] = React.useState(false);
   const P = window.FDT_PAY;
   const isCard = f.pay === 'Cartão de crédito';
@@ -50,7 +50,7 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
   const placeOnServer = async () => {
     try {
       const order = await window.FDT_SERVER.site.placeOrder({
-        customer: { name: f.name, cpf: f.cpf, whatsapp: f.whatsapp, email: f.email, optin: !!f.optin, ...(ckBdOk(f.birthday) ? { birthday: f.birthday } : {}) },
+        customer: { name: f.name, cpf: f.cpf, whatsapp: f.whatsapp, email: f.email, optin: !!f.optin, marketing: !!f.marketing, ...(ckBdOk(f.birthday) ? { birthday: f.birthday } : {}) },
         items: window.FDT_SERVER.site.items(cart), mode: checkout.mode, date: digital ? undefined : window.FDT_AGENDA.iso(date),
         cep: checkout.cep, address: checkout.address, complement: f.complement, quoteToken: checkout.quoteToken || (checkout.delivery && checkout.delivery.quoteToken),
         coupon: checkout.coupon || '', pay: f.pay, split: !!f.split, installments: f.inst, card: isCard ? { brand: ccBrand, last4: f.cc.replace(/\D/g, '').slice(-4) } : undefined, notes: f.notes,
@@ -121,6 +121,7 @@ function CheckoutScreen({ cart, date, checkout, go, onPlaced }) {
           ) : <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>O QR Code e o Pix copia e cola aparecem na próxima tela. Aprovação automática.</span>}
           {field('notes', 'Observações (opcional)', { placeholder: 'Ex.: sem castanhas, portão azul' })}
           <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14 }}><input type="checkbox" checked={f.optin} onChange={set('optin')} style={{ width: 20, height: 20, accentColor: 'var(--magenta-500)' }} />Quero receber o andamento do pedido no WhatsApp e no e-mail. Posso parar quando quiser (é só responder PARAR)</label>
+          {srv ? <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14 }}><input type="checkbox" checked={f.marketing} onChange={set('marketing')} style={{ width: 20, height: 20, accentColor: 'var(--magenta-500)', flex: 'none' }} />Quero receber novidades e promoções por e-mail e WhatsApp (opcional; posso sair quando quiser)</label> : null}
         </div>
         <aside style={{ background: 'var(--surface-card)', border: '1px solid var(--border-soft)', borderRadius: 'var(--radius-lg)', padding: 24, display: 'flex', flexDirection: 'column', gap: 12, boxShadow: 'var(--shadow-sm)' }}>
           <span style={ctLabel}>Resumo</span>

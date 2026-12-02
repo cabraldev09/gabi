@@ -1,7 +1,7 @@
 -- Contatos que chegam pelo site e não são pedidos: lista de espera (produto esgotado) e encomenda especial (orçamento).
 CREATE TABLE IF NOT EXISTS leads (
   id          BIGSERIAL PRIMARY KEY,
-  kind        TEXT NOT NULL CHECK (kind IN ('waitlist','quote')),
+  kind        TEXT NOT NULL CHECK (kind IN ('waitlist','quote','empresa')),
   status      TEXT NOT NULL DEFAULT 'novo' CHECK (status IN ('novo','contatado','fechado','descartado')),
   name        TEXT NOT NULL,
   phone       TEXT NOT NULL,

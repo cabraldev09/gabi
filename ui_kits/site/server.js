@@ -63,6 +63,7 @@
     async review(code, stars, text, show) { const t = (mine().find((x) => x.code === code) || {}).token; const r = await post(`/api/orders/${code}/review`, { t, stars, text, show: !!show }); await refreshMine(); return r; },
     // benefícios da cliente: usa o token de um pedido deste aparelho (o do código pedido, ou o mais recente)
     async rewards(code) { const l = mine(); const o = (code && l.find((x) => x.code === code)) || l[0]; if (!o) return null; return j(`/api/public/rewards?code=${encodeURIComponent(o.code)}&t=${encodeURIComponent(o.token)}`); },
+    async marketing(on, code) { const l = mine(); const o = (code && l.find((x) => x.code === code)) || l[0]; if (!o) return null; return post('/api/public/marketing', { code: o.code, t: o.token, on: !!on }); },
     async lead(payload) { return post('/api/public/leads', payload); },
     async chat(text) { return post('/api/public/chat', { text, own: mine().map((x) => ({ code: x.code, t: x.token })) }); },
     async demoPay(code) { const t = (mine().find((x) => x.code === code) || {}).token; await post(`/api/orders/${code}/demo-pay`, { t }); await refreshMine(); },

@@ -103,7 +103,7 @@ function create({ db, orders, quote, simulated, rewards = null, ready = null, no
       if (rewardApply) await rewardApply(code);   // reserva o saldo do vale / marca o cupom pessoal / registra a indicação
       const order = {
         code, createdAt: new Date(now()).toISOString().slice(0, 16),
-        customer: { name, cpf: c.cpf ? String(c.cpf).slice(0, 14) : '', whatsapp: String(c.whatsapp).slice(0, 20), email, optin: c.optin === true },
+        customer: { name, cpf: c.cpf ? String(c.cpf).slice(0, 14) : '', whatsapp: String(c.whatsapp).slice(0, 20), email, optin: c.optin === true, ...(c.marketing === true ? { marketing: true } : {}) },
         items: items.map(({ id, name: n, size, flavor, price, qty, giftcard, ready: rd }) => ({ id, name: n, size, flavor, price, qty, ...(giftcard ? { giftcard } : {}), ...(rd ? { ready: rd } : {}) })),
         mode, addressBase: mode === 'Entrega' ? address : '', cep: mode === 'Entrega' ? cep : '', address: mode === 'Entrega' ? address + (clean(b.complement, 80) ? ' · ' + clean(b.complement, 80) : '') : '',
         delivery, subtotal: reais(subtotalCents), fee: reais(feeCents), discount: reais(discountCents), coupon, total: reais(totalCents), deposit: depositCents == null ? null : reais(depositCents),

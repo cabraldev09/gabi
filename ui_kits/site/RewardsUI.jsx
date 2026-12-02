@@ -87,6 +87,21 @@ function GiftCodes({ order }) {
   );
 }
 
+// novidades e promoções: consentimento à parte, liga e desliga quando quiser
+function RwMarketing({ initial, card }) {
+  const [on, setOn] = React.useState(initial); const [busy, setBusy] = React.useState(false);
+  const flip = async () => { setBusy(true); try { const r = await window.FDT_SERVER.site.marketing(!on); setOn(!!(r && r.marketing)); } catch (e) { /* mantém */ } finally { setBusy(false); } };
+  return (
+    <div style={{ ...card, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' }}>
+      <span style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flex: '1 1 220px' }}>
+        <b style={{ color: 'var(--text-strong)' }}>Novidades e promoções</b>
+        <span style={{ fontSize: 14, lineHeight: 1.5 }}>{on ? 'Você recebe o cardápio das datas especiais e promoções por e-mail e WhatsApp. Pode sair quando quiser.' : 'Quer saber primeiro do cardápio de Natal, Páscoa e das promoções? Só com a sua permissão.'}</span>
+      </span>
+      <button type="button" role="switch" aria-checked={on} disabled={busy} onClick={flip} style={{ minHeight: 44, padding: '0 18px', borderRadius: 999, border: '1px solid ' + (on ? 'var(--border-strong)' : 'var(--magenta-500)'), background: on ? 'transparent' : 'var(--magenta-500)', color: on ? 'var(--text-body)' : '#fff', font: '700 14px var(--font-sans)', cursor: 'pointer' }}>{on ? 'Não quero mais' : 'Quero receber'}</button>
+    </div>
+  );
+}
+
 // "Seus benefícios" em Meus pedidos: fidelidade, cupons, código de amiga e vales comprados
 function BenefitsPanel() {
   const [r, setR] = React.useState(undefined);
@@ -106,6 +121,7 @@ function BenefitsPanel() {
           <span style={{ fontSize: 13.5, color: 'var(--text-muted)' }}>Faltam {rwBRL(r.loyalty.toNext)} para o próximo cupom.</span>
         </div>
       ) : null}
+      <RwMarketing initial={!!r.marketing} card={card} />
       {r.birthday && r.birthday.gift ? (
         <div style={card}>
           <b style={{ color: 'var(--text-strong)' }}>Presente de aniversário</b>

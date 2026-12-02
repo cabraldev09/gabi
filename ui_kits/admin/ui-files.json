@@ -22,6 +22,7 @@
   "AdminReady.jsx",
   "AdminNfse.jsx",
   "AdminReport.jsx",
+  "AdminCustomers.jsx",
   "AdminSecurity.jsx",
   "AdminApp.jsx"
  ]

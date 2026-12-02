@@ -12,7 +12,7 @@ const NAV_GROUPS = [
   ['Operação', [['overview', 'Visão geral', 'dashboard'], ['orders', 'Pedidos', 'receipt'], ['production', 'Produção', 'clipboard'], ['agenda', 'Agenda', 'calendar'], ['ifood', 'Motoboy iFood', 'truck']]],
   ['Vendas', [['report', 'Relatório do mês', 'report'], ['leads', 'Orçamentos e avisos', 'inbox'], ['payments', 'Pagamentos', 'card'], ['promos', 'Promoções e cupons', 'tag'], ['rewards', 'Fidelidade e vales', 'heart'], ['nfse', 'Notas fiscais', 'nota']]],
   ['Cardápio', [['products', 'Produtos', 'cake'], ['ready', 'Pronta entrega', 'ready'], ['stock', 'Estoque', 'archive']]],
-  ['Atendimento', [['messages', 'Mensagens', 'message'], ['envios', 'Envios', 'send'], ['agent', 'Atendente IA', 'bot']]],
+  ['Atendimento', [['customers', 'Clientes', 'users'], ['messages', 'Mensagens', 'message'], ['envios', 'Envios', 'send'], ['agent', 'Atendente IA', 'bot']]],
   ['Sistema', [['settings', 'Configurações', 'sliders']]],
 ];
 const KITCHEN_TABS = ['orders', 'production', 'agenda', 'stock', 'ready', 'ifood'];
@@ -68,7 +68,7 @@ function Admin() {
   const TABBAR = role === 'cozinha' ? ['orders', 'production', 'agenda', 'stock'] : ['overview', 'orders', 'production', 'products'];
   React.useEffect(() => { if (authed && role === 'cozinha' && !KITCHEN_TABS.includes(tab)) { history.replaceState({ tab: 'production' }, '', '#/production'); setTabRaw('production'); } }, [authed, role, tab]);
   window.FDT_ADM_TAB = tab;
-  let view = tab === 'overview' ? <AdminOverview store={store} go={setTab} /> : tab === 'products' ? <AdminProducts store={store} /> : tab === 'stock' ? <AdminStock store={store} /> : tab === 'production' ? <AdminProduction store={store} /> : tab === 'settings' ? <AdminSettings store={store} /> : tab === 'ifood' ? <AdminIfood store={store} /> : tab === 'agenda' ? <AdminAgenda store={store} /> : tab === 'envios' ? <AdminEnvios /> : tab === 'agent' ? <AdminAgente /> : tab === 'promos' ? <AdminPromos store={store} /> : tab === 'payments' ? <AdminPayments store={store} /> : tab === 'messages' ? <AdminMessages store={store} /> : tab === 'leads' ? <AdminLeads /> : tab === 'rewards' ? <AdminRewards /> : tab === 'ready' ? <AdminReady store={store} /> : tab === 'nfse' ? <AdminNfse /> : tab === 'report' ? <AdminReport /> : <AdminOrders store={store} />;
+  let view = tab === 'overview' ? <AdminOverview store={store} go={setTab} /> : tab === 'products' ? <AdminProducts store={store} /> : tab === 'stock' ? <AdminStock store={store} /> : tab === 'production' ? <AdminProduction store={store} /> : tab === 'settings' ? <AdminSettings store={store} /> : tab === 'ifood' ? <AdminIfood store={store} /> : tab === 'agenda' ? <AdminAgenda store={store} /> : tab === 'envios' ? <AdminEnvios /> : tab === 'agent' ? <AdminAgente /> : tab === 'promos' ? <AdminPromos store={store} /> : tab === 'payments' ? <AdminPayments store={store} /> : tab === 'messages' ? <AdminMessages store={store} /> : tab === 'leads' ? <AdminLeads /> : tab === 'rewards' ? <AdminRewards /> : tab === 'ready' ? <AdminReady store={store} /> : tab === 'nfse' ? <AdminNfse /> : tab === 'report' ? <AdminReport /> : tab === 'customers' ? <AdminCustomers /> : <AdminOrders store={store} />;
   if (!authed) return <AdminLogin onOk={() => setAuthed(true)} />;
   const count = (id) => (id === 'orders' && open ? <span className="adm-count">{open}</span> : id === 'leads' && pulse.leadsNew ? <span className="adm-count">{pulse.leadsNew}</span> : null);
   const item = ([id, label, ic]) => (

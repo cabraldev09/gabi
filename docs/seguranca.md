@@ -11,6 +11,7 @@ Revisão feita por um segundo revisor independente (lendo o código sem o contex
 | IP real | Atrás de proxy só vale o IP anexado pelo **seu** proxy (último hop do `X-Forwarded-For`); o valor escrito pelo cliente não burla limites |
 | Clientes | Pedido de outra pessoa com o mesmo telefone **não** muda nome, CPF, e-mail nem desfaz o PARAR. Reativar o WhatsApp só respondendo **SIM** (prova de que o celular é dela) |
 | E-mail | Consentimento por pedido, para o e-mail daquele pedido. Descadastro por link assinado **por endereço** (`email_optouts`) |
+| Novidades e promoções | Consentimento **separado**, desmarcado por padrão (checkout ou "Meus pedidos"). Só quem marcou entra nas campanhas. Descadastro de e-mail, PARAR no WhatsApp ou desligar em "Meus pedidos" tira da lista; um pedido novo nunca reativa |
 | Mensagens | Nome nas mensagens só com letras (sem link/texto livre); só o primeiro nome é usado |
 | Webhooks | iFood e Meta validados por HMAC sobre os **bytes** recebidos. iFood sem `IFOOD_WEBHOOK_SECRET` é **recusado** (nunca aceito aberto); o modo simulado não recebe webhook |
 | Pagamento | Só é simulado com `PAYMENTS_MODE=simulated` (`npm run dev`). O padrão nunca aprova pedido sozinho |

@@ -41,6 +41,8 @@ function PrivacyScreen({ go }) {
       {sec('Quais dados a gente pede e por quê', [
         'Nome, WhatsApp e e-mail: para confirmar o pedido e avisar cada etapa. CPF: o banco exige para pagamento por Pix e cartão. Endereço e CEP: só quando você escolhe entrega, para calcular o frete e entregar.',
         'Pedidos de orçamento e lista de espera: nome e WhatsApp, só para responder o que você pediu, com a sua autorização.',
+        'Novidades e promoções: só se você marcar a caixinha no pedido ou ligar em "Meus pedidos". Mandamos o cardápio das datas especiais e promoções por e-mail e WhatsApp, poucas vezes por mês. Para sair, use o link no rodapé do e-mail, responda PARAR no WhatsApp ou desligue em "Meus pedidos". Não vendemos nem passamos seus dados para ninguém.',
+        'Empresas (kits corporativos): nome da empresa, contato, WhatsApp e e-mail, só para preparar e responder o orçamento.',
         'Chat do site: as mensagens que você escreve, para a atendente virtual responder e para a equipe melhorar o atendimento. Não escreva dados de cartão no chat.',
       ])}
       {sec('Com quem compartilhamos', [

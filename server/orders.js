@@ -56,14 +56,22 @@ function create(db, outbox) {
       if (!ex.optin_whatsapp && !ex.opted_out_at && optin) await q('UPDATE customers SET optin_whatsapp=1, optin_at=COALESCE(optin_at, ?) WHERE id=?').run(iso(), ex.id);
       await q("UPDATE customers SET name=COALESCE(NULLIF(name,''), ?), cpf=COALESCE(cpf, ?), email=COALESCE(email, ?) WHERE id=?").run(c.name || '', cpf, email, ex.id);
     }
+    // novidades e promoções: consentimento à parte, só quando marcado; nunca desfaz um "não quero mais"
+    if (c.marketing === true && ph.valid) await q('UPDATE customers SET marketing_optin=1, marketing_at=COALESCE(marketing_at, ?) WHERE phone=? AND marketing_out_at IS NULL').run(iso(), phone);
     const cur = await q('SELECT * FROM customers WHERE phone = ?').get(phone);
     const mailOut = !!email && !!(await q('SELECT 1 FROM email_optouts WHERE email = ?').get(email));
     return { id: cur.id, phone, phoneValid: ph.valid, email, wa: !!cur.optin_whatsapp && !cur.opted_out_at, waOut: !!cur.opted_out_at, mail: !!optin && !!email, mailOut };
   }
   // volta a receber WhatsApp: só por quem tem o celular na mão (resposta SIM)
   const reoptIn = async (phone) => (await q('UPDATE customers SET opted_out_at=NULL, optin_whatsapp=1 WHERE phone=? AND opted_out_at IS NOT NULL').run(phone)).changes > 0;
-  const optOut = (phone) => q('UPDATE customers SET opted_out_at=?, optin_whatsapp=0 WHERE phone=?').run(iso(), phone);
-  const emailOptOut = async (email) => { await q('INSERT INTO email_optouts(email, at) VALUES (?,?) ON CONFLICT DO NOTHING').run(email, iso()); await q('UPDATE customers SET optin_email=0, email_opted_out_at=? WHERE email=?').run(iso(), email); };
+  const optOut = (phone) => q('UPDATE customers SET opted_out_at=?, optin_whatsapp=0, marketing_optin=0, marketing_out_at=COALESCE(marketing_out_at, ?) WHERE phone=?').run(iso(), iso(), phone);
+  const emailOptOut = async (email) => { await q('INSERT INTO email_optouts(email, at) VALUES (?,?) ON CONFLICT DO NOTHING').run(email, iso()); await q('UPDATE customers SET optin_email=0, email_opted_out_at=?, marketing_optin=0, marketing_out_at=COALESCE(marketing_out_at, ?) WHERE email=?').run(iso(), iso(), email); };
+  // a cliente liga/desliga novidades em "Meus pedidos" (identificada pelo token de um pedido dela)
+  async function setMarketing(phone, on) {
+    if (on) await q('UPDATE customers SET marketing_optin=1, marketing_at=?, marketing_out_at=NULL WHERE phone=?').run(iso(), phone);
+    else await q('UPDATE customers SET marketing_optin=0, marketing_out_at=? WHERE phone=?').run(iso(), phone);
+    const r = await q('SELECT marketing_optin FROM customers WHERE phone=?').get(phone); return !!(r && Number(r.marketing_optin));
+  }
 
   // cupons: o estado do admin é a fonte; esta tabela é a projeção que o pedido referencia
   async function projectCoupons(list) {
@@ -201,7 +209,7 @@ function create(db, outbox) {
   // Pedido ainda "recebido" (aguardando pagamento) segura a vaga por 30 min; depois solta, senão qualquer um lotaria a agenda sem pagar.
   const takenByDate = async (fromISO) => Object.fromEntries((await q("SELECT delivery_date d, COUNT(*) n FROM orders WHERE delivery_date >= ? AND delivery_date IS NOT NULL AND (status <> 'recebido' OR created_at >= ?) GROUP BY delivery_date").all(fromISO, new Date(Date.now() - 30 * 60e3).toISOString().slice(0, 16))).map((r) => [r.d, Number(r.n)]));
 
-  return { setOnPaid, syncOrder, applyDelivery, getState, putState, revOf, saveTemplates, getAgenda, saveAgenda, takenByDate, orderByToken, publicOrder, addReview, publicReviews, productRatings, productReviews, reviewOf, setApproved, returning, normPhone, reoptIn, optOut, emailOptOut, PIPELINE, STATE_KEYS };
+  return { setOnPaid, syncOrder, applyDelivery, getState, putState, revOf, saveTemplates, getAgenda, saveAgenda, takenByDate, orderByToken, publicOrder, addReview, publicReviews, productRatings, productReviews, reviewOf, setApproved, returning, normPhone, reoptIn, optOut, emailOptOut, setMarketing, PIPELINE, STATE_KEYS };
 }
 
 module.exports = { create, normPhone, PIPELINE, STATE_KEYS };

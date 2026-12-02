@@ -51,6 +51,7 @@ async function initOnce() {
     const ready = require('./ready').create({ db, orders, catalog });
     const errors = require('./errors').create({ db });
     const report = require('./report').create({ db });
+    const customers = require('./customers').create({ db });
     const nfseCerts = require('./nfse-cert').create({ db });
     const nfse = require('./nfse').create({ db, orders, certs: nfseCerts, emailer });
     const checkout = require('./checkout').create({ db, orders, quote, simulated: simulatedPayments, rewards, ready });
@@ -230,7 +231,17 @@ async function initOnce() {
         const r = await orders.orderByToken(String(url.searchParams.get('code') || ''), url.searchParams.get('t'));
         if (!r) throw httpError(404, 'Pedido não encontrado.');
         const ph = orders.normPhone((JSON.parse(r.data).customer || {}).whatsapp); if (!ph.valid) throw httpError(404, 'Pedido sem WhatsApp.');
-        return send(res, 200, await rewards.forPhone(ph.digits));
+        const mk = await db.prepare('SELECT marketing_optin FROM customers WHERE phone = ?').get(ph.digits);
+        return send(res, 200, { ...(await rewards.forPhone(ph.digits)), marketing: !!(mk && Number(mk.marketing_optin)) });
+      }
+      // novidades e promoções: a cliente liga ou desliga (identificada pelo token de um pedido dela)
+      if (M === 'POST' && p === '/api/public/marketing') {
+        if (!(await limiter.hit('mkt:' + ip(req), 30, 10 * 60e3))) throw httpError(429, 'Muitas tentativas.');
+        const b = parseJson(await readBody(req, 2e3)) || {};
+        const r = await orders.orderByToken(String(b.code || ''), b.t);
+        if (!r) throw httpError(404, 'Pedido não encontrado.');
+        const ph = orders.normPhone((JSON.parse(r.data).customer || {}).whatsapp); if (!ph.valid) throw httpError(404, 'Pedido sem WhatsApp.');
+        return send(res, 200, { marketing: await orders.setMarketing(ph.digits, b.on === true) });
       }
       // lista de espera e encomenda especial: entram como contato para a equipe responder pelo WhatsApp
       if (M === 'POST' && p === '/api/public/errors') {   // erro na tela de quem usa o site ou o painel (sem dado pessoal)
@@ -367,6 +378,7 @@ async function initOnce() {
         if (p === '/api/admin/carts' || p.startsWith('/api/admin/carts/')) return carts.adminRoute(req, res, url, { readBody, parseJson, send });
         if (p.startsWith('/api/admin/leads')) return leads.adminRoute(req, res, url, { readBody, parseJson, send });
         if (p === '/api/admin/report') return report.adminRoute(req, res, url, { send });
+        if (p === '/api/admin/customers' || p.startsWith('/api/admin/customers/')) return customers.adminRoute(req, res, url, { send, readBody, parseJson });
         if (p.startsWith('/api/admin/rewards')) return rewards.adminRoute(req, res, url, { send, readBody, parseJson });
         if (p === '/api/admin/nfse' || p.startsWith('/api/admin/nfse/')) return nfse.adminRoute(req, res, url, { readBody, parseJson, send });
         if (p === '/api/admin/errors') {
@@ -436,7 +448,7 @@ async function initOnce() {
       }
     }
 
-    return { requestHandler, db, outbox, orders, rewards, whatsapp, auth, checkout, quote, ready, errors, carts, nfse, nfseCerts, purgeOrphanUploads, agent, boot, simulatedPayments, liveIfood, emailer, reconcileDeliveries };
+    return { requestHandler, db, outbox, orders, rewards, customers, whatsapp, auth, checkout, quote, ready, errors, carts, nfse, nfseCerts, purgeOrphanUploads, agent, boot, simulatedPayments, liveIfood, emailer, reconcileDeliveries };
   }
 }
 
