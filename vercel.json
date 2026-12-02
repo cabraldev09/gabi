@@ -1,4 +1,6 @@
 {
+  "buildCommand": "npm run build:check && node scripts/vercel-public.js",
+  "outputDirectory": "public",
   "rewrites": [
     {
       "source": "/",
