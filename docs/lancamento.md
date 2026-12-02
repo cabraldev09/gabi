@@ -40,3 +40,5 @@ npm start        # produção/real: pagamento nunca aprova sozinho
 2. Remetente: `EMAIL_FROM = Flor de Tangerina <pedidos@flordetangerina.app.br>` (já definido na Vercel; é também o padrão do código).
 3. Chave: em **Configurações → Integrações → E-mail (Resend)** cole a chave `re_…` (API Keys → Create API Key, permissão *Full access*). Ela fica cifrada no banco com a `NFSE_KEY` e não volta para o navegador. Se `RESEND_API_KEY` estiver na Vercel, ela tem prioridade.
 4. No mesmo cartão: **Verificar domínio agora** e **Enviar teste**.
+
+**Status (02/12/2026):** e-mail ligado em produção pela `RESEND_API_KEY` da Vercel (tem prioridade sobre a chave do painel), remetente `pedidos@flordetangerina.app.br`, domínio verificado e e-mail de teste recebido.
